@@ -1,5 +1,6 @@
 import { GoArrow } from "@/components/GoArrow";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { BulkBar, PickBox, useSelection } from "@/components/Selection";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/Button";
 import { Notice } from "@/components/Notice";
@@ -60,6 +61,10 @@ export function TaskList({
   const [editing, setEditing] = useState<string | null>(null);
   const shown = sortTasks(filterTasks(tasks, filter, reader, today));
   const visible = limit && !all ? shown.slice(0, limit) : shown;
+  // Picking several: on full lists the reader can change (not the short list on Home).
+  const picking = canWrite && filters;
+  const selection = useSelection(picking ? visible.map((task) => task.id) : []);
+  const pickedTasks = (ids: string[]) => visible.filter((task) => ids.includes(task.id));
 
   const run = (p: Promise<unknown>) =>
     p.then(
@@ -99,6 +104,56 @@ export function TaskList({
         </div>
       )}
       {error && <Notice tone="error">{error}</Notice>}
+      {picking && (
+        <BulkBar
+          selection={selection}
+          total={visible.length}
+          noun={[t("task", "tâche"), t("tasks", "tâches")]}
+          actions={[
+            {
+              label: t("Mark done", "Marquer fait"),
+              run: (ids) =>
+                run(
+                  pickedTasks(ids)
+                    .filter((task) => !task.doneAt)
+                    .reduce<Promise<unknown>>(
+                      (p, task) => p.then(() => onTick(task, true)),
+                      Promise.resolve(),
+                    ),
+                ),
+            },
+            {
+              label: t("Not done", "Pas fait"),
+              run: (ids) =>
+                run(
+                  pickedTasks(ids)
+                    .filter((task) => task.doneAt)
+                    .reduce<Promise<unknown>>(
+                      (p, task) => p.then(() => onTick(task, false)),
+                      Promise.resolve(),
+                    ),
+                ),
+            },
+            ...(onRemove
+              ? [
+                  {
+                    label: t("Remove", "Retirer"),
+                    confirm: t("Remove these tasks?", "Retirer ces tâches ?"),
+                    run: (ids: string[]) =>
+                      run(
+                        pickedTasks(ids)
+                          .filter((task) => canEdit(task, reader))
+                          .reduce<Promise<unknown>>(
+                            (p, task) => p.then(() => onRemove(task)),
+                            Promise.resolve(),
+                          ),
+                      ),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      )}
       {shown.length === 0 && (
         <p className="empty-state">
           {filter === "open"
@@ -126,6 +181,15 @@ export function TaskList({
               canWrite={canWrite}
               showBrand={showBrand}
               link={linkFor ? linkFor(task) : task.link}
+              picker={
+                picking ? (
+                  <PickBox
+                    on={selection.has(task.id)}
+                    onChange={(on) => selection.toggle(task.id, on)}
+                    label={task.title}
+                  />
+                ) : null
+              }
               onTick={(d) => run(onTick(task, d))}
               onEdit={
                 onEdit && canWrite && canEdit(task, reader) && !task.doneAt
@@ -159,6 +223,7 @@ function TaskRow({
   canWrite,
   showBrand,
   link,
+  picker,
   onTick,
   onEdit,
   onRemove,
@@ -169,6 +234,7 @@ function TaskRow({
   canWrite: boolean;
   showBrand: boolean;
   link: string;
+  picker?: ReactNode;
   onTick: (done: boolean) => void;
   onEdit?: () => void;
   onRemove?: () => void;
@@ -176,7 +242,10 @@ function TaskRow({
   const tone = dueTone(task, today);
   const mineToDo = !task.doneAt && task.side === (reader === "client" ? "client" : "gecko");
   return (
-    <li className={`task${task.doneAt ? " done" : ""}${mineToDo ? " mine" : ""}`}>
+    <li
+      className={`task${task.doneAt ? " done" : ""}${mineToDo ? " mine" : ""}${picker ? " has-pick" : ""}`}
+    >
+      {picker}
       <label className="task-tick">
         <input
           type="checkbox"

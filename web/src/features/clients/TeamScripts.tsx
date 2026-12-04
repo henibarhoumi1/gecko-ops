@@ -50,6 +50,9 @@ import { friendlyError } from "@/lib/errors";
 import { useClients, useConcepts } from "./clientsApi";
 import { CreativeKit } from "@/features/scripts/CreativeKit";
 import { ShotListButton } from "@/features/scripts/ShotListButton";
+import { ScriptDocs } from "@/features/scripts/ScriptDocs";
+import { useScriptLinkActions, useScriptLinks, type ScriptLink } from "@/features/scripts/linksApi";
+import { STYLE_LABEL } from "@/features/scripts/model";
 import { CleanCopy, useApprovedProduction } from "./ShootPlan";
 import { useTemplates } from "./lookApi";
 import { TextArea } from "@/components/TextArea";
@@ -58,6 +61,9 @@ import { ApproveForClient } from "./ApproveForClient";
 /** The team writes scripts, shares them, and works through the client's line comments. */
 export function TeamScripts({ clientId }: { clientId: string }) {
   const scripts = useScripts(clientId);
+  const links = useScriptLinks(clientId);
+  const status = useSetScriptStatus();
+  const remove = useDeleteScript();
   // ?idea=… comes from "Write the script" on an approved idea: the form opens linked to it.
   const [params, setParams] = useSearchParams();
   const fromIdea = params.get("idea") ?? undefined;
@@ -96,8 +102,51 @@ export function TeamScripts({ clientId }: { clientId: string }) {
       empty="No scripts yet."
       groups={groups.map((g) => ({ key: g.status, title: g.title, items: g.items }))}
       itemKey={(s) => s.id}
+      viewId={`team-scripts-${clientId}`}
+      summary={(s) => {
+        const docs = links.data?.get(s.id)?.length ?? 0;
+        const firstHook = s.hooks.find((h) => (h.hear || h.text || h.see || "").trim());
+        return {
+          title: s.title,
+          sub: [STYLE_LABEL[s.style] ?? s.style, `${s.seconds} s`, `v${s.version}`].join(" · "),
+          body: (firstHook?.hear || firstHook?.text || firstHook?.see || "").trim(),
+          chips: [
+            `${s.hooks.length} ${s.hooks.length === 1 ? "hook" : "hooks"}`,
+            ...(docs ? [`${docs} ${docs === 1 ? "doc" : "docs"}`] : []),
+          ],
+        };
+      }}
+      noun={["script", "scripts"]}
+      bulk={[
+        {
+          label: "Share with the client",
+          run: async (ids) => {
+            const drafts = scripts.data.filter((s) => ids.includes(s.id) && s.status === "draft");
+            for (const s of drafts) await status.mutateAsync({ id: s.id, status: "review" });
+            toast({
+              text: drafts.length
+                ? `${drafts.length} shared with the client`
+                : "Only drafts can be shared",
+            });
+          },
+        },
+        {
+          label: "Delete",
+          confirm:
+            "Delete these scripts with their versions and comments? The client won't see them any more.",
+          run: async (ids) => {
+            for (const id of ids) await remove.mutateAsync(id);
+            toast({ text: `${ids.length} deleted` });
+          },
+        },
+      ]}
       renderItem={(script) => (
-        <TeamScript clientId={clientId} script={script} nextPosition={nextPosition} />
+        <TeamScript
+          clientId={clientId}
+          script={script}
+          nextPosition={nextPosition}
+          links={links.data?.get(script.id) ?? []}
+        />
       )}
     />
   );
@@ -107,11 +156,14 @@ function TeamScript({
   clientId,
   script,
   nextPosition,
+  links,
 }: {
   clientId: string;
   script: Script;
   nextPosition: number;
+  links: readonly ScriptLink[];
 }) {
+  const linkActions = useScriptLinkActions(clientId);
   const [mode, setMode] = useState<"idle" | "edit" | "delete" | "changes" | "clean">("idle");
   const production = useApprovedProduction(clientId, script.projectId);
   const choices = useTeamShootChoices(clientId, script.projectId);
@@ -154,6 +206,7 @@ function TeamScript({
         </>
       }
     >
+      <ScriptDocs clientId={clientId} scriptId={script.id} links={links} />
       {mode === "clean" && (
         <CleanCopy script={script} options={production.named} onClose={() => setMode("idle")} />
       )}
@@ -217,7 +270,7 @@ function TeamScript({
                 save.mutateAsync({
                   id: null,
                   conceptId: script.conceptId,
-                  title: `${script.title} (copy)`.slice(0, 160),
+                  title: `${script.title} · 2`.slice(0, 160),
                   style: script.style,
                   seconds: script.seconds,
                   goal: script.goal,
@@ -234,7 +287,17 @@ function TeamScript({
           >
             Duplicate
           </Button>
-          <ShotListButton script={script} clientId={clientId} />
+          <ShotListButton
+            script={script}
+            clientId={clientId}
+            onCreated={(pageId) =>
+              linkActions.add.mutateAsync({
+                scriptId: script.id,
+                label: "Shot list",
+                url: `/pages/${pageId}`,
+              })
+            }
+          />
           <Button variant="link" onClick={() => setMode("clean")}>
             Clean copy
           </Button>
