@@ -1742,9 +1742,19 @@ button:hover > .go-arrow.is-back {
 }
 .stage-item > .pick-box {
   position: absolute;
-  top: 14px;
-  right: 14px;
-  z-index: 2;
+  top: -9px;
+  right: -9px;
+  z-index: 3;
+  padding: 3px;
+  border-radius: 9px;
+  background: #fff;
+}
+.stage-item.is-picked > :not(.pick-box) {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+/* A list of scripts that can be picked keeps them full width, like the list without picking (v1.css). */
+.concepts.cards-pickable:has(> .stage-item > .script) {
+  grid-template-columns: minmax(0, 1fr);
 }
 .stage-row {
   display: grid;

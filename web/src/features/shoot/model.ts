@@ -113,6 +113,17 @@ export interface LedgerItem {
   kind: "cost" | "income";
 }
 
+/** One b-roll shot to get on the day, ticked when it's in the can. */
+export interface BrollItem {
+  id: string;
+  title: string;
+  group: string;
+  /** An id from the shot library, or "". */
+  shot: string;
+  done: boolean;
+  note: string;
+}
+
 export interface ShootDay {
   id: string;
   /** The project the day belongs to; missing on a database without projects yet. */
@@ -133,6 +144,7 @@ export interface ShootDay {
   essentials: Essentials;
   /** Team only: null for the client and crew links. */
   ledger: LedgerItem[] | null;
+  broll: BrollItem[];
   authorName: string;
   updatedAt: string;
   reels: ShootReel[];
@@ -281,6 +293,17 @@ export function normaliseDay(v: unknown): ShootDay {
     schedule: arr(o.schedule).map(normaliseBlock),
     essentials: normaliseEssentials(o.essentials),
     ledger: Array.isArray(o.ledger) ? normaliseLedger(o.ledger) : null,
+    broll: arr(o.broll).map((b, i) => {
+      const q = obj(b);
+      return {
+        id: str(q.id) || `r${i + 1}`,
+        title: str(q.title),
+        group: str(q.group),
+        shot: str(q.shot),
+        done: q.done === true,
+        note: str(q.note),
+      };
+    }),
     authorName: str(o.authorName),
     updatedAt: str(o.updatedAt),
     reels: arr(o.reels).map(normaliseReel),

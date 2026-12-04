@@ -30,7 +30,15 @@ import { inProject, useProjectChoice } from "@/features/projects/projectChoice";
 import { CrewLinks } from "./CrewLinks";
 import { Reader } from "./Reader";
 import { blankDay, DayForm, dayInput, NoteField, PersonForm, ReelPicker } from "./ShootParts";
-import { DayTabs, MoneyPanel, NowPanel, PlacePanel, PlanPanel, type DayTab } from "./DayParts";
+import {
+  BrollPanel,
+  DayTabs,
+  MoneyPanel,
+  NowPanel,
+  PlacePanel,
+  PlanPanel,
+  type DayTab,
+} from "./DayParts";
 import { pendingCount, useShootActions, useShootPage, type ShootTarget } from "./shootApi";
 
 type Actions = ReturnType<typeof useShootActions>;
@@ -430,6 +438,13 @@ function DayView({
           { id: "now", label: t("Now", "Maintenant") },
           { id: "plan", label: t("Plan", "Programme"), badge: day.schedule.length },
           { id: "reels", label: t("Reels", "Vidéos"), badge: day.reels.length },
+          {
+            id: "broll",
+            label: t("B-roll", "Plans de coupe"),
+            badge: day.broll.length
+              ? `${day.broll.filter((b) => b.done).length}/${day.broll.length}`
+              : "",
+          },
           { id: "people", label: t("People", "Équipe"), badge: day.people.length },
           { id: "place", label: t("Place", "Lieu") },
           ...(page.team && day.ledger
@@ -503,6 +518,13 @@ function DayView({
               ))}
             </ol>
           </section>
+        )}
+        {tab === "broll" && (
+          <BrollPanel
+            items={day.broll}
+            canEdit={page.team}
+            onSave={(broll) => actions.saveExtras.mutate({ dayId: day.id, extras: { broll } })}
+          />
         )}
         {tab === "people" && <People day={day} page={page} actions={actions} />}
         {tab === "place" && (
