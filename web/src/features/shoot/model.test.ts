@@ -256,9 +256,36 @@ describe("the plan of the day", () => {
   it("adds up the money: planned, paid and left to pay", () => {
     expect(
       ledgerTotals([
-        { id: "1", label: "Talents", amount: 600, to: "", method: "cash", paid: true, note: "", kind: "cost" },
-        { id: "2", label: "Host", amount: 200, to: "", method: "cash", paid: false, note: "", kind: "cost" },
-        { id: "3", label: "Budget", amount: 1300, to: "", method: "cash", paid: true, note: "", kind: "income" },
+        {
+          id: "1",
+          label: "Talents",
+          amount: 600,
+          to: "",
+          method: "cash",
+          paid: true,
+          note: "",
+          kind: "cost",
+        },
+        {
+          id: "2",
+          label: "Host",
+          amount: 200,
+          to: "",
+          method: "cash",
+          paid: false,
+          note: "",
+          kind: "cost",
+        },
+        {
+          id: "3",
+          label: "Budget",
+          amount: 1300,
+          to: "",
+          method: "cash",
+          paid: true,
+          note: "",
+          kind: "income",
+        },
       ]),
     ).toEqual({ costs: 800, paid: 600, left: 200, income: 1300 });
   });

@@ -40,6 +40,8 @@ const FORMATS = Object.entries(FORMAT_LABEL) as [ConceptFormat, string][];
 /** The team writes concepts, shares them with the client, and answers the client's notes. */
 export function TeamConcepts({ clientId }: { clientId: string }) {
   const concepts = useConcepts(clientId);
+  const remove = useDeleteConcept();
+  const status = useSetConceptStatus();
   useHashScroll(concepts.isSuccess);
   // ?new=1 comes from the command bar (⌘K → "New idea for …").
   const [params, setParams] = useSearchParams();
@@ -74,6 +76,36 @@ export function TeamConcepts({ clientId }: { clientId: string }) {
       empty="No ideas yet."
       groups={groups.map((g) => ({ key: g.status, title: g.title, items: g.items }))}
       itemKey={(c) => c.id}
+      viewId={`team-ideas-${clientId}`}
+      summary={(c) => ({
+        title: c.title,
+        sub: [FORMAT_LABEL[c.format] ?? c.format, `v${c.version}`].join(" · "),
+        body: (c.hook || c.body || "").trim(),
+        chips: c.fromClient ? ["From the client"] : [],
+      })}
+      noun={["idea", "ideas"]}
+      bulk={[
+        {
+          label: "Share with the client",
+          run: async (ids) => {
+            const drafts = concepts.data.filter((c) => ids.includes(c.id) && c.status === "draft");
+            for (const c of drafts) await status.mutateAsync({ id: c.id, status: "review" });
+            toast({
+              text: drafts.length
+                ? `${drafts.length} shared with the client`
+                : "Only drafts can be shared",
+            });
+          },
+        },
+        {
+          label: "Delete",
+          confirm: "Delete these ideas with their notes? The client won't see them any more.",
+          run: async (ids) => {
+            for (const id of ids) await remove.mutateAsync(id);
+            toast({ text: `${ids.length} deleted` });
+          },
+        },
+      ]}
       renderItem={(concept) => <TeamConcept clientId={clientId} concept={concept} />}
     />
   );

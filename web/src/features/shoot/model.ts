@@ -616,7 +616,10 @@ export function methodName(method: PayMethod): string {
 
 /** A short id for a new block or payment, unique enough within one day. */
 export function newId(prefix: string): string {
-  return `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`.slice(0, 40);
+  return `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`.slice(
+    0,
+    40,
+  );
 }
 
 const minutesOf = (hhmm: string): number | null => {

@@ -56,14 +56,7 @@ function Person({
         stroke={INK}
         strokeWidth={1.4}
       />
-      <circle
-        cx={x}
-        cy={y}
-        r={r}
-        fill={back ? INK : "#fff"}
-        stroke={INK}
-        strokeWidth={1.4}
-      />
+      <circle cx={x} cy={y} r={r} fill={back ? INK : "#fff"} stroke={INK} strokeWidth={1.4} />
       {!back && (
         <>
           <circle cx={x - 3.6 * s + eye} cy={y - 1 * s} r={1.1 * s} fill={INK} />
@@ -110,17 +103,17 @@ function Bottle({ x, y, s = 1, tilt = 0 }: { x: number; y: number; s?: number; t
   );
 }
 
-/** A hand coming in from the bottom edge. */
+/** A hand coming in from the bottom edge: forearm, palm, four fingers and a thumb. */
 function Hand({ x, y, s = 1, flip = false }: { x: number; y: number; s?: number; flip?: boolean }) {
   const f = flip ? -1 : 1;
+  const X = (dx: number) => x + dx * s * f;
+  const Y = (dy: number) => y + dy * s;
   return (
-    <path
-      d={`M${x - 8 * s * f} ${y + 40 * s} L${x - 7 * s * f} ${y + 6 * s} Q${x - 7 * s * f} ${y} ${x - 2 * s * f} ${y} L${x + 6 * s * f} ${y} Q${x + 10 * s * f} ${y} ${x + 10 * s * f} ${y + 5 * s} L${x + 9 * s * f} ${y + 40 * s}`}
-      fill="#fff"
-      stroke={INK}
-      strokeWidth={1.3}
-      strokeLinejoin="round"
-    />
+    <g fill="#fff" stroke={INK} strokeWidth={1.2} strokeLinejoin="round" strokeLinecap="round">
+      <path
+        d={`M${X(-6)} ${Y(44)} L${X(-7)} ${Y(14)} Q${X(-12)} ${Y(10)} ${X(-13)} ${Y(4)} Q${X(-13)} ${Y(0)} ${X(-9)} ${Y(2)} L${X(-6)} ${Y(7)} L${X(-6)} ${Y(-2)} Q${X(-6)} ${Y(-5)} ${X(-3.5)} ${Y(-5)} Q${X(-1)} ${Y(-5)} ${X(-1)} ${Y(-2)} L${X(-1)} ${Y(-4)} Q${X(-1)} ${Y(-7)} ${X(1.5)} ${Y(-7)} Q${X(4)} ${Y(-7)} ${X(4)} ${Y(-4)} L${X(4)} ${Y(-3)} Q${X(4)} ${Y(-6)} ${X(6.5)} ${Y(-6)} Q${X(9)} ${Y(-6)} ${X(9)} ${Y(-3)} L${X(9)} ${Y(-1)} Q${X(9)} ${Y(-3)} ${X(11)} ${Y(-3)} Q${X(13)} ${Y(-3)} ${X(13)} ${Y(0)} L${X(12)} ${Y(14)} L${X(10)} ${Y(44)}`}
+      />
+    </g>
   );
 }
 
@@ -131,10 +124,7 @@ function Pack({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
   const d = 8 * s;
   return (
     <g stroke={INK} strokeWidth={1.3} strokeLinejoin="round">
-      <path
-        d={`M${x - w / 2} ${y} l${d} ${-d} h${w} l${-d} ${d} z`}
-        fill="#fff"
-      />
+      <path d={`M${x - w / 2} ${y} l${d} ${-d} h${w} l${-d} ${d} z`} fill="#fff" />
       <path d={`M${x + w / 2} ${y} l${d} ${-d} v${h} l${-d} ${d} z`} fill="#fff" />
       <rect x={x - w / 2} y={y} width={w} height={h} className="shot-accent" />
     </g>
@@ -190,14 +180,19 @@ export const SHOTS: Shot[] = [
     id: "th-close",
     family: "talk",
     name: () => t("Close-up to camera", "Gros plan face caméra"),
-    tip: () => t("Eyes on the top third, lens at eye height.", "Yeux au tiers haut, objectif à hauteur des yeux."),
+    tip: () =>
+      t(
+        "Eyes on the top third, lens at eye height.",
+        "Yeux au tiers haut, objectif à hauteur des yeux.",
+      ),
     draw: () => <Person x={45} y={70} s={2.3} />,
   },
   {
     id: "th-medium",
     family: "talk",
     name: () => t("Medium to camera", "Plan taille face caméra"),
-    tip: () => t("Waist up, room for hands and a product.", "Taille, place pour les mains et un produit."),
+    tip: () =>
+      t("Waist up, room for hands and a product.", "Taille, place pour les mains et un produit."),
     draw: () => (
       <>
         <Person x={45} y={58} s={1.6} />
@@ -209,14 +204,22 @@ export const SHOTS: Shot[] = [
     id: "th-three-quarter",
     family: "talk",
     name: () => t("Three-quarter, looking off", "Trois-quarts, regard hors champ"),
-    tip: () => t("Interview look: eyes just off the lens.", "Look interview : regard juste à côté de l'objectif."),
+    tip: () =>
+      t(
+        "Interview look: eyes just off the lens.",
+        "Look interview : regard juste à côté de l'objectif.",
+      ),
     draw: () => <Person x={38} y={66} s={1.9} look="right" />,
   },
   {
     id: "th-expert",
     family: "talk",
     name: () => t("Expert at the table", "Expert à table"),
-    tip: () => t("Products lined up in front, apron on, slightly low lens.", "Produits alignés devant, tablier, objectif un peu bas."),
+    tip: () =>
+      t(
+        "Products lined up in front, apron on, slightly low lens.",
+        "Produits alignés devant, tablier, objectif un peu bas.",
+      ),
     draw: () => (
       <>
         <Person x={45} y={52} s={1.4} />
@@ -232,7 +235,11 @@ export const SHOTS: Shot[] = [
     id: "th-walk",
     family: "talk",
     name: () => t("Walk and talk", "Marche et parle"),
-    tip: () => t("Camera walks backwards, gimbal or steady hands.", "La caméra recule, gimbal ou mains stables."),
+    tip: () =>
+      t(
+        "Camera walks backwards, gimbal or steady hands.",
+        "La caméra recule, gimbal ou mains stables.",
+      ),
     draw: () => (
       <>
         <Person x={45} y={56} s={1.3} />
@@ -246,10 +253,20 @@ export const SHOTS: Shot[] = [
     id: "wide-room",
     family: "skit",
     name: () => t("Wide: the whole room", "Large : toute la pièce"),
-    tip: () => t("The safety shot. Shoot every scene once like this.", "Le plan de sécurité. Chaque scène une fois comme ça."),
+    tip: () =>
+      t(
+        "The safety shot. Shoot every scene once like this.",
+        "Le plan de sécurité. Chaque scène une fois comme ça.",
+      ),
     draw: () => (
       <>
-        <path d="M4 40 L28 56 L62 56 L86 40 M28 56 L28 118 L62 118 L62 56 M4 140 L28 118 M86 140 L62 118" fill="none" stroke={INK} strokeWidth={1} opacity={0.45} />
+        <path
+          d="M4 40 L28 56 L62 56 L86 40 M28 56 L28 118 L62 118 L62 56 M4 140 L28 118 M86 140 L62 118"
+          fill="none"
+          stroke={INK}
+          strokeWidth={1}
+          opacity={0.45}
+        />
         <Person x={36} y={96} s={0.55} />
         <Person x={54} y={98} s={0.55} />
       </>
@@ -259,7 +276,11 @@ export const SHOTS: Shot[] = [
     id: "two-shot",
     family: "skit",
     name: () => t("Two-shot", "Plan à deux"),
-    tip: () => t("Both faces in, a little space between them.", "Les deux visages, un peu d'espace entre eux."),
+    tip: () =>
+      t(
+        "Both faces in, a little space between them.",
+        "Les deux visages, un peu d'espace entre eux.",
+      ),
     draw: () => (
       <>
         <Person x={28} y={72} s={1.05} look="right" />
@@ -271,7 +292,8 @@ export const SHOTS: Shot[] = [
     id: "ots",
     family: "skit",
     name: () => t("Over the shoulder", "Par-dessus l'épaule"),
-    tip: () => t("Shoot it both ways for the edit.", "À tourner dans les deux sens pour le montage."),
+    tip: () =>
+      t("Shoot it both ways for the edit.", "À tourner dans les deux sens pour le montage."),
     draw: () => (
       <>
         <Person x={58} y={62} s={1.1} look="left" />
@@ -283,11 +305,20 @@ export const SHOTS: Shot[] = [
     id: "reaction",
     family: "skit",
     name: () => t("Reaction close-up", "Gros plan réaction"),
-    tip: () => t("Shoot reactions alone after the scene: shock, laugh, side-eye.", "Les réactions seules après la scène : choc, rire, regard en coin."),
+    tip: () =>
+      t(
+        "Shoot reactions alone after the scene: shock, laugh, side-eye.",
+        "Les réactions seules après la scène : choc, rire, regard en coin.",
+      ),
     draw: () => (
       <>
         <Person x={45} y={74} s={2.2} />
-        <path d="M14 30 l6 8 M76 30 l-6 8 M45 18 v10" stroke={INK} strokeWidth={1.6} strokeLinecap="round" />
+        <path
+          d="M14 30 l6 8 M76 30 l-6 8 M45 18 v10"
+          stroke={INK}
+          strokeWidth={1.6}
+          strokeLinecap="round"
+        />
       </>
     ),
   },
@@ -295,7 +326,11 @@ export const SHOTS: Shot[] = [
     id: "doorway",
     family: "skit",
     name: () => t("Entrance through a door", "Entrée par une porte"),
-    tip: () => t("Lock the frame on the door, the talent walks in.", "Cadre fixe sur la porte, le talent entre."),
+    tip: () =>
+      t(
+        "Lock the frame on the door, the talent walks in.",
+        "Cadre fixe sur la porte, le talent entre.",
+      ),
     draw: () => (
       <>
         <rect x={24} y={34} width={42} height={106} fill="none" stroke={INK} strokeWidth={1.4} />
@@ -308,13 +343,22 @@ export const SHOTS: Shot[] = [
     id: "window-pov",
     family: "skit",
     name: () => t("Through the window", "À travers la fenêtre"),
-    tip: () => t("Frame inside the window frame, curtain at the edge.", "Cadrer dans la fenêtre, rideau au bord."),
+    tip: () =>
+      t(
+        "Frame inside the window frame, curtain at the edge.",
+        "Cadrer dans la fenêtre, rideau au bord.",
+      ),
     draw: () => (
       <>
         <rect x={10} y={28} width={70} height={92} fill="none" stroke={INK} strokeWidth={1.6} />
         <line x1={45} y1={28} x2={45} y2={120} stroke={INK} strokeWidth={1.2} />
         <line x1={10} y1={74} x2={80} y2={74} stroke={INK} strokeWidth={1.2} />
-        <path d="M10 28 Q22 70 12 120 L10 120 Z" className="shot-accent" stroke={INK} strokeWidth={1} />
+        <path
+          d="M10 28 Q22 70 12 120 L10 120 Z"
+          className="shot-accent"
+          stroke={INK}
+          strokeWidth={1}
+        />
         <Person x={60} y={86} s={0.55} />
       </>
     ),
@@ -323,7 +367,11 @@ export const SHOTS: Shot[] = [
     id: "video-call",
     family: "skit",
     name: () => t("Video call, split", "Appel vidéo, écran partagé"),
-    tip: () => t("Shoot each side on its own, same height, phone held vertical.", "Chaque côté seul, même hauteur, téléphone vertical."),
+    tip: () =>
+      t(
+        "Shoot each side on its own, same height, phone held vertical.",
+        "Chaque côté seul, même hauteur, téléphone vertical.",
+      ),
     draw: () => (
       <>
         <line x1={4} y1={80} x2={86} y2={80} stroke={INK} strokeWidth={1.4} />
@@ -337,7 +385,11 @@ export const SHOTS: Shot[] = [
     id: "selfie",
     family: "ugc",
     name: () => t("Selfie, arm's length", "Selfie, bras tendu"),
-    tip: () => t("Phone camera, slightly above eye line, handheld.", "Caméra du téléphone, un peu au-dessus des yeux, à la main."),
+    tip: () =>
+      t(
+        "Phone camera, slightly above eye line, handheld.",
+        "Caméra du téléphone, un peu au-dessus des yeux, à la main.",
+      ),
     draw: () => (
       <>
         <Person x={48} y={66} s={1.9} />
@@ -349,13 +401,16 @@ export const SHOTS: Shot[] = [
     id: "pov-hands",
     family: "ugc",
     name: () => t("POV: hands and product", "POV : mains et produit"),
-    tip: () => t("Camera at the chest, the viewer's own hands.", "Caméra à la poitrine, les mains du spectateur."),
+    tip: () =>
+      t(
+        "Camera at the chest, the viewer's own hands.",
+        "Caméra à la poitrine, les mains du spectateur.",
+      ),
     draw: () => (
       <>
-        <Floor y={96} />
-        <Hand x={28} y={92} s={1.1} />
-        <Hand x={62} y={92} s={1.1} flip />
-        <Bottle x={45} y={82} s={1.1} />
+        <Bottle x={45} y={70} s={1.2} />
+        <Hand x={30} y={92} s={1.1} />
+        <Hand x={60} y={92} s={1.1} flip />
       </>
     ),
   },
@@ -363,10 +418,24 @@ export const SHOTS: Shot[] = [
     id: "mirror",
     family: "ugc",
     name: () => t("Mirror selfie", "Selfie miroir"),
-    tip: () => t("Phone covers part of the face, product in the other hand.", "Le téléphone cache une partie du visage, produit dans l'autre main."),
+    tip: () =>
+      t(
+        "Phone covers part of the face, product in the other hand.",
+        "Le téléphone cache une partie du visage, produit dans l'autre main.",
+      ),
     draw: () => (
       <>
-        <rect x={8} y={14} width={74} height={132} rx={30} fill="none" stroke={INK} strokeWidth={1.2} opacity={0.5} />
+        <rect
+          x={8}
+          y={14}
+          width={74}
+          height={132}
+          rx={30}
+          fill="none"
+          stroke={INK}
+          strokeWidth={1.2}
+          opacity={0.5}
+        />
         <Person x={45} y={62} s={1.4} />
         <rect x={52} y={60} width={12} height={22} rx={2.5} fill={INK} />
       </>
@@ -376,14 +445,29 @@ export const SHOTS: Shot[] = [
     id: "unbox-top",
     family: "ugc",
     name: () => t("Unboxing from above", "Déballage vu du dessus"),
-    tip: () => t("Phone straight down over the table, hands open the pack.", "Téléphone à la verticale de la table, les mains ouvrent le pack."),
+    tip: () =>
+      t(
+        "Phone straight down over the table, hands open the pack.",
+        "Téléphone à la verticale de la table, les mains ouvrent le pack.",
+      ),
     draw: () => (
       <>
-        <rect x={20} y={50} width={50} height={52} rx={2} className="shot-accent" stroke={INK} strokeWidth={1.4} />
-        <path d="M20 50 L10 34 M70 50 L80 34" stroke={INK} strokeWidth={1.3} />
-        <Hand x={14} y={92} s={0.9} />
-        <Hand x={76} y={92} s={0.9} flip />
-        <Label x={45} y={80}>TOP</Label>
+        <Label x={45} y={18}>
+          TOP
+        </Label>
+        <rect
+          x={20}
+          y={46}
+          width={50}
+          height={52}
+          rx={2}
+          className="shot-accent"
+          stroke={INK}
+          strokeWidth={1.4}
+        />
+        <path d="M20 46 L10 30 M70 46 L80 30" stroke={INK} strokeWidth={1.3} />
+        <Hand x={22} y={104} s={0.9} />
+        <Hand x={68} y={104} s={0.9} flip />
       </>
     ),
   },
@@ -391,10 +475,23 @@ export const SHOTS: Shot[] = [
     id: "comment-reply",
     family: "ugc",
     name: () => t("Reply to a comment", "Réponse à un commentaire"),
-    tip: () => t("Leave the top third empty for the comment sticker.", "Laisser le tiers haut vide pour le commentaire."),
+    tip: () =>
+      t(
+        "Leave the top third empty for the comment sticker.",
+        "Laisser le tiers haut vide pour le commentaire.",
+      ),
     draw: () => (
       <>
-        <rect x={10} y={14} width={70} height={26} rx={8} className="shot-accent" stroke={INK} strokeWidth={1.2} />
+        <rect
+          x={10}
+          y={14}
+          width={70}
+          height={26}
+          rx={8}
+          className="shot-accent"
+          stroke={INK}
+          strokeWidth={1.2}
+        />
         <line x1={18} y1={24} x2={66} y2={24} stroke={INK} strokeWidth={1.4} />
         <line x1={18} y1={31} x2={50} y2={31} stroke={INK} strokeWidth={1.4} />
         <Person x={45} y={84} s={1.6} />
@@ -406,7 +503,11 @@ export const SHOTS: Shot[] = [
     id: "hero",
     family: "product",
     name: () => t("Product hero", "Produit héros"),
-    tip: () => t("Clean label to camera, lens a little low, soft side light.", "Étiquette face caméra, objectif un peu bas, lumière latérale douce."),
+    tip: () =>
+      t(
+        "Clean label to camera, lens a little low, soft side light.",
+        "Étiquette face caméra, objectif un peu bas, lumière latérale douce.",
+      ),
     draw: () => (
       <>
         <Floor y={124} />
@@ -418,7 +519,11 @@ export const SHOTS: Shot[] = [
     id: "macro",
     family: "product",
     name: () => t("Macro: the dirt going", "Macro : la saleté qui part"),
-    tip: () => t("As close as the lens focuses. Grease, foam, a drop.", "Au plus près de la mise au point. Graisse, mousse, une goutte."),
+    tip: () =>
+      t(
+        "As close as the lens focuses. Grease, foam, a drop.",
+        "Au plus près de la mise au point. Graisse, mousse, une goutte.",
+      ),
     draw: () => (
       <>
         <circle cx={45} cy={80} r={34} fill="none" stroke={INK} strokeWidth={1.4} />
@@ -432,11 +537,21 @@ export const SHOTS: Shot[] = [
     id: "spray",
     family: "product",
     name: () => t("Spray or pour, slow motion", "Spray ou versement, ralenti"),
-    tip: () => t("Side light against a dark background, 60 fps or more.", "Lumière latérale sur fond sombre, 60 i/s ou plus."),
+    tip: () =>
+      t(
+        "Side light against a dark background, 60 fps or more.",
+        "Lumière latérale sur fond sombre, 60 i/s ou plus.",
+      ),
     draw: () => (
       <>
         <Bottle x={28} y={70} s={1.3} tilt={-20} />
-        <path d="M44 56 L80 44 M44 60 L82 62 M44 64 L78 80" stroke={INK} strokeWidth={1.2} strokeDasharray="2 3" strokeLinecap="round" />
+        <path
+          d="M44 56 L80 44 M44 60 L82 62 M44 64 L78 80"
+          stroke={INK}
+          strokeWidth={1.2}
+          strokeDasharray="2 3"
+          strokeLinecap="round"
+        />
       </>
     ),
   },
@@ -444,16 +559,29 @@ export const SHOTS: Shot[] = [
     id: "before-after",
     family: "product",
     name: () => t("Before / after, same frame", "Avant / après, même cadre"),
-    tip: () => t("Tripod locked, nothing moves between the two takes.", "Trépied bloqué, rien ne bouge entre les deux prises."),
+    tip: () =>
+      t(
+        "Tripod locked, nothing moves between the two takes.",
+        "Trépied bloqué, rien ne bouge entre les deux prises.",
+      ),
     draw: () => (
       <>
         <line x1={4} y1={80} x2={86} y2={80} stroke={INK} strokeWidth={1.4} />
         <circle cx={30} cy={44} r={6} fill={INK} opacity={0.6} />
         <circle cx={52} cy={36} r={4} fill={INK} opacity={0.6} />
         <circle cx={60} cy={54} r={7} fill={INK} opacity={0.6} />
-        <path d="M30 116 l4 -8 l4 8 l-4 8 z M56 108 l3 -6 l3 6 l-3 6 z" className="shot-accent" stroke={INK} strokeWidth={1} />
-        <Label x={45} y={74}>BEFORE</Label>
-        <Label x={45} y={152}>AFTER</Label>
+        <path
+          d="M30 116 l4 -8 l4 8 l-4 8 z M56 108 l3 -6 l3 6 l-3 6 z"
+          className="shot-accent"
+          stroke={INK}
+          strokeWidth={1}
+        />
+        <Label x={45} y={74}>
+          BEFORE
+        </Label>
+        <Label x={45} y={152}>
+          AFTER
+        </Label>
       </>
     ),
   },
@@ -461,13 +589,35 @@ export const SHOTS: Shot[] = [
     id: "side-by-side",
     family: "product",
     name: () => t("Side-by-side test", "Test côte à côte"),
-    tip: () => t("Same surface, same number of wipes, unbranded rival only.", "Même surface, même nombre de passages, rival sans marque."),
+    tip: () =>
+      t(
+        "Same surface, same number of wipes, unbranded rival only.",
+        "Même surface, même nombre de passages, rival sans marque.",
+      ),
     draw: () => (
       <>
         <line x1={45} y1={4} x2={45} y2={156} stroke={INK} strokeWidth={1.4} />
         <Bottle x={24} y={78} s={1} />
-        <rect x={59} y={69} width={14} height={30} rx={4} fill="#fff" stroke={INK} strokeWidth={1.3} />
-        <rect x={62.5} y={63} width={7} height={7} rx={1.5} fill="#fff" stroke={INK} strokeWidth={1.3} />
+        <rect
+          x={59}
+          y={69}
+          width={14}
+          height={30}
+          rx={4}
+          fill="#fff"
+          stroke={INK}
+          strokeWidth={1.3}
+        />
+        <rect
+          x={62.5}
+          y={63}
+          width={7}
+          height={7}
+          rx={1.5}
+          fill="#fff"
+          stroke={INK}
+          strokeWidth={1.3}
+        />
         <Floor y={112} />
       </>
     ),
@@ -476,11 +626,15 @@ export const SHOTS: Shot[] = [
     id: "in-hand",
     family: "product",
     name: () => t("Bottle in hand, label out", "Bouteille en main, étiquette visible"),
-    tip: () => t("Hold still for two seconds, fingers off the label.", "Tenir deux secondes, doigts hors de l'étiquette."),
+    tip: () =>
+      t(
+        "Hold still for two seconds, fingers off the label.",
+        "Tenir deux secondes, doigts hors de l'étiquette.",
+      ),
     draw: () => (
       <>
-        <Bottle x={45} y={66} s={1.7} />
-        <Hand x={45} y={102} s={1.2} />
+        <Bottle x={45} y={62} s={1.7} />
+        <Hand x={43} y={104} s={1.3} />
       </>
     ),
   },
@@ -488,7 +642,11 @@ export const SHOTS: Shot[] = [
     id: "flatlay",
     family: "product",
     name: () => t("Flat lay, all products", "À plat, tous les produits"),
-    tip: () => t("Straight down, every label up, nothing touching the edges.", "Vue du dessus, toutes les étiquettes visibles, rien au bord."),
+    tip: () =>
+      t(
+        "Straight down, every label up, nothing touching the edges.",
+        "Vue du dessus, toutes les étiquettes visibles, rien au bord.",
+      ),
     draw: () => (
       <>
         {[0, 1, 2].map((r) =>
@@ -507,7 +665,9 @@ export const SHOTS: Shot[] = [
             />
           )),
         )}
-        <Label x={45} y={146}>TOP</Label>
+        <Label x={45} y={146}>
+          TOP
+        </Label>
       </>
     ),
   },
@@ -515,7 +675,11 @@ export const SHOTS: Shot[] = [
     id: "lineup",
     family: "product",
     name: () => t("Line-up, slow slide", "Alignement, glissé lent"),
-    tip: () => t("All the bottles in a row, slide along them at label height.", "Toutes les bouteilles alignées, glisser à hauteur d'étiquette."),
+    tip: () =>
+      t(
+        "All the bottles in a row, slide along them at label height.",
+        "Toutes les bouteilles alignées, glisser à hauteur d'étiquette.",
+      ),
     draw: () => (
       <>
         <Floor y={104} />
@@ -530,10 +694,16 @@ export const SHOTS: Shot[] = [
     id: "end-card",
     family: "product",
     name: () => t("End card: pack and price", "Carton final : pack et prix"),
-    tip: () => t("Pack centred, room above for the price and below for the link.", "Pack au centre, place au-dessus pour le prix, en dessous pour le lien."),
+    tip: () =>
+      t(
+        "Pack centred, room above for the price and below for the link.",
+        "Pack au centre, place au-dessus pour le prix, en dessous pour le lien.",
+      ),
     draw: () => (
       <>
-        <Label x={45} y={36}>79 DT</Label>
+        <Label x={45} y={36}>
+          79 DT
+        </Label>
         <Pack x={40} y={72} s={1.3} />
         <rect x={22} y={124} width={46} height={14} rx={7} fill={INK} />
       </>
@@ -544,7 +714,11 @@ export const SHOTS: Shot[] = [
     id: "push-in",
     family: "move",
     name: () => t("Push in", "Travelling avant"),
-    tip: () => t("Slow move towards the subject to build the moment.", "Avancer lentement vers le sujet pour monter le moment."),
+    tip: () =>
+      t(
+        "Slow move towards the subject to build the moment.",
+        "Avancer lentement vers le sujet pour monter le moment.",
+      ),
     draw: () => (
       <>
         <Person x={45} y={70} s={1.1} />
@@ -559,7 +733,11 @@ export const SHOTS: Shot[] = [
     id: "pull-out",
     family: "move",
     name: () => t("Pull out: the reveal", "Travelling arrière : la révélation"),
-    tip: () => t("Start tight on a detail, end on the whole mess or the clean room.", "Commencer serré sur un détail, finir sur toute la pièce."),
+    tip: () =>
+      t(
+        "Start tight on a detail, end on the whole mess or the clean room.",
+        "Commencer serré sur un détail, finir sur toute la pièce.",
+      ),
     draw: () => (
       <>
         <Person x={45} y={70} s={0.8} />
@@ -574,7 +752,11 @@ export const SHOTS: Shot[] = [
     id: "pan",
     family: "move",
     name: () => t("Pan or whip pan", "Panoramique ou filé"),
-    tip: () => t("A fast whip is a free transition between two rooms.", "Un filé rapide fait une transition gratuite entre deux pièces."),
+    tip: () =>
+      t(
+        "A fast whip is a free transition between two rooms.",
+        "Un filé rapide fait une transition gratuite entre deux pièces.",
+      ),
     draw: () => (
       <>
         <Arrow from={[14, 80]} to={[76, 80]} />
@@ -586,13 +768,21 @@ export const SHOTS: Shot[] = [
     id: "top-down",
     family: "move",
     name: () => t("Top-down", "Plongée totale"),
-    tip: () => t("Straight above the action: hands, sink, hob.", "À la verticale de l'action : mains, évier, plaques."),
+    tip: () =>
+      t(
+        "Straight above the action: hands, sink, hob.",
+        "À la verticale de l'action : mains, évier, plaques.",
+      ),
     draw: () => (
       <>
-        <circle cx={34} cy={60} r={14} fill="none" stroke={INK} strokeWidth={1.4} />
-        <circle cx={58} cy={96} r={14} fill="none" stroke={INK} strokeWidth={1.4} />
-        <Hand x={52} y={110} s={0.9} />
-        <Label x={45} y={146}>TOP</Label>
+        <Label x={45} y={18}>
+          TOP
+        </Label>
+        <circle cx={30} cy={56} r={14} fill="none" stroke={INK} strokeWidth={1.4} />
+        <circle cx={30} cy={56} r={7} fill="none" stroke={INK} strokeWidth={1} />
+        <circle cx={60} cy={86} r={14} fill="none" stroke={INK} strokeWidth={1.4} />
+        <circle cx={60} cy={86} r={7} fill="none" stroke={INK} strokeWidth={1} />
+        <Hand x={40} y={118} s={0.9} />
       </>
     ),
   },
@@ -600,7 +790,11 @@ export const SHOTS: Shot[] = [
     id: "low-angle",
     family: "move",
     name: () => t("Low angle", "Contre-plongée"),
-    tip: () => t("Lens near the floor looking up: the hero moment.", "Objectif près du sol vers le haut : le moment héros."),
+    tip: () =>
+      t(
+        "Lens near the floor looking up: the hero moment.",
+        "Objectif près du sol vers le haut : le moment héros.",
+      ),
     draw: () => (
       <>
         <path d="M30 150 L38 70 M60 150 L52 70" stroke={INK} strokeWidth={1.4} />
@@ -613,7 +807,11 @@ export const SHOTS: Shot[] = [
     id: "follow",
     family: "move",
     name: () => t("Follow from behind", "Suivi de dos"),
-    tip: () => t("Behind the talent into the next room, then turn.", "Derrière le talent vers la pièce suivante, puis on tourne."),
+    tip: () =>
+      t(
+        "Behind the talent into the next room, then turn.",
+        "Derrière le talent vers la pièce suivante, puis on tourne.",
+      ),
     draw: () => (
       <>
         <Person x={45} y={64} s={1.2} back />
@@ -625,7 +823,11 @@ export const SHOTS: Shot[] = [
     id: "timelapse",
     family: "move",
     name: () => t("Timelapse", "Timelapse"),
-    tip: () => t("Phone on a stand, untouched for two minutes or more.", "Téléphone sur un support, sans y toucher deux minutes ou plus."),
+    tip: () =>
+      t(
+        "Phone on a stand, untouched for two minutes or more.",
+        "Téléphone sur un support, sans y toucher deux minutes ou plus.",
+      ),
     draw: () => (
       <>
         <circle cx={45} cy={80} r={28} fill="none" stroke={INK} strokeWidth={1.6} />
@@ -638,12 +840,16 @@ export const SHOTS: Shot[] = [
     id: "pod-single",
     family: "podcast",
     name: () => t("Podcast, one voice", "Podcast, une voix"),
-    tip: () => t("Mic in frame below the chin, dark warm background.", "Micro dans le cadre sous le menton, fond sombre et chaud."),
+    tip: () =>
+      t(
+        "Mic in frame below the chin, dark warm background.",
+        "Micro dans le cadre sous le menton, fond sombre et chaud.",
+      ),
     draw: () => (
       <>
-        <Person x={45} y={58} s={1.5} look="left" />
-        <path d="M66 104 L60 82" stroke={INK} strokeWidth={2} />
-        <rect x={54} y={70} width={10} height={16} rx={5} fill={INK} />
+        <Person x={40} y={58} s={1.5} look="right" />
+        <path d="M72 120 L66 96" stroke={INK} strokeWidth={2} />
+        <rect x={60} y={80} width={11} height={18} rx={5.5} fill={INK} />
       </>
     ),
   },
@@ -651,7 +857,11 @@ export const SHOTS: Shot[] = [
     id: "pod-two",
     family: "podcast",
     name: () => t("Podcast, two at the table", "Podcast, deux à table"),
-    tip: () => t("Wide on both, then a single on whoever speaks.", "Large sur les deux, puis un plan seul sur qui parle."),
+    tip: () =>
+      t(
+        "Wide on both, then a single on whoever speaks.",
+        "Large sur les deux, puis un plan seul sur qui parle.",
+      ),
     draw: () => (
       <>
         <Person x={24} y={66} s={0.9} look="right" />
@@ -674,6 +884,7 @@ export function shotById(id: string): Shot | undefined {
 export function ShotDrawing({ id, size = 64 }: { id: string; size?: number }) {
   const shot = BY_ID.get(id);
   const title = useId();
+  const clip = useId();
   if (!shot) return null;
   return (
     <svg
@@ -685,8 +896,21 @@ export function ShotDrawing({ id, size = 64 }: { id: string; size?: number }) {
       aria-labelledby={title}
     >
       <title id={title}>{shot.name()}</title>
-      <rect x={1} y={1} width={88} height={158} rx={9} fill="#fff" stroke="currentColor" strokeWidth={1.2} opacity={1} />
-      <g>{shot.draw()}</g>
+      <clipPath id={clip}>
+        <rect x={1} y={1} width={88} height={158} rx={9} />
+      </clipPath>
+      <rect x={1} y={1} width={88} height={158} rx={9} fill="#fff" />
+      <g clipPath={`url(#${clip})`}>{shot.draw()}</g>
+      <rect
+        x={1}
+        y={1}
+        width={88}
+        height={158}
+        rx={9}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.2}
+      />
     </svg>
   );
 }

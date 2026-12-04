@@ -25,7 +25,10 @@ export function ShotPicker({
   return (
     <Sheet
       title={title}
-      sub={t("Tap shots in the order you'll shoot them. Six at most.", "Touchez les plans dans l'ordre du tournage. Six au plus.")}
+      sub={t(
+        "Tap shots in the order you'll shoot them. Six at most.",
+        "Touchez les plans dans l'ordre du tournage. Six au plus.",
+      )}
       onClose={onClose}
       wide
     >
@@ -34,7 +37,11 @@ export function ShotPicker({
           {context}
         </p>
       )}
-      <div className="seg-row shot-families" role="group" aria-label={t("Kind of shot", "Type de plan")}>
+      <div
+        className="seg-row shot-families"
+        role="group"
+        aria-label={t("Kind of shot", "Type de plan")}
+      >
         <button type="button" aria-pressed={family === "all"} onClick={() => setFamily("all")}>
           {t("All", "Tous")}
         </button>
@@ -155,8 +162,14 @@ export function ShotPlan({
                   <span className="small">{t("No shot yet", "Pas encore de plan")}</span>
                 )}
                 {canPick && (
-                  <Button variant="secondary" className="btn-small" onClick={() => setPicking(line)}>
-                    {ids.length ? t("Change shots", "Changer") : t("Pick shots", "Choisir les plans")}
+                  <Button
+                    variant="secondary"
+                    className="btn-small"
+                    onClick={() => setPicking(line)}
+                  >
+                    {ids.length
+                      ? t("Change shots", "Changer")
+                      : t("Pick shots", "Choisir les plans")}
                   </Button>
                 )}
               </div>

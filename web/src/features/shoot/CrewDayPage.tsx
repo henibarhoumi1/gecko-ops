@@ -17,6 +17,7 @@ import {
   type ShootDay,
 } from "./model";
 import { Reader } from "./Reader";
+import { DayTabs, NowPanel, PlacePanel, PlanPanel, type DayTab } from "./DayParts";
 import type { ReelChanges } from "./shootApi";
 
 interface CrewDay {
@@ -41,7 +42,10 @@ export function CrewDayPage() {
   const { token = "" } = useParams();
   const queryClient = useQueryClient();
   const key = useMemo(() => ["crew-day", token], [token]);
-  const [reading, setReading] = useState<string | null>(null);
+  const [reading, setReadingState] = useState<{ id: string; mode: "read" | "plan" } | null>(null);
+  const setReading = (id: string | null, mode: "read" | "plan" = "read") =>
+    setReadingState(id ? { id, mode } : null);
+  const [tab, setTab] = useState<DayTab>("now");
 
   const page = useQuery({
     queryKey: key,
@@ -113,9 +117,8 @@ export function CrewDayPage() {
 
   const { brand, who, day } = page.data;
   const p = progress(day.reels);
-  const next = nextReel(day.reels);
   const map = mapHref(day);
-  const readingReel = day.reels.find((r) => r.id === reading) ?? null;
+  const readingReel = day.reels.find((r) => r.id === reading?.id) ?? null;
 
   return (
     <main className="page crew-day shoot shoot-day">
@@ -170,64 +173,98 @@ export function CrewDayPage() {
         </p>
       )}
       {update.isError && <Notice tone="error">{friendlyError(update.error)}</Notice>}
-      {next && (
-        <div className="shoot-next">
-          <div>
-            <p className="eyebrow">
-              {next.status === "shooting" ? t("Shooting now", "En cours") : t("Next up", "Ensuite")}
-            </p>
-            <strong dir="auto">{next.title}</strong>
-          </div>
-          <Button onClick={() => setReading(next.id)}>{t("Read", "Lire")}</Button>
-        </div>
-      )}
-      {day.notes && (
-        <p className="shoot-notes" dir="auto">
-          {day.notes}
-        </p>
-      )}
-      <ol className="shoot-reel-list">
-        {day.reels.map((r, i) => (
-          <li key={r.id} className={`shoot-reel status-${r.status}`}>
-            <div className="shoot-reel-top">
-              <span className="shoot-reel-n">{i + 1}</span>
-              <div className="shoot-reel-what">
-                <strong dir="auto">
-                  {r.slot && <span className="shoot-slot">{r.slot}</span>}
-                  {r.title}
-                </strong>
-                {(r.talent.length > 0 || r.set) && (
-                  <span className="small" dir="auto">
-                    {[r.talent.join(", "), r.set].filter(Boolean).join(" · ")}
+      <DayTabs
+        tab={tab}
+        onTab={setTab}
+        tabs={[
+          { id: "now", label: t("Now", "Maintenant") },
+          { id: "plan", label: t("Plan", "Programme"), badge: day.schedule.length },
+          { id: "reels", label: t("Reels", "Vidéos"), badge: day.reels.length },
+          { id: "place", label: t("Place", "Lieu") },
+        ]}
+      />
+      <div className="day-panel" role="tabpanel">
+        {tab === "now" && (
+          <NowPanel
+            day={day}
+            team={false}
+            canPlan={false}
+            onRead={(id) => setReading(id)}
+            onShots={(id) => setReading(id, "plan")}
+            onBlockDone={() => undefined}
+            onTab={setTab}
+          />
+        )}
+        {tab === "plan" && <PlanPanel day={day} canEdit={false} onSave={() => undefined} />}
+        {tab === "place" && (
+          <>
+            <PlacePanel day={day} canEdit={false} onSave={() => undefined} />
+            {day.notes && (
+              <p className="shoot-notes" dir="auto">
+                {day.notes}
+              </p>
+            )}
+          </>
+        )}
+        {tab === "reels" && (
+          <ol className="shoot-reel-list">
+            {day.reels.map((r, i) => (
+              <li key={r.id} className={`shoot-reel status-${r.status}`}>
+                <div className="shoot-reel-top">
+                  <span className="shoot-reel-n">{i + 1}</span>
+                  <div className="shoot-reel-what">
+                    <strong dir="auto">
+                      {r.slot && <span className="shoot-slot">{r.slot}</span>}
+                      {r.title}
+                    </strong>
+                    {(r.talent.length > 0 || r.set) && (
+                      <span className="small" dir="auto">
+                        {[r.talent.join(", "), r.set].filter(Boolean).join(" · ")}
+                      </span>
+                    )}
+                  </div>
+                  <span className="action-pair">
+                    <Button
+                      variant="secondary"
+                      className="btn-small"
+                      onClick={() => setReading(r.id, "plan")}
+                    >
+                      {t("Shot plan", "Plans")}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      className="btn-small"
+                      onClick={() => setReading(r.id)}
+                    >
+                      {t("Read", "Lire")}
+                    </Button>
                   </span>
-                )}
-              </div>
-              <Button variant="secondary" className="btn-small" onClick={() => setReading(r.id)}>
-                {t("Read", "Lire")}
-              </Button>
-            </div>
-            <div className="shoot-status" role="group" aria-label={t("Status", "Statut")}>
-              {REEL_STATUSES.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  className={`shoot-status-btn s-${s}`}
-                  aria-pressed={r.status === s}
-                  onClick={() =>
-                    r.status !== s && update.mutate({ reelId: r.id, changes: { status: s } })
-                  }
-                >
-                  {statusName(s)}
-                </button>
-              ))}
-            </div>
-          </li>
-        ))}
-      </ol>
+                </div>
+                <div className="shoot-status" role="group" aria-label={t("Status", "Statut")}>
+                  {REEL_STATUSES.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      className={`shoot-status-btn s-${s}`}
+                      aria-pressed={r.status === s}
+                      onClick={() =>
+                        r.status !== s && update.mutate({ reelId: r.id, changes: { status: s } })
+                      }
+                    >
+                      {statusName(s)}
+                    </button>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
       {readingReel && (
         <Reader
-          key={readingReel.id}
+          key={`${readingReel.id}-${reading?.mode}`}
           reel={readingReel}
+          startIn={reading?.mode ?? "read"}
           canTick
           hasNext={Boolean(nextReel(day.reels.filter((r) => r.id !== readingReel.id)))}
           onUpdate={(changes) => update.mutate({ reelId: readingReel.id, changes })}

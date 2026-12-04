@@ -66,11 +66,14 @@ export function Reader({
   reel,
   canTick,
   hasNext,
+  startIn = "read",
   onUpdate,
   onNextReel,
   onClose,
 }: {
   reel: ShootReel;
+  /** Open on the shot plan rather than the lines. */
+  startIn?: "read" | "plan" | "prompt";
   canTick: boolean;
   hasNext: boolean;
   onUpdate: (changes: ReelChanges) => void;
@@ -81,7 +84,7 @@ export function Reader({
   const lines = useMemo(() => readerLines(reel), [reel]);
   const numbers = useMemo(() => beatNumbers(lines), [lines]);
   const [index, setIndex] = useState(0);
-  const [mode, setMode] = useState<"read" | "prompt" | "plan">("read");
+  const [mode, setMode] = useState<"read" | "prompt" | "plan">(startIn);
   const [editing, setEditing] = useState<string | null>(null);
   const [picking, setPicking] = useState<string | null>(null);
   const end = index >= lines.length;
@@ -287,7 +290,10 @@ export function Reader({
                 {canTick && (
                   <button type="button" className="reader-btn" onClick={() => setPicking(line.key)}>
                     {reel.lineShots[line.key]?.length
-                      ? t(`Shots (${reel.lineShots[line.key]!.length})`, `Plans (${reel.lineShots[line.key]!.length})`)
+                      ? t(
+                          `Shots (${reel.lineShots[line.key]!.length})`,
+                          `Plans (${reel.lineShots[line.key]!.length})`,
+                        )
                       : t("Shots", "Plans")}
                   </button>
                 )}
