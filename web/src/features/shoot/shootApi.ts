@@ -5,6 +5,9 @@ import { requireSupabase } from "@/lib/supabase";
 import {
   normaliseShootPage,
   normaliseTeamShoots,
+  type Essentials,
+  type LedgerItem,
+  type ScheduleBlock,
   type PersonSide,
   type ReelStatus,
   type ShootPage,
@@ -59,6 +62,14 @@ export type ReelChanges = Partial<{
   slot: string;
   linesDone: string[];
   lineChanges: Record<string, string>;
+  lineShots: Record<string, string[]>;
+}>;
+
+/** The schedule, the essentials and the money of a day. Keys left out stay as they are. */
+export type DayExtras = Partial<{
+  schedule: ScheduleBlock[];
+  essentials: Essentials;
+  ledger: LedgerItem[];
 }>;
 
 function readQueue(t: ShootTarget): Record<string, ReelChanges> {
@@ -228,6 +239,25 @@ export function useShootActions(target: ShootTarget) {
     setState: useMutation({
       mutationFn: (input: { id: string; state: "planned" | "live" | "wrapped" }) =>
         rpc("set_shoot_day_state", { ...ids(target), p_id: input.id, p_state: input.state }),
+      onSettled: done,
+    }),
+    /** The plan, the essentials or the money. Shown at once; the page reads again after. */
+    saveExtras: useMutation({
+      mutationFn: async (input: { dayId: string; extras: DayExtras }) => {
+        queryClient.setQueryData<ShootPage>(pageKey(target), (page) =>
+          page
+            ? {
+                ...page,
+                days: page.days.map((d) => (d.id === input.dayId ? { ...d, ...input.extras } : d)),
+              }
+            : page,
+        );
+        await rpc("save_shoot_day_extras", {
+          ...ids(target),
+          p_day_id: input.dayId,
+          p_extras: input.extras,
+        });
+      },
       onSettled: done,
     }),
     log: useMutation({

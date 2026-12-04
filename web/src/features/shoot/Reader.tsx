@@ -12,6 +12,8 @@ import {
   type ShootReel,
 } from "./model";
 import type { ReelChanges } from "./shootApi";
+import { ShotPicker, ShotPlan } from "./ShotPicker";
+import { ShotStrip } from "./shots";
 
 /** Keeps the phone's screen on while the reader is open, where the browser allows it. */
 function useWakeLock() {
@@ -79,8 +81,9 @@ export function Reader({
   const lines = useMemo(() => readerLines(reel), [reel]);
   const numbers = useMemo(() => beatNumbers(lines), [lines]);
   const [index, setIndex] = useState(0);
-  const [mode, setMode] = useState<"read" | "prompt">("read");
+  const [mode, setMode] = useState<"read" | "prompt" | "plan">("read");
   const [editing, setEditing] = useState<string | null>(null);
+  const [picking, setPicking] = useState<string | null>(null);
   const end = index >= lines.length;
   const line = lines[index];
   const next = lines[index + 1];
@@ -98,12 +101,12 @@ export function Reader({
   };
 
   // Keyboard on a laptop or a Bluetooth remote: space or → for next, ← for back, Esc to close.
-  const keys = useRef({ index, go, onClose, editing, mode });
-  keys.current = { index, go, onClose, editing, mode };
+  const keys = useRef({ index, go, onClose, editing, mode, picking });
+  keys.current = { index, go, onClose, editing, mode, picking };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const k = keys.current;
-      if (k.editing) return;
+      if (k.editing || k.picking) return;
       if (e.key === "Escape") return k.onClose();
       if (k.mode !== "read") return;
       if (e.key === " " || e.key === "ArrowRight" || e.key === "PageDown") {
@@ -132,14 +135,23 @@ export function Reader({
           </span>
         </div>
         <div className="reader-tools">
-          <button
-            type="button"
-            className="reader-chip"
-            aria-pressed={mode === "prompt"}
-            onClick={() => setMode(mode === "read" ? "prompt" : "read")}
-          >
-            {mode === "read" ? t("Prompter", "Prompteur") : t("Line by line", "Ligne par ligne")}
-          </button>
+          {(
+            [
+              ["read", t("Line by line", "Ligne par ligne")],
+              ["plan", t("Shot plan", "Plans")],
+              ["prompt", t("Prompter", "Prompteur")],
+            ] as const
+          ).map(([id, name]) => (
+            <button
+              key={id}
+              type="button"
+              className="reader-chip"
+              aria-pressed={mode === id}
+              onClick={() => setMode(id)}
+            >
+              {name}
+            </button>
+          ))}
           <button type="button" className="reader-chip" onClick={onClose}>
             {t("Close", "Fermer")}
           </button>
@@ -159,6 +171,14 @@ export function Reader({
         </div>
       ) : mode === "prompt" ? (
         <Prompter lines={lines} label={label} />
+      ) : mode === "plan" ? (
+        <div className="reader-plan">
+          <ShotPlan
+            reel={reel}
+            canPick={canTick}
+            onChange={(lineShots) => onUpdate({ lineShots })}
+          />
+        </div>
       ) : end ? (
         <div className="reader-stage">
           <p className="reader-words small-words">{t("All lines read.", "Tout est lu.")}</p>
@@ -199,6 +219,11 @@ export function Reader({
                   {line.see}
                 </span>
               )}
+              {(reel.lineShots[line.key]?.length ?? 0) > 0 && (
+                <span className="reader-shots">
+                  <ShotStrip ids={reel.lineShots[line.key] ?? []} size={52} />
+                </span>
+              )}
               <span className="reader-words" dir="auto">
                 {line.words || "…"}
               </span>
@@ -219,6 +244,20 @@ export function Reader({
               )}
             </button>
 
+            {picking === line.key && (
+              <ShotPicker
+                title={`${reel.title} · ${label(line)}`}
+                context={[line.see, line.words].filter(Boolean).join(" · ")}
+                picked={reel.lineShots[line.key] ?? []}
+                onChange={(ids) => {
+                  const next = { ...reel.lineShots };
+                  if (ids.length) next[line.key] = ids;
+                  else delete next[line.key];
+                  onUpdate({ lineShots: next });
+                }}
+                onClose={() => setPicking(null)}
+              />
+            )}
             {editing === line.key ? (
               <EditLine
                 line={line}
@@ -245,6 +284,13 @@ export function Reader({
                 >
                   <GoArrow back /> {t("Back", "Retour")}
                 </button>
+                {canTick && (
+                  <button type="button" className="reader-btn" onClick={() => setPicking(line.key)}>
+                    {reel.lineShots[line.key]?.length
+                      ? t(`Shots (${reel.lineShots[line.key]!.length})`, `Plans (${reel.lineShots[line.key]!.length})`)
+                      : t("Shots", "Plans")}
+                  </button>
+                )}
                 {canTick && (
                   <button type="button" className="reader-btn" onClick={() => setEditing(line.key)}>
                     {t("Said differently", "Dit autrement")}
