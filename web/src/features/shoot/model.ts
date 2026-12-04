@@ -34,6 +34,8 @@ export interface ShootReel {
   note: string;
   linesDone: string[];
   lineChanges: Record<string, string>;
+  /** The shots picked from the library for each line: { "beat-2": ["wide", "ots"] }. */
+  lineShots: Record<string, string[]>;
   updatedBy: string;
   updatedAt: string;
   /** False when the client can't read the lines yet (a draft). */
@@ -67,6 +69,50 @@ export interface ShootLogEntry {
   createdAt: string;
 }
 
+export type BlockKind = "scene" | "break" | "setup" | "move" | "other";
+export const BLOCK_KINDS: BlockKind[] = ["scene", "setup", "break", "move", "other"];
+
+/** One block of the day's plan, hour by hour. */
+export interface ScheduleBlock {
+  id: string;
+  /** HH:MM or "" */
+  time: string;
+  end: string;
+  title: string;
+  kind: BlockKind;
+  reelIds: string[];
+  note: string;
+  done: boolean;
+}
+
+export const ESSENTIAL_KEYS = [
+  "keys",
+  "parking",
+  "food",
+  "wardrobe",
+  "rules",
+  "power",
+  "wifi",
+  "contact",
+] as const;
+export type EssentialKey = (typeof ESSENTIAL_KEYS)[number];
+export type Essentials = Partial<Record<EssentialKey, string>>;
+
+export type PayMethod = "cash" | "transfer" | "card" | "other";
+export const PAY_METHODS: PayMethod[] = ["cash", "transfer", "card", "other"];
+
+/** One line of the day's money. Team only. */
+export interface LedgerItem {
+  id: string;
+  label: string;
+  amount: number;
+  to: string;
+  method: PayMethod;
+  paid: boolean;
+  note: string;
+  kind: "cost" | "income";
+}
+
 export interface ShootDay {
   id: string;
   /** The project the day belongs to; missing on a database without projects yet. */
@@ -83,6 +129,10 @@ export interface ShootDay {
   state: DayState;
   /** Team only. */
   privateNotes: string | null;
+  schedule: ScheduleBlock[];
+  essentials: Essentials;
+  /** Team only: null for the client and crew links. */
+  ledger: LedgerItem[] | null;
   authorName: string;
   updatedAt: string;
   reels: ShootReel[];
@@ -134,6 +184,52 @@ function normaliseLine(v: unknown): StoredLine {
   return { see: str(o.see), hear: str(o.hear), text: str(o.text), part: str(o.part) };
 }
 
+function normaliseShots(v: unknown): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const [k, value] of Object.entries(obj(v))) {
+    const ids = arr(value).filter((x): x is string => typeof x === "string");
+    if (ids.length) out[k] = ids;
+  }
+  return out;
+}
+
+export function normaliseBlock(v: unknown, i = 0): ScheduleBlock {
+  const o = obj(v);
+  return {
+    id: str(o.id) || `b${i + 1}`,
+    time: str(o.time),
+    end: str(o.end),
+    title: str(o.title),
+    kind: oneOf(o.kind, BLOCK_KINDS, "scene"),
+    reelIds: arr(o.reelIds).filter((x): x is string => typeof x === "string"),
+    note: str(o.note),
+    done: o.done === true,
+  };
+}
+
+function normaliseEssentials(v: unknown): Essentials {
+  const o = obj(v);
+  const out: Essentials = {};
+  for (const k of ESSENTIAL_KEYS) if (typeof o[k] === "string" && o[k]) out[k] = o[k];
+  return out;
+}
+
+export function normaliseLedger(v: unknown): LedgerItem[] {
+  return arr(v).map((m, i) => {
+    const o = obj(m);
+    return {
+      id: str(o.id) || `m${i + 1}`,
+      label: str(o.label),
+      amount: Math.max(0, num(o.amount)),
+      to: str(o.to),
+      method: oneOf(o.method, PAY_METHODS, "cash"),
+      paid: o.paid === true,
+      note: str(o.note),
+      kind: oneOf(o.kind, ["cost", "income"] as const, "cost"),
+    };
+  });
+}
+
 function normaliseReel(v: unknown): ShootReel {
   const o = obj(v);
   const changes: Record<string, string> = {};
@@ -152,6 +248,7 @@ function normaliseReel(v: unknown): ShootReel {
     note: str(o.note),
     linesDone: arr(o.linesDone).filter((k): k is string => typeof k === "string"),
     lineChanges: changes,
+    lineShots: normaliseShots(o.lineShots),
     updatedBy: str(o.updatedBy),
     updatedAt: str(o.updatedAt),
     shared: o.shared !== false,
@@ -181,6 +278,9 @@ export function normaliseDay(v: unknown): ShootDay {
     notes: str(o.notes),
     state: oneOf(o.state, ["planned", "live", "wrapped"] as const, "planned"),
     privateNotes: typeof o.privateNotes === "string" ? o.privateNotes : null,
+    schedule: arr(o.schedule).map(normaliseBlock),
+    essentials: normaliseEssentials(o.essentials),
+    ledger: Array.isArray(o.ledger) ? normaliseLedger(o.ledger) : null,
     authorName: str(o.authorName),
     updatedAt: str(o.updatedAt),
     reels: arr(o.reels).map(normaliseReel),
@@ -462,9 +562,172 @@ export function callSheet(brand: string, day: ShootDay): string {
       out.push(`${i + 1}. ${r.slot ? `${r.slot} ` : ""}${r.title}${who}`);
     });
   }
+  const plan = sortSchedule(day.schedule);
+  if (plan.length) {
+    out.push("");
+    out.push(`*${t("Plan", "Programme")}*`);
+    for (const b of plan) out.push(`${b.time || "--:--"} ${b.title}`);
+  }
+  const essentials = ESSENTIAL_KEYS.filter((k) => day.essentials[k]?.trim());
+  if (essentials.length) {
+    out.push("");
+    for (const k of essentials) out.push(`${essentialName(k)}: ${day.essentials[k]!.trim()}`);
+  }
   if (day.notes.trim()) {
     out.push("");
     out.push(day.notes.trim());
   }
   return out.join("\n");
+}
+
+// ---------- the plan of the day ----------
+
+export function blockKindName(kind: BlockKind): string {
+  return {
+    scene: t("Scene", "Scène"),
+    setup: t("Set-up", "Installation"),
+    break: t("Break", "Pause"),
+    move: t("Move", "Déplacement"),
+    other: t("Other", "Autre"),
+  }[kind];
+}
+
+export function essentialName(key: EssentialKey): string {
+  return {
+    keys: t("Keys and access", "Clés et accès"),
+    parking: t("Parking", "Parking"),
+    food: t("Food and water", "Repas et eau"),
+    wardrobe: t("Wardrobe", "Tenues"),
+    rules: t("House rules", "Règles du lieu"),
+    power: t("Power and light", "Électricité et lumière"),
+    wifi: t("Wifi", "Wifi"),
+    contact: t("Who to call", "Qui appeler"),
+  }[key];
+}
+
+export function methodName(method: PayMethod): string {
+  return {
+    cash: t("Cash", "Espèces"),
+    transfer: t("Transfer", "Virement"),
+    card: t("Card", "Carte"),
+    other: t("Other", "Autre"),
+  }[method];
+}
+
+/** A short id for a new block or payment, unique enough within one day. */
+export function newId(prefix: string): string {
+  return `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`.slice(
+    0,
+    40,
+  );
+}
+
+const minutesOf = (hhmm: string): number | null => {
+  const m = /^(\d{2}):(\d{2})$/.exec(hhmm);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+};
+
+export const hhmm = (minutes: number): string => {
+  const m = ((Math.round(minutes) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+};
+
+/** Blocks by start time; blocks without a time keep their place at the end. */
+export function sortSchedule(blocks: readonly ScheduleBlock[]): ScheduleBlock[] {
+  return blocks
+    .map((b, i) => ({ b, i, m: minutesOf(b.time) }))
+    .sort((a, z) => (a.m ?? 9999) - (z.m ?? 9999) || a.i - z.i)
+    .map((x) => x.b);
+}
+
+export interface Where {
+  /** The block that should be happening now, by the clock. */
+  now: ScheduleBlock | null;
+  /** The first block not ticked done. */
+  current: ScheduleBlock | null;
+  /** Minutes behind the plan: the first open block started this long ago (0 when on time). */
+  late: number;
+}
+
+/** Where the day stands at a time of day (HH:MM). */
+export function whereNow(blocks: readonly ScheduleBlock[], at: string): Where {
+  const sorted = sortSchedule(blocks);
+  const clock = minutesOf(at) ?? 0;
+  const now =
+    [...sorted].reverse().find((b) => {
+      const m = minutesOf(b.time);
+      return m !== null && m <= clock;
+    }) ?? null;
+  const current = sorted.find((b) => !b.done) ?? null;
+  const start = current ? minutesOf(current.time) : null;
+  const nextIndex = current ? sorted.indexOf(current) + 1 : -1;
+  const nextStart = nextIndex > 0 ? minutesOf(sorted[nextIndex]?.time ?? "") : null;
+  // Behind when the open block should already be over: the next one's start (or its own end) has passed.
+  const shouldEnd = (current && minutesOf(current.end)) ?? nextStart;
+  const late = start !== null && shouldEnd !== null && clock > shouldEnd ? clock - shouldEnd : 0;
+  return { now, current, late };
+}
+
+/**
+ * A first plan from the reels in their order: set-up at the call time, each reel a scene of
+ * `perReel` minutes, a break at `lunchAt` for `lunchFor` minutes, wrap after the last reel.
+ */
+export function draftSchedule(
+  day: Pick<ShootDay, "callTime" | "reels">,
+  opts: { perReel?: number; lunchAt?: string; lunchFor?: number; setup?: number } = {},
+): ScheduleBlock[] {
+  const perReel = opts.perReel ?? 45;
+  const lunchAt = minutesOf(opts.lunchAt ?? "13:00");
+  const lunchFor = opts.lunchFor ?? 30;
+  const setup = opts.setup ?? 40;
+  let at = minutesOf(day.callTime ?? "") ?? 8 * 60;
+  const blocks: ScheduleBlock[] = [];
+  const add = (kind: BlockKind, title: string, minutes: number, reelIds: string[] = []) => {
+    blocks.push({
+      id: newId(kind[0] ?? "b"),
+      time: hhmm(at),
+      end: hhmm(at + minutes),
+      title,
+      kind,
+      reelIds,
+      note: "",
+      done: false,
+    });
+    at += minutes;
+  };
+  add("setup", t("Set-up: light, set, products", "Installation : lumière, décor, produits"), setup);
+  let lunched = lunchAt === null;
+  for (const reel of day.reels) {
+    if (!lunched && lunchAt !== null && at + perReel / 2 >= lunchAt) {
+      add("break", t("Lunch", "Déjeuner"), lunchFor);
+      lunched = true;
+    }
+    add("scene", reel.title, perReel, [reel.id]);
+  }
+  add("other", t("Wrap: gear check, reset the place", "Fin : matériel, remise en état"), 30);
+  return blocks;
+}
+
+export interface LedgerTotals {
+  costs: number;
+  paid: number;
+  left: number;
+  income: number;
+}
+
+export function ledgerTotals(items: readonly LedgerItem[]): LedgerTotals {
+  const costs = items.filter((m) => m.kind === "cost");
+  const sum = (xs: readonly LedgerItem[]) => xs.reduce((n, m) => n + m.amount, 0);
+  const paid = sum(costs.filter((m) => m.paid));
+  return {
+    costs: sum(costs),
+    paid,
+    left: sum(costs) - paid,
+    income: sum(items.filter((m) => m.kind === "income")),
+  };
+}
+
+/** "1,300 DT" */
+export function money(amount: number): string {
+  return `${amount.toLocaleString("en-US", { maximumFractionDigits: 2 })} DT`;
 }

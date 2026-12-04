@@ -54,7 +54,8 @@ insert into pg_temp.codes values
   ('owner', public.invite_client_account('10000000-0000-4000-8000-000000000a01', 'c-day', 'owner@client.test', 'owner')),
   ('viewer', public.invite_client_account('10000000-0000-4000-8000-000000000a01', 'c-day', 'viewer@client.test', 'viewer'));
 insert into pg_temp.ids values ('day', public.save_shoot_day('10000000-0000-4000-8000-000000000a01', 'c-day',
-  '{"day":"2026-11-25","title":"Day 1","callTime":"08:30","wrapTime":"18:00","place":"Studio","mapLink":"https://maps.example/x","notes":"Bring the blue mop","privateNotes":"DOP rate 300"}'));
+  -- Today, so the team's list (which shows days from two days ago on) still holds it whenever this runs.
+  format('{"day":"%s","title":"Day 1","callTime":"08:30","wrapTime":"18:00","place":"Studio","mapLink":"https://maps.example/x","notes":"Bring the blue mop","privateNotes":"DOP rate 300"}', current_date)::jsonb));
 insert into pg_temp.ids values ('dop', public.save_shoot_person('10000000-0000-4000-8000-000000000a01', 'c-day',
   (select id from pg_temp.ids where who = 'day'), '{"name":"Ali","role":"DOP","side":"crew","callTime":"07:45","phone":"+216 00 000 000"}'));
 select extensions.lives_ok(

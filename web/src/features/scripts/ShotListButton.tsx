@@ -42,7 +42,16 @@ export function shotListBlocks(
   ];
 }
 
-export function ShotListButton({ script, clientId }: { script: Script; clientId: string }) {
+export function ShotListButton({
+  script,
+  clientId,
+  onCreated,
+}: {
+  script: Script;
+  clientId: string;
+  /** The new page's id, so the reel can keep a link to it. */
+  onCreated?: (pageId: string) => Promise<unknown> | void;
+}) {
   const act = usePageActions();
   const navigate = useNavigate();
   const members = useMembers();
@@ -62,7 +71,8 @@ export function ShotListButton({ script, clientId }: { script: Script; clientId:
             authorName: me,
             clientId,
           })
-          .then((id) => {
+          .then(async (id) => {
+            await Promise.resolve(onCreated?.(id)).catch(() => undefined);
             toast({ text: "Shot list ready", detail: "Tick it on set, or print it" });
             navigate(`/pages/${id}`);
           })

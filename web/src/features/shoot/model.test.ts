@@ -11,6 +11,12 @@ import {
   splitDays,
   toggleLine,
   whatsappTo,
+  draftSchedule,
+  whereNow,
+  ledgerTotals,
+  sortSchedule,
+  normaliseDay,
+  type ScheduleBlock,
   type ShootDay,
   type ShootReel,
 } from "./model";
@@ -28,6 +34,7 @@ const reel = (over: Partial<ShootReel> = {}): ShootReel => ({
   note: "",
   linesDone: [],
   lineChanges: {},
+  lineShots: {},
   updatedBy: "",
   updatedAt: "",
   shared: true,
@@ -58,6 +65,9 @@ const day = (over: Partial<ShootDay> = {}): ShootDay => ({
   notes: "Bring the blue mop",
   state: "planned",
   privateNotes: null,
+  schedule: [],
+  essentials: {},
+  ledger: null,
   authorName: "Heni",
   updatedAt: "",
   reels: [reel()],
@@ -191,5 +201,116 @@ describe("normaliseShootPage", () => {
       days: [],
       scripts: [],
     });
+  });
+});
+
+const block = (over: Partial<ScheduleBlock> = {}): ScheduleBlock => ({
+  id: "b",
+  time: "",
+  end: "",
+  title: "",
+  kind: "scene",
+  reelIds: [],
+  note: "",
+  done: false,
+  ...over,
+});
+
+describe("the plan of the day", () => {
+  it("drafts a plan from the reels with a lunch break in the middle", () => {
+    const reels = ["A", "B", "C", "D", "E", "F", "G"].map((title, i) =>
+      reel({ id: `r${i}`, title }),
+    );
+    const plan = draftSchedule({ callTime: "08:30", reels }, { perReel: 45, lunchAt: "13:00" });
+    expect(plan[0]).toMatchObject({ time: "08:30", kind: "setup" });
+    const lunch = plan.find((b) => b.kind === "break");
+    expect(lunch?.time).toBe("12:55");
+    expect(plan.filter((b) => b.kind === "scene").map((b) => b.reelIds[0])).toEqual(
+      reels.map((r) => r.id),
+    );
+    expect(plan.at(-1)?.kind).toBe("other");
+  });
+
+  it("sorts by time and keeps blocks without a time at the end", () => {
+    const sorted = sortSchedule([
+      block({ id: "x", time: "" }),
+      block({ id: "b", time: "13:00" }),
+      block({ id: "a", time: "09:00" }),
+    ]);
+    expect(sorted.map((b) => b.id)).toEqual(["a", "b", "x"]);
+  });
+
+  it("knows the block now, the first open one and how late the day runs", () => {
+    const plan = [
+      block({ id: "a", time: "09:00", end: "10:00", done: true }),
+      block({ id: "b", time: "10:00", end: "11:00" }),
+      block({ id: "c", time: "11:00", end: "12:00" }),
+    ];
+    const at = whereNow(plan, "11:20");
+    expect(at.now?.id).toBe("c");
+    expect(at.current?.id).toBe("b");
+    expect(at.late).toBe(20);
+    expect(whereNow(plan, "10:30").late).toBe(0);
+  });
+
+  it("adds up the money: planned, paid and left to pay", () => {
+    expect(
+      ledgerTotals([
+        {
+          id: "1",
+          label: "Talents",
+          amount: 600,
+          to: "",
+          method: "cash",
+          paid: true,
+          note: "",
+          kind: "cost",
+        },
+        {
+          id: "2",
+          label: "Host",
+          amount: 200,
+          to: "",
+          method: "cash",
+          paid: false,
+          note: "",
+          kind: "cost",
+        },
+        {
+          id: "3",
+          label: "Budget",
+          amount: 1300,
+          to: "",
+          method: "cash",
+          paid: true,
+          note: "",
+          kind: "income",
+        },
+      ]),
+    ).toEqual({ costs: 800, paid: 600, left: 200, income: 1300 });
+  });
+
+  it("reads the plan, the essentials and the shots from the database, and hides money it didn't get", () => {
+    const d = normaliseDay({
+      schedule: [{ time: "09:00", title: "Skits", kind: "nope" }],
+      essentials: { keys: "7:50", hack: "x" },
+      reels: [{ id: "r", lineShots: { "beat-0": ["wide", 3] } }],
+    });
+    expect(d.schedule[0]).toMatchObject({ time: "09:00", kind: "scene", done: false });
+    expect(d.essentials).toEqual({ keys: "7:50" });
+    expect(d.ledger).toBeNull();
+    expect(d.reels[0]?.lineShots).toEqual({ "beat-0": ["wide"] });
+  });
+
+  it("puts the plan and the essentials in the call sheet", () => {
+    const sheet = callSheet(
+      "Dany Clean",
+      day({
+        schedule: [block({ time: "13:00", title: "Lunch", kind: "break" })],
+        essentials: { parking: "Free on site" },
+      }),
+    );
+    expect(sheet).toContain("13:00 Lunch");
+    expect(sheet).toContain("Parking: Free on site");
   });
 });

@@ -30,6 +30,7 @@ import { inProject, useProjectChoice } from "@/features/projects/projectChoice";
 import { CrewLinks } from "./CrewLinks";
 import { Reader } from "./Reader";
 import { blankDay, DayForm, dayInput, NoteField, PersonForm, ReelPicker } from "./ShootParts";
+import { DayTabs, MoneyPanel, NowPanel, PlacePanel, PlanPanel, type DayTab } from "./DayParts";
 import { pendingCount, useShootActions, useShootPage, type ShootTarget } from "./shootApi";
 
 type Actions = ReturnType<typeof useShootActions>;
@@ -249,12 +250,17 @@ function DayView({
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [picking, setPicking] = useState(false);
-  const [reading, setReading] = useState<string | null>(null);
+  const [reading, setReadingState] = useState<{ id: string; mode: "read" | "plan" } | null>(null);
+  const setReading = (id: string | null, mode: "read" | "plan" = "read") =>
+    setReadingState(id ? { id, mode } : null);
   const [copied, setCopied] = useState(false);
+  const isToday = day.day === todayIso();
+  const [tab, setTab] = useState<DayTab>(isToday || day.state === "live" ? "now" : "plan");
   const p = progress(day.reels);
-  const next = nextReel(day.reels);
   const map = mapHref(day);
-  const readingReel = day.reels.find((r) => r.id === reading) ?? null;
+  const readingReel = day.reels.find((r) => r.id === reading?.id) ?? null;
+  const saveSchedule = (schedule: ShootDay["schedule"]) =>
+    actions.saveExtras.mutate({ dayId: day.id, extras: { schedule } });
   const updateError = actions.updateReel.error ?? actions.orderReels.error;
 
   const move = (reel: ShootReel, by: -1 | 1) => {
@@ -411,107 +417,142 @@ function DayView({
 
       {day.state === "wrapped" && <WrapSummary day={day} />}
 
-      {next && day.state !== "wrapped" && (
-        <div className="shoot-next">
-          <div>
-            <p className="eyebrow">
-              {next.status === "shooting" ? t("Shooting now", "En cours") : t("Next up", "Ensuite")}
-            </p>
-            <strong dir="auto">{next.title}</strong>
-            {next.talent.length > 0 && (
-              <span className="small" dir="auto">
-                {" "}
-                · {next.talent.join(", ")}
-              </span>
-            )}
-          </div>
-          <Button onClick={() => setReading(next.id)}>{t("Read", "Lire")}</Button>
-        </div>
-      )}
-
       {updateError && <Notice tone="error">{friendlyError(updateError)}</Notice>}
 
-      <div className="shoot-grid">
-        <section className="shoot-section shoot-reels">
-          <div className="shoot-section-head">
-            <h3>
-              {t("Reels", "Vidéos")} <span className="count">{day.reels.length}</span>
-            </h3>
-            {page.canPlan && !picking && (
-              <Button variant="secondary" className="btn-small" onClick={() => setPicking(true)}>
-                {t("Choose reels", "Choisir les vidéos")}
-              </Button>
-            )}
-          </div>
-          {picking && (
-            <ReelPicker
-              dayId={day.id}
-              reels={day.reels}
-              scripts={page.scripts}
-              actions={actions}
-              onDone={() => setPicking(false)}
-            />
-          )}
-          {day.reels.length === 0 && !picking && (
-            <p className="empty-state">
-              {page.canPlan
-                ? "No reels on this day yet. Choose the scripts to shoot."
-                : t(
-                    "The reels for this day aren't set yet.",
-                    "Les vidéos de ce jour ne sont pas encore choisies.",
-                  )}
-            </p>
-          )}
-          <ol className="shoot-reel-list">
-            {day.reels.map((r, i) => (
-              <ReelRow
-                key={r.id}
-                reel={r}
-                n={i + 1}
-                last={i === day.reels.length - 1}
-                canTick={page.canTick}
-                team={page.team}
-                onRead={() => setReading(r.id)}
-                onMove={(by) => move(r, by)}
-                onUpdate={(changes) => actions.updateReel.mutate({ reelId: r.id, changes })}
-              />
-            ))}
-          </ol>
-        </section>
+      {actions.saveExtras.isError && (
+        <Notice tone="error">{friendlyError(actions.saveExtras.error)}</Notice>
+      )}
 
-        <aside className="shoot-side">
-          <People day={day} page={page} actions={actions} />
-          {(day.notes || (page.team && day.privateNotes)) && (
-            <section className="shoot-section">
-              <h3>{t("Brief", "Brief")}</h3>
-              {day.notes && (
-                <p className="shoot-notes" dir="auto">
-                  {day.notes}
-                </p>
+      <DayTabs
+        tab={tab}
+        onTab={setTab}
+        tabs={[
+          { id: "now", label: t("Now", "Maintenant") },
+          { id: "plan", label: t("Plan", "Programme"), badge: day.schedule.length },
+          { id: "reels", label: t("Reels", "Vidéos"), badge: day.reels.length },
+          { id: "people", label: t("People", "Équipe"), badge: day.people.length },
+          { id: "place", label: t("Place", "Lieu") },
+          ...(page.team && day.ledger
+            ? [{ id: "money" as const, label: t("Money", "Argent") }]
+            : []),
+          { id: "log", label: t("Log", "Journal"), badge: day.log.length },
+        ]}
+      />
+
+      <div className="day-panel" role="tabpanel">
+        {tab === "now" && (
+          <NowPanel
+            day={day}
+            team={page.team}
+            canPlan={page.team}
+            onRead={(id) => setReading(id)}
+            onShots={(id) => setReading(id, "plan")}
+            onBlockDone={(id) =>
+              saveSchedule(day.schedule.map((b) => (b.id === id ? { ...b, done: true } : b)))
+            }
+            onLog={(body) => actions.log.mutate({ dayId: day.id, body })}
+            onTab={setTab}
+          />
+        )}
+        {tab === "plan" && <PlanPanel day={day} canEdit={page.team} onSave={saveSchedule} />}
+        {tab === "reels" && (
+          <section className="shoot-section shoot-reels">
+            <div className="shoot-section-head">
+              <h3>
+                {t("Reels", "Vidéos")} <span className="count">{day.reels.length}</span>
+              </h3>
+              {page.canPlan && !picking && (
+                <Button variant="secondary" className="btn-small" onClick={() => setPicking(true)}>
+                  {t("Choose reels", "Choisir les vidéos")}
+                </Button>
               )}
-              {page.team && day.privateNotes && (
-                <p className="shoot-private small" dir="auto">
-                  <strong>Only Gecko sees this:</strong> {day.privateNotes}
-                </p>
-              )}
-            </section>
-          )}
-          {page.canPlan && (
-            <CrewLinks
-              target={target}
-              dayId={day.id}
-              dayTitle={`${brand}, ${dayLabel(day.day)}${day.title ? ` (${day.title})` : ""}`}
+            </div>
+            {picking && (
+              <ReelPicker
+                dayId={day.id}
+                reels={day.reels}
+                scripts={page.scripts}
+                actions={actions}
+                onDone={() => setPicking(false)}
+              />
+            )}
+            {day.reels.length === 0 && !picking && (
+              <p className="empty-state">
+                {page.canPlan
+                  ? "No reels on this day yet. Choose the scripts to shoot."
+                  : t(
+                      "The reels for this day aren't set yet.",
+                      "Les vidéos de ce jour ne sont pas encore choisies.",
+                    )}
+              </p>
+            )}
+            <ol className="shoot-reel-list">
+              {day.reels.map((r, i) => (
+                <ReelRow
+                  key={r.id}
+                  reel={r}
+                  n={i + 1}
+                  last={i === day.reels.length - 1}
+                  canTick={page.canTick}
+                  team={page.team}
+                  onRead={() => setReading(r.id)}
+                  onShots={() => setReading(r.id, "plan")}
+                  onMove={(by) => move(r, by)}
+                  onUpdate={(changes) => actions.updateReel.mutate({ reelId: r.id, changes })}
+                />
+              ))}
+            </ol>
+          </section>
+        )}
+        {tab === "people" && <People day={day} page={page} actions={actions} />}
+        {tab === "place" && (
+          <>
+            <PlacePanel
+              day={day}
+              canEdit={page.team}
+              onSave={(essentials) =>
+                actions.saveExtras.mutate({ dayId: day.id, extras: { essentials } })
+              }
             />
-          )}
-          <Log day={day} actions={actions} />
-        </aside>
+            {(day.notes || (page.team && day.privateNotes)) && (
+              <section className="shoot-section">
+                <h3>{t("Brief", "Brief")}</h3>
+                {day.notes && (
+                  <p className="shoot-notes" dir="auto">
+                    {day.notes}
+                  </p>
+                )}
+                {page.team && day.privateNotes && (
+                  <p className="shoot-private small" dir="auto">
+                    <strong>Only Gecko sees this:</strong> {day.privateNotes}
+                  </p>
+                )}
+              </section>
+            )}
+            {page.canPlan && (
+              <CrewLinks
+                target={target}
+                dayId={day.id}
+                dayTitle={`${brand}, ${dayLabel(day.day)}${day.title ? ` (${day.title})` : ""}`}
+              />
+            )}
+          </>
+        )}
+        {tab === "money" && day.ledger && (
+          <MoneyPanel
+            ledger={day.ledger}
+            onSave={(ledger) => actions.saveExtras.mutate({ dayId: day.id, extras: { ledger } })}
+          />
+        )}
+        {tab === "log" && <Log day={day} actions={actions} />}
       </div>
 
       {readingReel && (
         <Reader
-          key={readingReel.id}
+          key={`${readingReel.id}-${reading?.mode}`}
           reel={readingReel}
           canTick={page.canTick}
+          startIn={reading?.mode ?? "read"}
           hasNext={Boolean(nextReel(day.reels.filter((r) => r.id !== readingReel.id)))}
           onUpdate={(changes) => actions.updateReel.mutate({ reelId: readingReel.id, changes })}
           onNextReel={() => {
@@ -532,6 +573,7 @@ function ReelRow({
   canTick,
   team,
   onRead,
+  onShots,
   onMove,
   onUpdate,
 }: {
@@ -541,10 +583,12 @@ function ReelRow({
   canTick: boolean;
   team: boolean;
   onRead: () => void;
+  onShots: () => void;
   onMove: (by: -1 | 1) => void;
   onUpdate: (changes: { status?: ShootReel["status"]; note?: string }) => void;
 }) {
   const changed = Object.keys(reel.lineChanges).length;
+  const shotCount = Object.values(reel.lineShots).reduce((n, ids) => n + ids.length, 0);
   const who = [
     reel.talent.join(", "),
     reel.set,
@@ -574,9 +618,16 @@ function ReelRow({
             </span>
           )}
         </div>
-        <Button variant="secondary" className="btn-small" onClick={onRead}>
-          {t("Read", "Lire")}
-        </Button>
+        <span className="action-pair">
+          <Button variant="secondary" className="btn-small" onClick={onShots}>
+            {shotCount
+              ? t(`Shots (${shotCount})`, `Plans (${shotCount})`)
+              : t("Shot plan", "Plans")}
+          </Button>
+          <Button variant="secondary" className="btn-small" onClick={onRead}>
+            {t("Read", "Lire")}
+          </Button>
+        </span>
       </div>
       <div className="shoot-reel-status">
         {canTick ? (
