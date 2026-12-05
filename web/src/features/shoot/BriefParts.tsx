@@ -33,7 +33,7 @@ function Section({
 }) {
   const { kind, items } = section;
   return (
-    <section className={`brief-sec brief-${kind}`}>
+    <section className={`brief-sec brief-k-${kind}`}>
       {section.title && <h3 dir="auto">{section.title}</h3>}
       {section.note && kind !== "callout" && (
         <p className="brief-note" dir="auto">
