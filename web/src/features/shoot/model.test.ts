@@ -68,6 +68,7 @@ const day = (over: Partial<ShootDay> = {}): ShootDay => ({
   schedule: [],
   essentials: {},
   ledger: null,
+  broll: [],
   authorName: "Heni",
   updatedAt: "",
   reels: [reel()],

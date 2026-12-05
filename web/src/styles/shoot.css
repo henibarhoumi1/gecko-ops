@@ -1229,3 +1229,99 @@
 .day-now {
   align-items: start;
 }
+
+/* The shot plan and the picker on top of the reader (the reader is fixed at z-index 100). */
+body:has(.reader) .sheet-veil {
+  z-index: 120;
+}
+.reader .reader-plan .btn-secondary {
+  background: #fff;
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.reader .reader-plan .btn-secondary:hover {
+  background: var(--pink-soft);
+}
+.reader .reader-plan .btn-primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+
+/* ---------- B-roll of the day ---------- */
+.day-broll {
+  display: grid;
+  gap: 14px;
+}
+.broll-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+.broll-head p {
+  margin: 0;
+}
+.broll-head .shoot-bar {
+  flex: 1 1 160px;
+}
+.broll-head .action-pair {
+  margin-left: auto;
+}
+.broll-group h3 {
+  margin: 4px 0 8px;
+}
+.broll-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.broll-item {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 8px 10px;
+  border-radius: var(--r);
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--hair);
+}
+.broll-grid:not(:has(.pick-box)) .broll-item {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.broll-item.is-done {
+  background: var(--green-soft);
+  box-shadow: none;
+}
+.broll-item.is-done strong {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.broll-frame {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.broll-frame:disabled {
+  cursor: default;
+}
+.broll-noframe {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 78px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--hair);
+  font-weight: 800;
+}
+.broll-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}

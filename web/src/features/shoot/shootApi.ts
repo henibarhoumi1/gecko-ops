@@ -5,6 +5,7 @@ import { requireSupabase } from "@/lib/supabase";
 import {
   normaliseShootPage,
   normaliseTeamShoots,
+  type BrollItem,
   type Essentials,
   type LedgerItem,
   type ScheduleBlock,
@@ -70,6 +71,7 @@ export type DayExtras = Partial<{
   schedule: ScheduleBlock[];
   essentials: Essentials;
   ledger: LedgerItem[];
+  broll: BrollItem[];
 }>;
 
 function readQueue(t: ShootTarget): Record<string, ReelChanges> {
