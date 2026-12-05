@@ -25,11 +25,14 @@ import {
   type ShootDay,
   type ShootReel,
 } from "./model";
-import { ShotStrip } from "./shots";
+import { ShotDrawing, ShotStrip } from "./shots";
+import { ShotPicker } from "./ShotPicker";
+import { brollLibrary, BROLL_GROUPS, groupBroll } from "./broll";
+import type { BrollItem } from "./model";
 
 // ---------- the tabs of a day ----------
 
-export type DayTab = "now" | "plan" | "reels" | "people" | "place" | "money" | "log";
+export type DayTab = "now" | "plan" | "reels" | "broll" | "people" | "place" | "money" | "log";
 
 export function DayTabs({
   tab,
@@ -1054,4 +1057,249 @@ function LedgerForm({
 
 export function PanelNote({ children }: { children: ReactNode }) {
   return <p className="small panel-note">{children}</p>;
+}
+
+// ---------- b-roll ----------
+
+/** The b-roll of the day, by group, ticked as it's shot. The team edits it; everyone reads it. */
+export function BrollPanel({
+  items,
+  canEdit,
+  onSave,
+}: {
+  items: BrollItem[];
+  canEdit: boolean;
+  onSave: (items: BrollItem[]) => void;
+}) {
+  const selection = useSelection(items.map((i) => i.id));
+  const [hideDone, setHideDone] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [picking, setPicking] = useState<string | null>(null);
+  const done = items.filter((i) => i.done).length;
+  const groups = groupBroll(hideDone ? items.filter((i) => !i.done) : items);
+  const update = (id: string, change: Partial<BrollItem>) =>
+    onSave(items.map((i) => (i.id === id ? { ...i, ...change } : i)));
+  const pickingItem = items.find((i) => i.id === picking);
+
+  if (items.length === 0)
+    return (
+      <div className="day-broll">
+        <p className="empty-state">
+          {canEdit
+            ? t(
+                "No b-roll list yet. Load the cleaning campaign library: every product in use, before and after in each room, textures, the pack, phone trends and Gecko's BTS. Then remove or add what you need.",
+                "Pas encore de liste. Chargez la bibliothèque de la campagne, puis ajustez.",
+              )
+            : t(
+                "The b-roll list isn't set yet.",
+                "La liste des plans de coupe n'est pas encore faite.",
+              )}
+        </p>
+        {canEdit && (
+          <Button onClick={() => onSave(brollLibrary())}>
+            {t("Load the b-roll library", "Charger la bibliothèque")}
+          </Button>
+        )}
+      </div>
+    );
+
+  return (
+    <div className="day-broll">
+      <div className="broll-head">
+        <p>
+          <strong>
+            {done} / {items.length}
+          </strong>{" "}
+          <span className="small">{t("in the can", "dans la boîte")}</span>
+        </p>
+        <span className="shoot-bar">
+          <span style={{ width: `${(100 * done) / items.length}%` }} />
+        </span>
+        <div className="action-pair">
+          <button
+            type="button"
+            className="chip-toggle"
+            aria-pressed={hideDone}
+            onClick={() => setHideDone(!hideDone)}
+          >
+            {t("Hide what's done", "Masquer ce qui est fait")}
+          </button>
+          {canEdit && (
+            <Button variant="secondary" className="btn-small" onClick={() => setAdding(!adding)}>
+              {t("Add a shot", "Ajouter un plan")}
+            </Button>
+          )}
+        </div>
+      </div>
+      {adding && (
+        <BrollForm
+          onCancel={() => setAdding(false)}
+          onSave={(item) => {
+            onSave([...items, item]);
+            setAdding(false);
+          }}
+        />
+      )}
+      {canEdit && (
+        <BulkBar
+          selection={selection}
+          total={items.length}
+          noun={[t("shot", "plan"), t("shots", "plans")]}
+          actions={[
+            {
+              label: t("Mark shot", "Marquer fait"),
+              run: (ids) =>
+                onSave(items.map((i) => (ids.includes(i.id) ? { ...i, done: true } : i))),
+            },
+            {
+              label: t("Not shot yet", "Pas encore"),
+              run: (ids) =>
+                onSave(items.map((i) => (ids.includes(i.id) ? { ...i, done: false } : i))),
+            },
+            {
+              label: t("Remove", "Retirer"),
+              confirm: t("Remove these shots from the list?", "Retirer ces plans ?"),
+              run: (ids) => onSave(items.filter((i) => !ids.includes(i.id))),
+            },
+          ]}
+        />
+      )}
+      {groups.map((g) => (
+        <section key={g.group} className="broll-group">
+          <h3>
+            {g.group}{" "}
+            <span className="count">
+              {g.items.filter((i) => i.done).length}/{g.items.length}
+            </span>
+          </h3>
+          <ul className="broll-grid">
+            {g.items.map((item) => (
+              <li key={item.id} className={`broll-item${item.done ? " is-done" : ""}`}>
+                {canEdit && (
+                  <PickBox
+                    on={selection.has(item.id)}
+                    onChange={(on) => selection.toggle(item.id, on)}
+                    label={item.title}
+                  />
+                )}
+                <button
+                  type="button"
+                  className="broll-frame"
+                  disabled={!canEdit}
+                  onClick={() => setPicking(item.id)}
+                  aria-label={t("Change the frame", "Changer le cadre")}
+                >
+                  {item.shot ? (
+                    <ShotDrawing id={item.shot} size={44} />
+                  ) : (
+                    <span className="broll-noframe">+</span>
+                  )}
+                </button>
+                <span className="broll-text">
+                  <strong dir="auto">{item.title}</strong>
+                  {item.note && (
+                    <span className="small" dir="auto">
+                      {item.note}
+                    </span>
+                  )}
+                </span>
+                {canEdit ? (
+                  <button
+                    type="button"
+                    className="plan-done"
+                    aria-pressed={item.done}
+                    onClick={() => update(item.id, { done: !item.done })}
+                  >
+                    {item.done ? t("Got it", "Fait") : t("To shoot", "À faire")}
+                  </button>
+                ) : (
+                  item.done && (
+                    <span className="plan-done" aria-pressed="true">
+                      {t("Got it", "Fait")}
+                    </span>
+                  )
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      {pickingItem && (
+        <ShotPicker
+          title={pickingItem.title}
+          picked={pickingItem.shot ? [pickingItem.shot] : []}
+          onChange={(ids) =>
+            update(pickingItem.id, { shot: ids.filter((x) => x !== pickingItem.shot)[0] ?? "" })
+          }
+          onClose={() => setPicking(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function BrollForm({
+  onSave,
+  onCancel,
+}: {
+  onSave: (item: BrollItem) => void;
+  onCancel: () => void;
+}) {
+  const [title, setTitle] = useState("");
+  const [group, setGroup] = useState(BROLL_GROUPS[0] ?? "");
+  const [note, setNote] = useState("");
+  return (
+    <form
+      className="day-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!title.trim()) return;
+        onSave({
+          id: newId("r"),
+          title: title.trim().slice(0, 160),
+          group: group.trim().slice(0, 60) || "Other",
+          shot: "",
+          done: false,
+          note: note.trim().slice(0, 300),
+        });
+      }}
+    >
+      <div className="day-form-row">
+        <label className="field grow">
+          <span>{t("The shot", "Le plan")}</span>
+          <input
+            value={title}
+            maxLength={160}
+            onChange={(e) => setTitle(e.target.value)}
+            autoFocus
+            dir="auto"
+          />
+        </label>
+        <label className="field">
+          <span>{t("Group", "Groupe")}</span>
+          <input
+            list="broll-groups"
+            value={group}
+            maxLength={60}
+            onChange={(e) => setGroup(e.target.value)}
+          />
+          <datalist id="broll-groups">
+            {BROLL_GROUPS.map((g) => (
+              <option key={g} value={g} />
+            ))}
+          </datalist>
+        </label>
+      </div>
+      <label className="field">
+        <span>{t("Note", "Note")}</span>
+        <input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} dir="auto" />
+      </label>
+      <div className="actions">
+        <Button variant="secondary" onClick={onCancel}>
+          {t("Cancel", "Annuler")}
+        </Button>
+        <Button type="submit">{t("Add", "Ajouter")}</Button>
+      </div>
+    </form>
+  );
 }

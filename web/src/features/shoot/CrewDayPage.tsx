@@ -17,7 +17,7 @@ import {
   type ShootDay,
 } from "./model";
 import { Reader } from "./Reader";
-import { DayTabs, NowPanel, PlacePanel, PlanPanel, type DayTab } from "./DayParts";
+import { BrollPanel, DayTabs, NowPanel, PlacePanel, PlanPanel, type DayTab } from "./DayParts";
 import type { ReelChanges } from "./shootApi";
 
 interface CrewDay {
@@ -180,6 +180,7 @@ export function CrewDayPage() {
           { id: "now", label: t("Now", "Maintenant") },
           { id: "plan", label: t("Plan", "Programme"), badge: day.schedule.length },
           { id: "reels", label: t("Reels", "Vidéos"), badge: day.reels.length },
+          { id: "broll", label: t("B-roll", "Plans de coupe"), badge: day.broll.length },
           { id: "place", label: t("Place", "Lieu") },
         ]}
       />
@@ -196,6 +197,9 @@ export function CrewDayPage() {
           />
         )}
         {tab === "plan" && <PlanPanel day={day} canEdit={false} onSave={() => undefined} />}
+        {tab === "broll" && (
+          <BrollPanel items={day.broll} canEdit={false} onSave={() => undefined} />
+        )}
         {tab === "place" && (
           <>
             <PlacePanel day={day} canEdit={false} onSave={() => undefined} />
