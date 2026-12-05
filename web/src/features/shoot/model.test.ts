@@ -24,6 +24,8 @@ import {
   brollFor,
   blockSet,
   reelsUsing,
+  normaliseBriefs,
+  tickBrief,
 } from "./model";
 
 const reel = (over: Partial<ShootReel> = {}): ShootReel => ({
@@ -75,6 +77,7 @@ const day = (over: Partial<ShootDay> = {}): ShootDay => ({
   ledger: null,
   broll: [],
   products: [],
+  briefs: [],
   authorName: "Heni",
   updatedAt: "",
   reels: [reel()],
@@ -399,5 +402,37 @@ describe("sets, briefs and products", () => {
     expect(blockSet("Kitchen · hob & oven (dirty)", sets)?.name).toBe("Kitchen · hob & oven");
     expect(blockSet("living room", sets)?.name).toBe("Living room");
     expect(blockSet("Whole house: photos", sets)).toBeNull();
+  });
+});
+
+describe("briefs", () => {
+  it("reads briefs safely and ticks one step", () => {
+    const briefs = normaliseBriefs([
+      {
+        id: "mo",
+        kind: "role",
+        person: "Mohamed",
+        title: "Your day",
+        sections: [
+          {
+            id: "s",
+            kind: "steps",
+            items: [
+              { id: "a", label: "Keys" },
+              { id: "b", label: "Photos" },
+            ],
+          },
+        ],
+      },
+      { kind: "weird", sections: [{ kind: "nope", items: "x" }] },
+      "junk",
+    ]);
+    expect(briefs[0]!.sections[0]!.kind).toBe("steps");
+    expect(briefs[1]!.kind).toBe("role");
+    expect(briefs[1]!.sections[0]!.kind).toBe("list");
+    expect(briefs[1]!.sections[0]!.items).toEqual([]);
+    const ticked = tickBrief(briefs, "mo", "s", "b", true);
+    expect(ticked[0]!.sections[0]!.items.map((i) => i.done)).toEqual([false, true]);
+    expect(briefs[0]!.sections[0]!.items[1]!.done).toBe(false);
   });
 });

@@ -141,6 +141,113 @@ export interface ShootProduct {
   items: string[];
 }
 
+/** One line of a brief: a rule, a step to tick, a row of a table. */
+export interface BriefItem {
+  id: string;
+  label: string;
+  text: string;
+  /** A clock time or a short tag ("07:30", "x3"). */
+  time: string;
+  done: boolean;
+}
+
+export type BriefSectionKind =
+  | "rules"
+  | "steps"
+  | "list"
+  | "table"
+  | "text"
+  | "phrases"
+  | "callout"
+  | "facts";
+
+export interface BriefSection {
+  id: string;
+  title: string;
+  kind: BriefSectionKind;
+  note: string;
+  items: BriefItem[];
+}
+
+/** A page for one person's role on the day, or the campaign overview shown on Now. */
+export interface ShootBrief {
+  id: string;
+  kind: "role" | "overview";
+  /** For a role: who it's for, the name of the tab. */
+  person: string;
+  title: string;
+  intro: string;
+  /** An https link or a path in the production photo bucket, or "". */
+  photo: string;
+  sections: BriefSection[];
+}
+
+const SECTION_KINDS: readonly BriefSectionKind[] = [
+  "rules",
+  "steps",
+  "list",
+  "table",
+  "text",
+  "phrases",
+  "callout",
+  "facts",
+];
+
+export function normaliseBriefs(value: unknown): ShootBrief[] {
+  return arr(value).map((b, i) => {
+    const q = obj(b);
+    return {
+      id: str(q.id) || `b${i + 1}`,
+      kind: q.kind === "overview" ? ("overview" as const) : ("role" as const),
+      person: str(q.person),
+      title: str(q.title),
+      intro: str(q.intro),
+      photo: str(q.photo),
+      sections: arr(q.sections).map((x, j) => {
+        const sq = obj(x);
+        return {
+          id: str(sq.id) || `s${j + 1}`,
+          title: str(sq.title),
+          kind: oneOf(sq.kind, SECTION_KINDS, "list"),
+          note: str(sq.note),
+          items: arr(sq.items).map((y, k) => {
+            const iq = obj(y);
+            return {
+              id: str(iq.id) || `i${k + 1}`,
+              label: str(iq.label),
+              text: str(iq.text),
+              time: str(iq.time),
+              done: iq.done === true,
+            };
+          }),
+        };
+      }),
+    };
+  });
+}
+
+/** Ticks one step of a brief, leaving everything else as it is. */
+export function tickBrief(
+  briefs: readonly ShootBrief[],
+  briefId: string,
+  sectionId: string,
+  itemId: string,
+  done: boolean,
+): ShootBrief[] {
+  return briefs.map((b) =>
+    b.id !== briefId
+      ? b
+      : {
+          ...b,
+          sections: b.sections.map((s) =>
+            s.id !== sectionId
+              ? s
+              : { ...s, items: s.items.map((i) => (i.id === itemId ? { ...i, done } : i)) },
+          ),
+        },
+  );
+}
+
 export interface ShootDay {
   id: string;
   /** The project the day belongs to; missing on a database without projects yet. */
@@ -164,6 +271,8 @@ export interface ShootDay {
   broll: BrollItem[];
   /** Missing on a database without the products column yet: then empty. */
   products: ShootProduct[];
+  /** Role pages and the campaign overview; empty on a database without them yet. */
+  briefs: ShootBrief[];
   authorName: string;
   updatedAt: string;
   reels: ShootReel[];
@@ -337,6 +446,7 @@ export function normaliseDay(v: unknown): ShootDay {
         items: arr(q.items).filter((v): v is string => typeof v === "string"),
       };
     }),
+    briefs: normaliseBriefs(o.briefs),
     authorName: str(o.authorName),
     updatedAt: str(o.updatedAt),
     reels: arr(o.reels).map(normaliseReel),

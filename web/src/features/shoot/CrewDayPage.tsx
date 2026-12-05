@@ -1,4 +1,5 @@
 import { ProductsPanel, SetsPanel } from "./SetParts";
+import { BriefPage, OverviewPanel, RecentUpdates } from "./BriefParts";
 import { useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -179,6 +180,9 @@ export function CrewDayPage() {
         onTab={setTab}
         tabs={[
           { id: "now", label: t("Now", "Maintenant") },
+          ...day.briefs
+            .filter((b) => b.kind === "role")
+            .map((b) => ({ id: `brief:${b.id}` as const, label: b.person || b.title })),
           { id: "plan", label: t("Plan", "Programme"), badge: day.schedule.length },
           { id: "sets", label: t("Sets", "Décors") },
           { id: "reels", label: t("Reels", "Vidéos"), badge: day.reels.length },
@@ -191,16 +195,25 @@ export function CrewDayPage() {
       />
       <div className="day-panel" role="tabpanel">
         {tab === "now" && (
-          <NowPanel
-            day={day}
-            team={false}
-            canPlan={false}
-            onRead={(id) => setReading(id)}
-            onShots={(id) => setReading(id, "plan")}
-            onBlockDone={() => undefined}
-            onTab={setTab}
-          />
+          <>
+            <RecentUpdates day={day} />
+            <NowPanel
+              day={day}
+              team={false}
+              canPlan={false}
+              onRead={(id) => setReading(id)}
+              onShots={(id) => setReading(id, "plan")}
+              onBlockDone={() => undefined}
+              onTab={setTab}
+            />
+            <OverviewPanel day={day} />
+          </>
         )}
+        {tab.startsWith("brief:") &&
+          (() => {
+            const brief = day.briefs.find((x) => `brief:${x.id}` === tab);
+            return brief ? <BriefPage brief={brief} canTick={false} /> : null;
+          })()}
         {tab === "plan" && <PlanPanel day={day} canEdit={false} onSave={() => undefined} />}
         {tab === "sets" && (
           <SetsPanel

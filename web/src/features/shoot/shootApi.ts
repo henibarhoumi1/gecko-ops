@@ -7,6 +7,7 @@ import {
   normaliseTeamShoots,
   type BrollItem,
   type ShootProduct,
+  type ShootBrief,
   type Essentials,
   type LedgerItem,
   type ScheduleBlock,
@@ -74,6 +75,7 @@ export type DayExtras = Partial<{
   ledger: LedgerItem[];
   broll: BrollItem[];
   products: ShootProduct[];
+  briefs: ShootBrief[];
 }>;
 
 function readQueue(t: ShootTarget): Record<string, ReelChanges> {

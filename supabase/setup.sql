@@ -13647,6 +13647,8 @@ $$;
 -- The products of a shoot day (Heni, 6 Dec 2026): what the brand sends to the set, with a photo, how many
 -- pieces there are and how to film each one, plus the combos shot together. The crew sees them in the
 -- Products tab and next to each reel. Same rules as the b-roll list: the team edits, everyone reads.
+-- And the briefs of the day: one page per role (the producer's day, the DOP's plan) and the campaign overview
+-- shown on the Now tab, each made of sections (rules, timed steps to tick, lists, tables, phrases).
 --
 --   products  [{id, kind: 'product'|'combo', name, detail, count, image, note, items}]
 --             image is an https link to a photo; items lists the product ids of a combo.
@@ -13678,8 +13680,52 @@ as $$
     )
 $$;
 
+create function public.shoot_briefs_ok(p jsonb)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select jsonb_typeof(p) = 'array' and jsonb_array_length(p) <= 20 and pg_column_size(p) <= 400000
+    and not exists (
+      select 1 from jsonb_array_elements(p) b
+      where jsonb_typeof(b) <> 'object'
+        or exists (select 1 from jsonb_object_keys(b) k
+                   where k not in ('id', 'kind', 'person', 'title', 'intro', 'photo', 'sections'))
+        or (b ? 'id' and (jsonb_typeof(b->'id') <> 'string' or length(b->>'id') > 40))
+        or (b ? 'kind' and (b->>'kind') not in ('role', 'overview'))
+        or (b ? 'person' and (jsonb_typeof(b->'person') <> 'string' or length(b->>'person') > 80))
+        or (b ? 'title' and (jsonb_typeof(b->'title') <> 'string' or length(b->>'title') > 160))
+        or (b ? 'intro' and (jsonb_typeof(b->'intro') <> 'string' or length(b->>'intro') > 1000))
+        or (b ? 'photo' and (jsonb_typeof(b->'photo') <> 'string' or length(b->>'photo') > 500
+            or ((b->>'photo') ~ '^[a-zA-Z][a-zA-Z0-9+.-]*:' and (b->>'photo') !~ '^https://')))
+        or (b ? 'sections' and (jsonb_typeof(b->'sections') <> 'array' or jsonb_array_length(b->'sections') > 40
+            or exists (
+              select 1 from jsonb_array_elements(b->'sections') s
+              where jsonb_typeof(s) <> 'object'
+                or exists (select 1 from jsonb_object_keys(s) k where k not in ('id', 'title', 'kind', 'note', 'items'))
+                or (s ? 'id' and (jsonb_typeof(s->'id') <> 'string' or length(s->>'id') > 40))
+                or (s ? 'title' and (jsonb_typeof(s->'title') <> 'string' or length(s->>'title') > 160))
+                or (s ? 'kind' and (s->>'kind') not in ('rules', 'steps', 'list', 'table', 'text', 'phrases', 'callout', 'facts'))
+                or (s ? 'note' and (jsonb_typeof(s->'note') <> 'string' or length(s->>'note') > 600))
+                or (s ? 'items' and (jsonb_typeof(s->'items') <> 'array' or jsonb_array_length(s->'items') > 80
+                    or exists (
+                      select 1 from jsonb_array_elements(s->'items') i
+                      where jsonb_typeof(i) <> 'object'
+                        or exists (select 1 from jsonb_object_keys(i) k where k not in ('id', 'label', 'text', 'time', 'done'))
+                        or (i ? 'id' and (jsonb_typeof(i->'id') <> 'string' or length(i->>'id') > 40))
+                        or (i ? 'label' and (jsonb_typeof(i->'label') <> 'string' or length(i->>'label') > 160))
+                        or (i ? 'text' and (jsonb_typeof(i->'text') <> 'string' or length(i->>'text') > 600))
+                        or (i ? 'time' and (jsonb_typeof(i->'time') <> 'string' or length(i->>'time') > 20))
+                        or (i ? 'done' and jsonb_typeof(i->'done') <> 'boolean')
+                    )))
+            )))
+    )
+$$;
+
 alter table public.shoot_days
-  add column products jsonb not null default '[]'::jsonb check (public.shoot_products_ok(products));
+  add column products jsonb not null default '[]'::jsonb check (public.shoot_products_ok(products)),
+  add column briefs jsonb not null default '[]'::jsonb check (public.shoot_briefs_ok(briefs));
 
 -- As before (202612230001), plus the products.
 create or replace function public.shoot_day_to_json(d public.shoot_days, p_team boolean)
@@ -13698,6 +13744,7 @@ as $$
     'ledger', case when p_team then d.ledger else null end,
     'broll', d.broll,
     'products', d.products,
+    'briefs', d.briefs,
     'authorName', d.author_name, 'createdAt', d.created_at, 'updatedAt', d.updated_at,
     'reels', coalesce((
       select jsonb_agg(public.shoot_reel_to_json(r, s, p_team) order by r.position, r.created_at)
@@ -13736,7 +13783,7 @@ declare
 begin
   if not (actor->>'team')::boolean then raise exception 'forbidden'; end if;
   if p_extras is null or jsonb_typeof(p_extras) <> 'object'
-     or exists (select 1 from jsonb_object_keys(p_extras) k where k not in ('schedule', 'essentials', 'ledger', 'broll', 'products')) then
+     or exists (select 1 from jsonb_object_keys(p_extras) k where k not in ('schedule', 'essentials', 'ledger', 'broll', 'products', 'briefs')) then
     raise exception 'invalid_shoot_day';
   end if;
   begin
@@ -13746,6 +13793,7 @@ begin
       ledger = case when p_extras ? 'ledger' then p_extras->'ledger' else d.ledger end,
       broll = case when p_extras ? 'broll' then p_extras->'broll' else d.broll end,
       products = case when p_extras ? 'products' then p_extras->'products' else d.products end,
+      briefs = case when p_extras ? 'briefs' then p_extras->'briefs' else d.briefs end,
       updated_at = now()
     where d.id = p_day_id and d.workspace_id = p_workspace_id and d.client_id = p_client_id and d.removed_at is null;
     if not found then raise exception 'shoot_day_not_found'; end if;

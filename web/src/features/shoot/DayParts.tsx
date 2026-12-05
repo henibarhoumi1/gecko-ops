@@ -42,7 +42,8 @@ export type DayTab =
   | "people"
   | "place"
   | "money"
-  | "log";
+  | "log"
+  | `brief:${string}`;
 
 export function DayTabs({
   tab,

@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(6);
+select extensions.plan(9);
 
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at) values
   ('00000000-0000-4000-8000-000000000e01', 'authenticated', 'authenticated', 'founder@pr.test', '', now(), '{}', '{}', now(), now()),
@@ -43,6 +43,23 @@ select extensions.lives_ok(
   $$select public.save_shoot_day_extras('10000000-0000-4000-8000-000000000e01', 'c-pr', (select v::uuid from pg_temp.vals where k = 'day'),
     '{"broll":[{"id":"b1","title":"Pack slide"}]}')$$,
   'saving the b-roll leaves the products as they are'
+);
+
+select extensions.lives_ok(
+  $$select public.save_shoot_day_extras('10000000-0000-4000-8000-000000000e01', 'c-pr', (select v::uuid from pg_temp.vals where k = 'day'),
+    '{"briefs":[{"id":"mo","kind":"role","person":"Mohamed","title":"Your day","intro":"You run the time.","photo":"ws/c/mo.jpg",
+      "sections":[{"id":"s1","title":"Step by step","kind":"steps","items":[{"id":"i1","time":"07:30","label":"Arrive","text":"Keys","done":false}]}]}]}')$$,
+  'the founder saves a role brief'
+);
+select extensions.is(
+  (select g->'days'->0->'briefs'->0->'sections'->0->'items'->0->>'label'
+   from public.get_shoot_days('10000000-0000-4000-8000-000000000e01', 'c-pr') g),
+  'Arrive', 'the team reads the brief back'
+);
+select extensions.throws_ok(
+  $$select public.save_shoot_day_extras('10000000-0000-4000-8000-000000000e01', 'c-pr', (select v::uuid from pg_temp.vals where k = 'day'),
+    '{"briefs":[{"id":"x","photo":"javascript:alert(1)"}]}')$$,
+  'invalid_shoot_day', 'a photo link that isn''t https or a storage path is refused'
 );
 
 select pg_temp.act_as('00000000-0000-4000-8000-000000000e04', 'owner@prclient.test');

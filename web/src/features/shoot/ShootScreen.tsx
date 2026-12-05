@@ -1,5 +1,6 @@
 import { useProjectSets } from "@/features/projects/setsApi";
 import { ProductsPanel, SetsPanel, type DaySet } from "./SetParts";
+import { BriefPage, OverviewPanel, RecentUpdates } from "./BriefParts";
 import { useState, type FormEvent } from "react";
 import { GoArrow } from "@/components/GoArrow";
 import { CallSheetDocButton } from "./CallSheetDoc";
@@ -11,6 +12,7 @@ import { todayIso } from "@/lib/dates";
 import { friendlyError } from "@/lib/errors";
 import { plural, t } from "@/lib/i18n";
 import {
+  tickBrief,
   callSheet,
   dayLabel,
   mapHref,
@@ -266,6 +268,9 @@ function DayView({
   const [copied, setCopied] = useState(false);
   const isToday = day.day === todayIso();
   const [tab, setTab] = useState<DayTab>(isToday || day.state === "live" ? "now" : "plan");
+  const activeBrief = tab.startsWith("brief:")
+    ? (day.briefs.find((b) => `brief:${b.id}` === tab) ?? null)
+    : null;
   const projectSets = useProjectSets(target.clientId);
   const sets: DaySet[] = (projectSets.data ?? []).map((x) => ({
     name: x.name,
@@ -444,6 +449,9 @@ function DayView({
         onTab={setTab}
         tabs={[
           { id: "now", label: t("Now", "Maintenant") },
+          ...day.briefs
+            .filter((b) => b.kind === "role")
+            .map((b) => ({ id: `brief:${b.id}` as const, label: b.person || b.title })),
           { id: "plan", label: t("Plan", "Programme"), badge: day.schedule.length },
           { id: "sets", label: t("Sets", "Décors") },
           { id: "reels", label: t("Reels", "Vidéos"), badge: day.reels.length },
@@ -474,17 +482,33 @@ function DayView({
 
       <div className="day-panel" role="tabpanel">
         {tab === "now" && (
-          <NowPanel
-            day={day}
-            team={page.team}
-            canPlan={page.team}
-            onRead={(id) => setReading(id)}
-            onShots={(id) => setReading(id, "plan")}
-            onBlockDone={(id) =>
-              saveSchedule(day.schedule.map((b) => (b.id === id ? { ...b, done: true } : b)))
+          <>
+            <RecentUpdates day={day} />
+            <NowPanel
+              day={day}
+              team={page.team}
+              canPlan={page.team}
+              onRead={(id) => setReading(id)}
+              onShots={(id) => setReading(id, "plan")}
+              onBlockDone={(id) =>
+                saveSchedule(day.schedule.map((b) => (b.id === id ? { ...b, done: true } : b)))
+              }
+              onLog={(body) => actions.log.mutate({ dayId: day.id, body })}
+              onTab={setTab}
+            />
+            <OverviewPanel day={day} />
+          </>
+        )}
+        {activeBrief && (
+          <BriefPage
+            brief={activeBrief}
+            canTick={page.team}
+            onTick={(sectionId, itemId, done) =>
+              actions.saveExtras.mutate({
+                dayId: day.id,
+                extras: { briefs: tickBrief(day.briefs, activeBrief.id, sectionId, itemId, done) },
+              })
             }
-            onLog={(body) => actions.log.mutate({ dayId: day.id, body })}
-            onTab={setTab}
           />
         )}
         {tab === "plan" && <PlanPanel day={day} canEdit={page.team} onSave={saveSchedule} />}
