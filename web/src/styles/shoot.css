@@ -1325,3 +1325,25 @@ body:has(.reader) .sheet-veil {
   gap: 2px;
   min-width: 0;
 }
+
+/* Long lines in the reader: smaller type, and centred only when they fit, so nothing is cut off. */
+.reader-stage {
+  justify-content: flex-start;
+}
+.reader-stage > :first-child {
+  margin-top: auto;
+}
+.reader-stage > :last-child {
+  margin-bottom: auto;
+}
+.reader-words.is-mid {
+  font-size: clamp(28px, 5.2vw, 56px);
+}
+.reader-words.is-long {
+  font-size: clamp(24px, 3.8vw, 42px);
+  line-height: 1.2;
+}
+.reader-words.is-xlong {
+  font-size: clamp(20px, 2.8vw, 32px);
+  line-height: 1.3;
+}

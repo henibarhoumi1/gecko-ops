@@ -44,6 +44,15 @@ function useWakeLock() {
   }, []);
 }
 
+/** Long lines get smaller type so the whole line fits on the screen. */
+export function wordSize(words: string): string {
+  const n = words.length;
+  if (n > 360) return " is-xlong";
+  if (n > 200) return " is-long";
+  if (n > 110) return " is-mid";
+  return "";
+}
+
 /** The number of each body line among body lines only, for "Line 3". */
 function beatNumbers(lines: readonly ReaderLine[]): Map<string, number> {
   const numbers = new Map<string, number>();
@@ -227,7 +236,7 @@ export function Reader({
                   <ShotStrip ids={reel.lineShots[line.key] ?? []} size={52} />
                 </span>
               )}
-              <span className="reader-words" dir="auto">
+              <span className={`reader-words${wordSize(line.words)}`} dir="auto">
                 {line.words || "…"}
               </span>
               {line.written && (
