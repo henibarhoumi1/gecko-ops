@@ -124,6 +124,130 @@ export interface BrollItem {
   note: string;
 }
 
+/** Something the brand sends to the set, or a combo of them shot together. */
+export interface ShootProduct {
+  id: string;
+  kind: "product" | "combo";
+  name: string;
+  /** Size, scents, price: one line. */
+  detail: string;
+  /** How many pieces are on set. */
+  count: number;
+  /** An https link to a photo, or "". */
+  image: string;
+  /** How to film it, or what the combo is for. */
+  note: string;
+  /** For a combo: the product ids in it. */
+  items: string[];
+}
+
+/** One line of a brief: a rule, a step to tick, a row of a table. */
+export interface BriefItem {
+  id: string;
+  label: string;
+  text: string;
+  /** A clock time or a short tag ("07:30", "x3"). */
+  time: string;
+  done: boolean;
+}
+
+export type BriefSectionKind =
+  | "rules"
+  | "steps"
+  | "list"
+  | "table"
+  | "text"
+  | "phrases"
+  | "callout"
+  | "facts";
+
+export interface BriefSection {
+  id: string;
+  title: string;
+  kind: BriefSectionKind;
+  note: string;
+  items: BriefItem[];
+}
+
+/** A page for one person's role on the day, or the campaign overview shown on Now. */
+export interface ShootBrief {
+  id: string;
+  kind: "role" | "overview";
+  /** For a role: who it's for, the name of the tab. */
+  person: string;
+  title: string;
+  intro: string;
+  /** An https link or a path in the production photo bucket, or "". */
+  photo: string;
+  sections: BriefSection[];
+}
+
+const SECTION_KINDS: readonly BriefSectionKind[] = [
+  "rules",
+  "steps",
+  "list",
+  "table",
+  "text",
+  "phrases",
+  "callout",
+  "facts",
+];
+
+export function normaliseBriefs(value: unknown): ShootBrief[] {
+  return arr(value).map((b, i) => {
+    const q = obj(b);
+    return {
+      id: str(q.id) || `b${i + 1}`,
+      kind: q.kind === "overview" ? ("overview" as const) : ("role" as const),
+      person: str(q.person),
+      title: str(q.title),
+      intro: str(q.intro),
+      photo: str(q.photo),
+      sections: arr(q.sections).map((x, j) => {
+        const sq = obj(x);
+        return {
+          id: str(sq.id) || `s${j + 1}`,
+          title: str(sq.title),
+          kind: oneOf(sq.kind, SECTION_KINDS, "list"),
+          note: str(sq.note),
+          items: arr(sq.items).map((y, k) => {
+            const iq = obj(y);
+            return {
+              id: str(iq.id) || `i${k + 1}`,
+              label: str(iq.label),
+              text: str(iq.text),
+              time: str(iq.time),
+              done: iq.done === true,
+            };
+          }),
+        };
+      }),
+    };
+  });
+}
+
+/** Ticks one step of a brief, leaving everything else as it is. */
+export function tickBrief(
+  briefs: readonly ShootBrief[],
+  briefId: string,
+  sectionId: string,
+  itemId: string,
+  done: boolean,
+): ShootBrief[] {
+  return briefs.map((b) =>
+    b.id !== briefId
+      ? b
+      : {
+          ...b,
+          sections: b.sections.map((s) =>
+            s.id !== sectionId
+              ? s
+              : { ...s, items: s.items.map((i) => (i.id === itemId ? { ...i, done } : i)) },
+          ),
+        },
+  );
+}
+
 export interface ShootDay {
   id: string;
   /** The project the day belongs to; missing on a database without projects yet. */
@@ -145,6 +269,10 @@ export interface ShootDay {
   /** Team only: null for the client and crew links. */
   ledger: LedgerItem[] | null;
   broll: BrollItem[];
+  /** Missing on a database without the products column yet: then empty. */
+  products: ShootProduct[];
+  /** Role pages and the campaign overview; empty on a database without them yet. */
+  briefs: ShootBrief[];
   authorName: string;
   updatedAt: string;
   reels: ShootReel[];
@@ -304,6 +432,21 @@ export function normaliseDay(v: unknown): ShootDay {
         note: str(q.note),
       };
     }),
+    products: arr(o.products).map((x, i) => {
+      const q = obj(x);
+      const image = str(q.image);
+      return {
+        id: str(q.id) || `p${i + 1}`,
+        kind: q.kind === "combo" ? ("combo" as const) : ("product" as const),
+        name: str(q.name),
+        detail: str(q.detail),
+        count: typeof q.count === "number" && q.count >= 0 ? q.count : 1,
+        image: image.startsWith("https://") ? image : "",
+        note: str(q.note),
+        items: arr(q.items).filter((v): v is string => typeof v === "string"),
+      };
+    }),
+    briefs: normaliseBriefs(o.briefs),
     authorName: str(o.authorName),
     updatedAt: str(o.updatedAt),
     reels: arr(o.reels).map(normaliseReel),
@@ -753,4 +896,99 @@ export function ledgerTotals(items: readonly LedgerItem[]): LedgerTotals {
 /** "1,300 DT" */
 export function money(amount: number): string {
   return `${amount.toLocaleString("en-US", { maximumFractionDigits: 2 })} DT`;
+}
+
+// ---------- sets, briefs and products ----------
+
+/** A reel's brief, written in its note as "Label: value" lines (Idea, Products, Must-get…). */
+export interface ReelBrief {
+  idea: string;
+  products: string[];
+  must: string[];
+  /** Any other "Label: value" line, and free text, in order. */
+  other: { label: string; value: string }[];
+}
+
+const BRIEF_LINE = /^\s*([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ -]{1,24}):\s*(.*)$/;
+
+export function reelBrief(note: string): ReelBrief {
+  const brief: ReelBrief = { idea: "", products: [], must: [], other: [] };
+  for (const raw of note.split("\n")) {
+    const line = raw.trim();
+    if (!line) continue;
+    const m = BRIEF_LINE.exec(line);
+    const label = m ? m[1]!.trim().toLowerCase() : "";
+    const value = m ? m[2]!.trim() : line;
+    if (label === "idea" || label === "brief")
+      brief.idea = brief.idea ? `${brief.idea} ${value}` : value;
+    else if (label === "products" || label === "produits")
+      brief.products.push(
+        ...value
+          .split(",")
+          .map((v) => v.trim())
+          .filter(Boolean),
+      );
+    else if (label === "must-get" || label === "must get" || label === "shots")
+      brief.must.push(
+        ...value
+          .split(/\s+·\s+|;/)
+          .map((v) => v.trim())
+          .filter(Boolean),
+      );
+    else if (m) brief.other.push({ label: m[1]!.trim(), value });
+    else brief.other.push({ label: "", value: line });
+  }
+  return brief;
+}
+
+const fold = (v: string) =>
+  v
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
+
+/** The day's products a brief names, in the brief's order. Names match loosely (case, accents). */
+export function briefProducts(brief: ReelBrief, products: readonly ShootProduct[]): ShootProduct[] {
+  const items = products.filter((p) => p.kind === "product");
+  const out: ShootProduct[] = [];
+  for (const name of brief.products) {
+    const n = fold(name);
+    const hit =
+      items.find((p) => fold(p.name) === n) ??
+      items.find((p) => fold(p.name).startsWith(n) || n.startsWith(fold(p.name)));
+    if (hit && !out.includes(hit)) out.push(hit);
+  }
+  return out;
+}
+
+/** The reels (numbered as on the day) whose brief names a product. */
+export function reelsUsing(
+  product: ShootProduct,
+  reels: readonly ShootReel[],
+  products: readonly ShootProduct[],
+): number[] {
+  const out: number[] = [];
+  reels.forEach((r, i) => {
+    if (briefProducts(reelBrief(r.note), products).includes(product)) out.push(i + 1);
+  });
+  return out;
+}
+
+/** The b-roll written for one reel: groups named after it ("6 · Break Up With…"). */
+export function brollFor(reel: ShootReel, items: readonly BrollItem[]): BrollItem[] {
+  const title = fold(reel.title).slice(0, 24);
+  if (!title) return [];
+  return items.filter((b) => fold(b.group).includes(title));
+}
+
+/** The set a block is on: the longest set name its title starts with. */
+export function blockSet<T extends { name: string }>(title: string, sets: readonly T[]): T | null {
+  const t = fold(title);
+  let best: T | null = null;
+  for (const s of sets) {
+    const n = fold(s.name);
+    if (n && t.startsWith(n) && (!best || n.length > fold(best.name).length)) best = s;
+  }
+  return best;
 }

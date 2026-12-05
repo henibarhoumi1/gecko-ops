@@ -32,7 +32,18 @@ import type { BrollItem } from "./model";
 
 // ---------- the tabs of a day ----------
 
-export type DayTab = "now" | "plan" | "reels" | "broll" | "people" | "place" | "money" | "log";
+export type DayTab =
+  | "now"
+  | "plan"
+  | "sets"
+  | "reels"
+  | "products"
+  | "broll"
+  | "people"
+  | "place"
+  | "money"
+  | "log"
+  | `brief:${string}`;
 
 export function DayTabs({
   tab,
