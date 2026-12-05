@@ -1,3 +1,4 @@
+import { ProductsPanel, SetsPanel } from "./SetParts";
 import { useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -179,7 +180,11 @@ export function CrewDayPage() {
         tabs={[
           { id: "now", label: t("Now", "Maintenant") },
           { id: "plan", label: t("Plan", "Programme"), badge: day.schedule.length },
+          { id: "sets", label: t("Sets", "Décors") },
           { id: "reels", label: t("Reels", "Vidéos"), badge: day.reels.length },
+          ...(day.products.length
+            ? [{ id: "products" as const, label: t("Products", "Produits") }]
+            : []),
           { id: "broll", label: t("B-roll", "Plans de coupe"), badge: day.broll.length },
           { id: "place", label: t("Place", "Lieu") },
         ]}
@@ -197,6 +202,15 @@ export function CrewDayPage() {
           />
         )}
         {tab === "plan" && <PlanPanel day={day} canEdit={false} onSave={() => undefined} />}
+        {tab === "sets" && (
+          <SetsPanel
+            day={day}
+            sets={[]}
+            onRead={(id) => setReading(id)}
+            onShots={(id) => setReading(id, "plan")}
+          />
+        )}
+        {tab === "products" && <ProductsPanel day={day} />}
         {tab === "broll" && (
           <BrollPanel items={day.broll} canEdit={false} onSave={() => undefined} />
         )}

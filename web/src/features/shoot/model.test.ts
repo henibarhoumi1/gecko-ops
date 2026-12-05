@@ -19,6 +19,11 @@ import {
   type ScheduleBlock,
   type ShootDay,
   type ShootReel,
+  reelBrief,
+  briefProducts,
+  brollFor,
+  blockSet,
+  reelsUsing,
 } from "./model";
 
 const reel = (over: Partial<ShootReel> = {}): ShootReel => ({
@@ -69,6 +74,7 @@ const day = (over: Partial<ShootDay> = {}): ShootDay => ({
   essentials: {},
   ledger: null,
   broll: [],
+  products: [],
   authorName: "Heni",
   updatedAt: "",
   reels: [reel()],
@@ -313,5 +319,85 @@ describe("the plan of the day", () => {
     );
     expect(sheet).toContain("13:00 Lunch");
     expect(sheet).toContain("Parking: Free on site");
+  });
+});
+
+describe("sets, briefs and products", () => {
+  const products = [
+    {
+      id: "javel",
+      kind: "product" as const,
+      name: "Eau de Javel",
+      detail: "1.5 L",
+      count: 1,
+      image: "",
+      note: "",
+      items: [],
+    },
+    {
+      id: "deg",
+      kind: "product" as const,
+      name: "Dégraisse Tout",
+      detail: "",
+      count: 1,
+      image: "",
+      note: "",
+      items: [],
+    },
+    {
+      id: "c1",
+      kind: "combo" as const,
+      name: "Kitchen trio",
+      detail: "",
+      count: 1,
+      image: "",
+      note: "",
+      items: ["deg"],
+    },
+  ];
+
+  it("reads a brief from the reel's note", () => {
+    const b = reelBrief(
+      "Idea: Houde throws a plate.\nProducts: degraisse tout, Eau de javel\nMust-get: Smash · Bin lid; Smile\nTip: one take",
+    );
+    expect(b.idea).toBe("Houde throws a plate.");
+    expect(b.products).toEqual(["degraisse tout", "Eau de javel"]);
+    expect(b.must).toEqual(["Smash", "Bin lid", "Smile"]);
+    expect(b.other).toEqual([{ label: "Tip", value: "one take" }]);
+    expect(reelBrief("").idea).toBe("");
+  });
+
+  it("matches products by name, ignoring case and accents, and never a combo", () => {
+    const b = reelBrief("Products: Degraisse Tout, eau de javel, Kitchen trio, Nothing");
+    expect(briefProducts(b, products).map((p) => p.id)).toEqual(["deg", "javel"]);
+  });
+
+  it("finds the reels a product is in, numbered as on the day", () => {
+    const reels = [reel({ id: "a", note: "Products: Eau de Javel" }), reel({ id: "b", note: "" })];
+    expect(reelsUsing(products[0]!, reels, products)).toEqual([1]);
+  });
+
+  it("finds the b-roll written for a reel", () => {
+    const items = [
+      {
+        id: "1",
+        title: "Smash",
+        group: "6 · Break Up With Your Old Products",
+        shot: "",
+        done: false,
+        note: "",
+      },
+      { id: "2", title: "Loop", group: "Website", shot: "", done: false, note: "" },
+    ];
+    expect(
+      brollFor(reel({ title: "Break Up With Your Old Products" }), items).map((b) => b.id),
+    ).toEqual(["1"]);
+  });
+
+  it("puts a block on the set its title starts with, the longest name first", () => {
+    const sets = [{ name: "Kitchen" }, { name: "Kitchen · hob & oven" }, { name: "Living room" }];
+    expect(blockSet("Kitchen · hob & oven (dirty)", sets)?.name).toBe("Kitchen · hob & oven");
+    expect(blockSet("living room", sets)?.name).toBe("Living room");
+    expect(blockSet("Whole house: photos", sets)).toBeNull();
   });
 });

@@ -1,3 +1,5 @@
+import { useProjectSets } from "@/features/projects/setsApi";
+import { ProductsPanel, SetsPanel, type DaySet } from "./SetParts";
 import { useState, type FormEvent } from "react";
 import { GoArrow } from "@/components/GoArrow";
 import { CallSheetDocButton } from "./CallSheetDoc";
@@ -264,6 +266,12 @@ function DayView({
   const [copied, setCopied] = useState(false);
   const isToday = day.day === todayIso();
   const [tab, setTab] = useState<DayTab>(isToday || day.state === "live" ? "now" : "plan");
+  const projectSets = useProjectSets(target.clientId);
+  const sets: DaySet[] = (projectSets.data ?? []).map((x) => ({
+    name: x.name,
+    notes: x.notes,
+    photos: x.photos,
+  }));
   const p = progress(day.reels);
   const map = mapHref(day);
   const readingReel = day.reels.find((r) => r.id === reading?.id) ?? null;
@@ -437,7 +445,17 @@ function DayView({
         tabs={[
           { id: "now", label: t("Now", "Maintenant") },
           { id: "plan", label: t("Plan", "Programme"), badge: day.schedule.length },
+          { id: "sets", label: t("Sets", "Décors") },
           { id: "reels", label: t("Reels", "Vidéos"), badge: day.reels.length },
+          ...(day.products.length
+            ? [
+                {
+                  id: "products" as const,
+                  label: t("Products", "Produits"),
+                  badge: day.products.filter((x) => x.kind === "product").length,
+                },
+              ]
+            : []),
           {
             id: "broll",
             label: t("B-roll", "Plans de coupe"),
@@ -470,6 +488,15 @@ function DayView({
           />
         )}
         {tab === "plan" && <PlanPanel day={day} canEdit={page.team} onSave={saveSchedule} />}
+        {tab === "sets" && (
+          <SetsPanel
+            day={day}
+            sets={sets}
+            onRead={(id) => setReading(id)}
+            onShots={(id) => setReading(id, "plan")}
+          />
+        )}
+        {tab === "products" && <ProductsPanel day={day} />}
         {tab === "reels" && (
           <section className="shoot-section shoot-reels">
             <div className="shoot-section-head">

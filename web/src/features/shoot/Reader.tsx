@@ -228,6 +228,7 @@ export function Reader({
               </span>
               {line.see && (
                 <span className="reader-see" dir="auto">
+                  <span className="reader-see-k">{t("Action and camera", "Action et caméra")}</span>
                   {line.see}
                 </span>
               )}
