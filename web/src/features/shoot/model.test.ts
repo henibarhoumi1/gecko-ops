@@ -26,6 +26,7 @@ import {
   reelsUsing,
   normaliseBriefs,
   tickBrief,
+  editLine,
 } from "./model";
 
 const reel = (over: Partial<ShootReel> = {}): ShootReel => ({
@@ -434,5 +435,32 @@ describe("briefs", () => {
     const ticked = tickBrief(briefs, "mo", "s", "b", true);
     expect(ticked[0]!.sections[0]!.items.map((i) => i.done)).toEqual([false, true]);
     expect(briefs[0]!.sections[0]!.items[1]!.done).toBe(false);
+  });
+});
+
+describe("editing a line on set", () => {
+  it("keeps what we see and what is said next to the script, and reads them back", () => {
+    const r = reel();
+    const line = readerLines(r).find((l) => l.key === "beat-0")!;
+    const changes = editLine(r.lineChanges, line, {
+      words: "Two packs, the whole house.",
+      see: "Close on the shelf",
+    });
+    expect(changes).toEqual({
+      "beat-0": "Two packs, the whole house.",
+      "beat-0:see": "Close on the shelf",
+    });
+    const after = readerLines(reel({ lineChanges: changes })).find((l) => l.key === "beat-0")!;
+    expect(after.words).toBe("Two packs, the whole house.");
+    expect(after.see).toBe("Close on the shelf");
+    expect(after.seeWritten).toBe("She opens the cupboard");
+    expect(after.written).toBe("One pack, the whole house.");
+    // Back to the script: the changes go away.
+    expect(
+      editLine(changes, after, {
+        words: "One pack, the whole house.",
+        see: "She opens the cupboard",
+      }),
+    ).toEqual({});
   });
 });
