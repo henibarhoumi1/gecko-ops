@@ -2074,3 +2074,339 @@ body:has(.reader) .sheet-veil {
   color: rgba(0, 0, 0, 0.55);
   text-decoration: line-through;
 }
+
+/* ---------- role pages, laid out like a document across the page ---------- */
+.brief {
+  max-width: none;
+  gap: 36px;
+}
+.brief-cover {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 24px 36px;
+  align-items: center;
+  padding: clamp(20px, 3vw, 36px);
+  border-radius: 28px;
+  background: var(--yellow-soft);
+}
+.brief-cover-main {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+}
+.brief-cover .brief-photo {
+  width: clamp(96px, 11vw, 148px);
+  height: clamp(96px, 11vw, 148px);
+  box-shadow: 0 0 0 4px var(--white);
+}
+.brief-cover h2 {
+  margin: 6px 0 0;
+  font-size: clamp(32px, 4.6vw, 56px);
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+}
+.brief-cover .brief-sec > h3 {
+  display: none;
+}
+.brief-cover .brief-facts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.brief-cover .brief-fact,
+.brief-cover .brief-fact:nth-child(n) {
+  background: var(--white);
+}
+.brief-body {
+  counter-reset: sec;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px 36px;
+  align-items: start;
+}
+.brief-body > .brief-k-steps,
+.brief-body > .brief-k-table,
+.brief-body > .brief-k-rules,
+.brief-body > .brief-k-phrases {
+  grid-column: 1 / -1;
+}
+.brief-body > .brief-sec > h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.brief-body > .brief-sec > h3::before {
+  counter-increment: sec;
+  content: counter(sec, decimal-leading-zero);
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+.brief-k-rules .brief-rules {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+.brief-rules li {
+  background: #f7f7f5;
+  border: 0;
+}
+.brief-table {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+.brief-row,
+.brief-row:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--white);
+}
+.brief-row .brief-time {
+  order: -1;
+  align-self: flex-start;
+  font-size: 12px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--white);
+}
+.brief-list {
+  columns: 2 260px;
+  column-gap: 32px;
+  display: block;
+}
+.brief-list li {
+  break-inside: avoid;
+  margin-bottom: 6px;
+}
+.brief-step-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+}
+.brief-step-group {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 16px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: var(--white);
+}
+.brief-step-group.done {
+  background: var(--green-soft);
+}
+.brief-step-head {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+.brief-step-head .brief-time {
+  font-size: 22px;
+  letter-spacing: -0.03em;
+}
+.brief-step-group ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.brief-step-group li.done .brief-step span {
+  text-decoration: line-through;
+  color: rgba(0, 0, 0, 0.5);
+}
+.brief-callout {
+  font-size: 16px;
+}
+@media (max-width: 900px) {
+  .brief-cover,
+  .brief-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .brief-cover-main {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- the reader: what we see, what they say ---------- */
+.rd-k {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.rd-k.k-see::before,
+.rd-k.k-say::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--yellow);
+}
+.rd-k.k-say::before {
+  background: var(--pink);
+}
+.rd-see {
+  display: grid;
+  gap: 10px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.07);
+  border-left: 3px solid var(--yellow);
+}
+.rd-see .rd-k {
+  color: var(--yellow);
+}
+.rd-see-text {
+  font-size: clamp(15px, 1.8vw, 18px);
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.88);
+}
+.rd-see .reader-shots .shot-strip-name {
+  color: rgba(255, 255, 255, 0.8);
+}
+.rd-say {
+  display: grid;
+  gap: 10px;
+  padding-left: 18px;
+  border-left: 3px solid var(--pink);
+}
+.rd-say .rd-k {
+  color: var(--pink);
+}
+.reader-see {
+  display: none;
+}
+.reader-changed {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--ink);
+  background: var(--pink);
+}
+.reader-onscreen .rd-k {
+  margin-right: 6px;
+}
+.reader-edit-wrap {
+  padding: 0 clamp(20px, 6vw, 80px) 16px;
+}
+.line-edit {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  max-width: 980px;
+  margin-inline: auto;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--white);
+  color: var(--ink);
+}
+.line-edit.is-dark {
+  background: #1a1a1a;
+  color: var(--white);
+}
+.line-edit-field {
+  display: grid;
+  gap: 6px;
+}
+.line-edit textarea {
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.45;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  resize: vertical;
+}
+.line-edit.is-dark textarea {
+  background: #000;
+  color: var(--white);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+.line-edit .k-see {
+  color: #b08900;
+}
+.line-edit.is-dark .k-see {
+  color: var(--yellow);
+}
+.line-edit .k-say {
+  color: #c2185b;
+}
+.line-edit.is-dark .k-say {
+  color: var(--pink);
+}
+.line-edit-note {
+  margin: 0;
+  opacity: 0.7;
+}
+.line-edit-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.prompter-line {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 36px;
+}
+.prompter-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.prompter-edit {
+  font-size: 12px;
+  padding: 4px 12px;
+}
+.prompter-see {
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--yellow);
+  opacity: 0.85;
+}
+.prompter-say {
+  font-size: clamp(28px, 5vw, 52px);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.prompter .line-edit {
+  margin: 0 0 36px;
+}
+.shot-plan-see .rd-k,
+.shot-plan-words .rd-k {
+  display: flex;
+  margin-bottom: 4px;
+}
+.shot-plan-see .rd-k {
+  color: #b08900;
+}
+.shot-plan-words .rd-k {
+  color: #c2185b;
+}
+.shot-plan-edit {
+  justify-self: start;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  color: inherit;
+}

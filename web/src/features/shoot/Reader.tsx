@@ -3,7 +3,7 @@ import { GoArrow } from "@/components/GoArrow";
 import { Button } from "@/components/Button";
 import { t } from "@/lib/i18n";
 import {
-  changeLine,
+  editLine,
   lineLabel,
   readerLines,
   readSeconds,
@@ -14,6 +14,7 @@ import {
 import type { ReelChanges } from "./shootApi";
 import { ShotPicker, ShotPlan } from "./ShotPicker";
 import { ShotStrip } from "./shots";
+import { LineEdit } from "./LineEdit";
 
 /** Keeps the phone's screen on while the reader is open, where the browser allows it. */
 function useWakeLock() {
@@ -182,13 +183,23 @@ export function Reader({
           </p>
         </div>
       ) : mode === "prompt" ? (
-        <Prompter lines={lines} label={label} />
+        <Prompter
+          lines={lines}
+          label={label}
+          canEdit={canTick}
+          onEdit={(line, nextLine) =>
+            onUpdate({ lineChanges: editLine(reel.lineChanges, line, nextLine) })
+          }
+        />
       ) : mode === "plan" ? (
         <div className="reader-plan">
           <ShotPlan
             reel={reel}
             canPick={canTick}
             onChange={(lineShots) => onUpdate({ lineShots })}
+            onEditLine={(line, nextLine) =>
+              onUpdate({ lineChanges: editLine(reel.lineChanges, line, nextLine) })
+            }
           />
         </div>
       ) : end ? (
@@ -225,34 +236,46 @@ export function Reader({
                 {reel.linesDone.includes(line.key) && (
                   <span className="reader-got">{t("got it", "dans la boîte")}</span>
                 )}
+                {(line.written || line.seeWritten) && (
+                  <span className="reader-changed">
+                    {t("changed on set", "changé sur le plateau")}
+                  </span>
+                )}
               </span>
-              {line.see && (
-                <span className="reader-see" dir="auto">
-                  <span className="reader-see-k">{t("Action and camera", "Action et caméra")}</span>
-                  {line.see}
+              {(line.see || (reel.lineShots[line.key]?.length ?? 0) > 0) && (
+                <span className="rd-see">
+                  <span className="rd-k k-see">{t("We see", "On voit")}</span>
+                  {line.see && (
+                    <span className="rd-see-text" dir="auto">
+                      {line.see}
+                    </span>
+                  )}
+                  {(reel.lineShots[line.key]?.length ?? 0) > 0 && (
+                    <span className="reader-shots">
+                      <ShotStrip ids={reel.lineShots[line.key] ?? []} size={44} />
+                    </span>
+                  )}
                 </span>
               )}
-              {(reel.lineShots[line.key]?.length ?? 0) > 0 && (
-                <span className="reader-shots">
-                  <ShotStrip ids={reel.lineShots[line.key] ?? []} size={52} />
+              <span className="rd-say">
+                <span className="rd-k k-say">
+                  {line.words ? t("They say", "Ils disent") : t("No words", "Sans paroles")}
                 </span>
-              )}
-              <span className={`reader-words${wordSize(line.words)}`} dir="auto">
-                {line.words || "…"}
+                <span className={`reader-words${wordSize(line.words)}`} dir="auto">
+                  {line.words || "…"}
+                </span>
+                {line.onScreen && (
+                  <span className="reader-onscreen" dir="auto">
+                    <span className="rd-k">{t("On screen", "À l'écran")}</span> {line.onScreen}
+                  </span>
+                )}
               </span>
-              {line.written && (
-                <span className="reader-written" dir="auto">
-                  {t("Written:", "Écrit :")} {line.written}
-                </span>
-              )}
-              {line.onScreen && (
-                <span className="reader-onscreen" dir="auto">
-                  {t("On screen:", "À l'écran :")} {line.onScreen}
-                </span>
-              )}
               {next && (
                 <span className="reader-next" dir="auto">
-                  <span className="small">{label(next)}</span> {next.words || next.see}
+                  <span className="small">
+                    {t("Next", "Ensuite")} · {label(next)}
+                  </span>{" "}
+                  {next.words || next.see}
                 </span>
               )}
             </button>
@@ -272,21 +295,17 @@ export function Reader({
               />
             )}
             {editing === line.key ? (
-              <EditLine
-                line={line}
-                onCancel={() => setEditing(null)}
-                onSave={(words) => {
-                  onUpdate({
-                    lineChanges: changeLine(
-                      reel.lineChanges,
-                      line.key,
-                      words,
-                      line.written ?? line.words,
-                    ),
-                  });
-                  setEditing(null);
-                }}
-              />
+              <div className="reader-edit-wrap">
+                <LineEdit
+                  dark
+                  line={line}
+                  onCancel={() => setEditing(null)}
+                  onSave={(nextLine) => {
+                    onUpdate({ lineChanges: editLine(reel.lineChanges, line, nextLine) });
+                    setEditing(null);
+                  }}
+                />
+              </div>
             ) : (
               <footer className="reader-controls">
                 <button
@@ -309,7 +328,7 @@ export function Reader({
                 )}
                 {canTick && (
                   <button type="button" className="reader-btn" onClick={() => setEditing(line.key)}>
-                    {t("Said differently", "Dit autrement")}
+                    {t("Edit line", "Modifier")}
                   </button>
                 )}
                 {canTick && (
@@ -340,52 +359,20 @@ export function Reader({
   );
 }
 
-function EditLine({
-  line,
-  onSave,
-  onCancel,
-}: {
-  line: ReaderLine;
-  onSave: (words: string) => void;
-  onCancel: () => void;
-}) {
-  const [words, setWords] = useState(line.words);
-  return (
-    <form
-      className="reader-edit"
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSave(words);
-      }}
-    >
-      <label className="small" htmlFor="reader-edit-words">
-        {t(
-          "The words as said on set. The script itself doesn't change; the editor gets this note.",
-          "Le texte tel que dit sur le plateau. Le script ne change pas ; le monteur reçoit cette note.",
-        )}
-      </label>
-      <textarea
-        id="reader-edit-words"
-        value={words}
-        onChange={(e) => setWords(e.target.value)}
-        maxLength={600}
-        rows={3}
-        dir="auto"
-        autoFocus
-      />
-      <div className="reader-end">
-        <Button type="submit">{t("Keep these words", "Garder ce texte")}</Button>
-        <Button variant="secondary" onClick={onCancel}>
-          {t("Cancel", "Annuler")}
-        </Button>
-      </div>
-    </form>
-  );
-}
-
 /** Every line scrolling up at a steady pace, for talent reading for themselves. */
-function Prompter({ lines, label }: { lines: ReaderLine[]; label: (l: ReaderLine) => string }) {
+function Prompter({
+  lines,
+  label,
+  canEdit,
+  onEdit,
+}: {
+  lines: ReaderLine[];
+  label: (l: ReaderLine) => string;
+  canEdit: boolean;
+  onEdit: (line: ReaderLine, next: { words: string; see: string }) => void;
+}) {
   const box = useRef<HTMLDivElement>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]["id"]>("normal");
 
@@ -411,12 +398,48 @@ function Prompter({ lines, label }: { lines: ReaderLine[]; label: (l: ReaderLine
     <>
       <div className="prompter" ref={box}>
         <div className="prompter-pad" />
-        {lines.map((l) => (
-          <p key={l.key} className="prompter-line" dir="auto">
-            <span className={`reader-label kind-${l.kind}`}>{label(l)}</span>
-            {l.words || l.see}
-          </p>
-        ))}
+        {lines.map((l) =>
+          editing === l.key ? (
+            <LineEdit
+              key={l.key}
+              dark
+              line={l}
+              onCancel={() => setEditing(null)}
+              onSave={(next) => {
+                onEdit(l, next);
+                setEditing(null);
+              }}
+            />
+          ) : (
+            <div key={l.key} className="prompter-line">
+              <span className="prompter-top">
+                <span className={`reader-label kind-${l.kind}`}>{label(l)}</span>
+                {canEdit && (
+                  <button
+                    type="button"
+                    className="reader-chip prompter-edit"
+                    onClick={() => {
+                      setPlaying(false);
+                      setEditing(l.key);
+                    }}
+                  >
+                    {t("Edit", "Modifier")}
+                  </button>
+                )}
+              </span>
+              {l.see && (
+                <span className="prompter-see" dir="auto">
+                  {l.see}
+                </span>
+              )}
+              {l.words && (
+                <span className="prompter-say" dir="auto">
+                  {l.words}
+                </span>
+              )}
+            </div>
+          ),
+        )}
         <div className="prompter-pad" />
       </div>
       <footer className="reader-controls">

@@ -9,6 +9,7 @@ import {
   reelBrief,
   sortSchedule,
   statusName,
+  type BriefItem,
   type BriefSection,
   type ShootBrief,
   type ShootDay,
@@ -20,6 +21,18 @@ function BriefPhoto({ src, alt }: { src: string; alt: string }) {
   const url = src.startsWith("https://") ? src : stored.data;
   if (!url) return null;
   return <img className="brief-photo" src={url} alt={alt} referrerPolicy="no-referrer" />;
+}
+
+/** Steps come as a flat list; a step with a time starts a new group, the ones after it belong to it. */
+function groupSteps(items: readonly BriefItem[]) {
+  const groups: { id: string; time: string; label: string; items: BriefItem[] }[] = [];
+  for (const i of items) {
+    const last = groups[groups.length - 1];
+    if (!last || i.time || (i.label && last.label && i.label !== last.label))
+      groups.push({ id: i.id, time: i.time, label: i.label, items: [i] });
+    else last.items.push(i);
+  }
+  return groups;
 }
 
 function Section({
@@ -113,32 +126,40 @@ function Section({
         </div>
       )}
       {kind === "steps" && (
-        <ol className="brief-steps">
-          {items.map((i) => (
-            <li key={i.id} className={i.done ? "done" : ""}>
-              {i.time && <span className="brief-time">{i.time}</span>}
-              <label className="brief-step">
-                <input
-                  type="checkbox"
-                  checked={i.done}
-                  disabled={!canTick || !onTick}
-                  onChange={(e) => onTick?.(i.id, e.target.checked)}
-                />
-                <span dir="auto">
-                  {i.label && <strong>{i.label}</strong>}
-                  {i.label && i.text ? " " : ""}
-                  {i.text}
-                </span>
-              </label>
-            </li>
+        <div className="brief-step-groups">
+          {groupSteps(items).map((g) => (
+            <div
+              key={g.id}
+              className={`brief-step-group${g.items.every((i) => i.done) ? " done" : ""}`}
+            >
+              <div className="brief-step-head">
+                {g.time && <span className="brief-time">{g.time}</span>}
+                {g.label && <strong dir="auto">{g.label}</strong>}
+              </div>
+              <ul>
+                {g.items.map((i) => (
+                  <li key={i.id} className={i.done ? "done" : ""}>
+                    <label className="brief-step">
+                      <input
+                        type="checkbox"
+                        checked={i.done}
+                        disabled={!canTick || !onTick}
+                        onChange={(e) => onTick?.(i.id, e.target.checked)}
+                      />
+                      <span dir="auto">{i.text}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
-        </ol>
+        </div>
       )}
     </section>
   );
 }
 
-/** A role's page: the header with the person's photo, then its sections. */
+/** A role's page: a cover with the person's photo and the key numbers, then its numbered sections. */
 export function BriefPage({
   brief,
   canTick,
@@ -150,39 +171,46 @@ export function BriefPage({
 }) {
   const steps = brief.sections.flatMap((s) => (s.kind === "steps" ? s.items : []));
   const done = steps.filter((i) => i.done).length;
+  const facts = brief.sections.find((s) => s.kind === "facts");
+  const rest = brief.sections.filter((s) => s !== facts);
   return (
     <article className="brief">
-      <header className="brief-head">
-        {brief.photo && <BriefPhoto src={brief.photo} alt={brief.person} />}
-        <div>
-          {brief.person && <span className="brief-eyebrow">{brief.person}</span>}
-          <h2 dir="auto">{brief.title}</h2>
-          {brief.intro && (
-            <p className="brief-intro" dir="auto">
-              {brief.intro}
-            </p>
-          )}
-          {steps.length > 0 && (
-            <p className="brief-progress">
-              <strong>
-                {done}/{steps.length}
-              </strong>{" "}
-              <span className="small">{t("steps done", "étapes faites")}</span>
-              <span className="shoot-bar">
-                <span style={{ width: `${(100 * done) / steps.length}%` }} />
-              </span>
-            </p>
-          )}
+      <header className="brief-cover">
+        <div className="brief-cover-main">
+          {brief.photo && <BriefPhoto src={brief.photo} alt={brief.person} />}
+          <div>
+            {brief.person && <span className="brief-eyebrow">{brief.person}</span>}
+            <h2 dir="auto">{brief.title}</h2>
+            {brief.intro && (
+              <p className="brief-intro" dir="auto">
+                {brief.intro}
+              </p>
+            )}
+            {steps.length > 0 && (
+              <p className="brief-progress">
+                <strong>
+                  {done}/{steps.length}
+                </strong>{" "}
+                <span className="small">{t("steps done", "étapes faites")}</span>
+                <span className="shoot-bar">
+                  <span style={{ width: `${(100 * done) / steps.length}%` }} />
+                </span>
+              </p>
+            )}
+          </div>
         </div>
+        {facts && <Section section={facts} canTick={false} />}
       </header>
-      {brief.sections.map((s) => (
-        <Section
-          key={s.id}
-          section={s}
-          canTick={canTick}
-          onTick={onTick ? (itemId, d) => onTick(s.id, itemId, d) : undefined}
-        />
-      ))}
+      <div className="brief-body">
+        {rest.map((s) => (
+          <Section
+            key={s.id}
+            section={s}
+            canTick={canTick}
+            onTick={onTick ? (itemId, d) => onTick(s.id, itemId, d) : undefined}
+          />
+        ))}
+      </div>
     </article>
   );
 }
