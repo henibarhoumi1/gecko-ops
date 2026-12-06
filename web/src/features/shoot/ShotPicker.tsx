@@ -3,6 +3,7 @@ import { Button } from "@/components/Button";
 import { Sheet } from "@/components/Sheet";
 import { t } from "@/lib/i18n";
 import { lineLabel, readerLines, type ReaderLine, type ShootReel } from "./model";
+import { LineEdit } from "./LineEdit";
 import { FAMILIES, SHOTS, ShotDrawing, ShotStrip, toggleShot, type ShotFamily } from "./shots";
 
 /** The library in a side sheet: tap shots to pick them for one line, in the order they get shot. */
@@ -103,11 +104,15 @@ export function ShotPlan({
   reel,
   canPick,
   onChange,
+  onEditLine,
 }: {
   reel: ShootReel;
   canPick: boolean;
   onChange: (lineShots: Record<string, string[]>) => void;
+  /** Change what we see and what is said on a line, on set. */
+  onEditLine?: (line: ReaderLine, next: { words: string; see: string }) => void;
 }) {
+  const [editing, setEditing] = useState<string | null>(null);
   const lines = useMemo(() => readerLines(reel), [reel]);
   const label = useLabels(lines);
   const [picking, setPicking] = useState<ReaderLine | null>(null);
@@ -144,15 +149,39 @@ export function ShotPlan({
             <li key={line.key} className={`shot-plan-line kind-${line.kind}`}>
               <div className="shot-plan-text">
                 <span className={`reader-label kind-${line.kind}`}>{label(line)}</span>
-                {line.see && (
-                  <p className="shot-plan-see" dir="auto">
-                    {line.see}
-                  </p>
-                )}
-                {line.words && (
-                  <p className="shot-plan-words" dir="auto">
-                    {line.words}
-                  </p>
+                {editing === line.key && onEditLine ? (
+                  <LineEdit
+                    line={line}
+                    onCancel={() => setEditing(null)}
+                    onSave={(next) => {
+                      onEditLine(line, next);
+                      setEditing(null);
+                    }}
+                  />
+                ) : (
+                  <>
+                    {line.see && (
+                      <p className="shot-plan-see" dir="auto">
+                        <span className="rd-k k-see">{t("We see", "On voit")}</span>
+                        {line.see}
+                      </p>
+                    )}
+                    {line.words && (
+                      <p className="shot-plan-words" dir="auto">
+                        <span className="rd-k k-say">{t("They say", "Ils disent")}</span>
+                        {line.words}
+                      </p>
+                    )}
+                    {onEditLine && canPick && (
+                      <button
+                        type="button"
+                        className="shot-plan-edit"
+                        onClick={() => setEditing(line.key)}
+                      >
+                        {t("Edit line", "Modifier")}
+                      </button>
+                    )}
+                  </>
                 )}
               </div>
               <div className="shot-plan-shots">

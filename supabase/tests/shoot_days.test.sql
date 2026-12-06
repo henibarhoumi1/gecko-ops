@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(31);
+select extensions.plan(33);
 
 -- A founder, an assigned editor, an editor without access, and the client's owner and viewer.
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at) values
@@ -140,6 +140,16 @@ select extensions.lives_ok(
   $$select public.update_shoot_reel('10000000-0000-4000-8000-000000000a01', 'c-day', (select id from pg_temp.ids where who = 'reel'),
       '{"status":"done","linesDone":["hook-0","beat-0","hook-0"],"lineChanges":{"cta":"Order it today"}}')$$,
   'the owner ticks a reel done on set'
+);
+select extensions.lives_ok(
+  $$select public.update_shoot_reel('10000000-0000-4000-8000-000000000a01', 'c-day', (select id from pg_temp.ids where who = 'reel'),
+      '{"lineChanges":{"cta":"Order it today","beat-0:see":"Close on her hands instead"}}')$$,
+  'a direction can be changed on set next to the words'
+);
+select extensions.throws_ok(
+  $$select public.update_shoot_reel('10000000-0000-4000-8000-000000000a01', 'c-day', (select id from pg_temp.ids where who = 'reel'),
+      '{"lineChanges":{"beat-0:hear":"x"}}')$$,
+  'invalid_reel', 'only words and directions can be changed'
 );
 reset role;
 select extensions.is(

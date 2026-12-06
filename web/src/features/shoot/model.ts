@@ -521,8 +521,10 @@ export interface ReaderLine {
   words: string;
   /** The words as written, when they were changed on set. */
   written: string | null;
-  /** What we see: a direction for the talent and the camera. */
+  /** What we see: a direction for the talent and the camera, with any change made on set. */
   see: string;
+  /** The direction as written, when it was changed on set. */
+  seeWritten: string | null;
   /** Words on screen, added in the edit. */
   onScreen: string;
   /** The hook the client picked. */
@@ -539,14 +541,18 @@ export function readerLines(reel: ShootReel): ReaderLine[] {
     const written = spoken(l);
     const changed = reel.lineChanges[key];
     const words = changed ?? written;
-    if (!words && !l.see?.trim()) return;
+    const seeAsWritten = l.see?.trim() ?? "";
+    const seeChanged = reel.lineChanges[`${key}:see`];
+    const see = seeChanged ?? seeAsWritten;
+    if (!words && !see) return;
     lines.push({
       key,
       kind,
       index,
       words,
       written: changed !== undefined && changed !== written ? written : null,
-      see: l.see?.trim() ?? "",
+      see,
+      seeWritten: seeChanged !== undefined && seeChanged !== seeAsWritten ? seeAsWritten : null,
       onScreen: l.hear?.trim() ? (l.text?.trim() ?? "") : "",
       chosen,
     });
@@ -587,6 +593,16 @@ export function changeLine(
   if (!said || said === written.trim()) delete next[key];
   else next[key] = said;
   return next;
+}
+
+/** Changes a line on set: what is said and what we see. The script stays as written. */
+export function editLine(
+  changes: Readonly<Record<string, string>>,
+  line: Pick<ReaderLine, "key" | "words" | "written" | "see" | "seeWritten">,
+  next: { words: string; see: string },
+): Record<string, string> {
+  const out = changeLine(changes, line.key, next.words, line.written ?? line.words);
+  return changeLine(out, `${line.key}:see`, next.see, line.seeWritten ?? line.see);
 }
 
 /** About how long the lines take to say, at the pace of an ad (2.5 words a second). */
