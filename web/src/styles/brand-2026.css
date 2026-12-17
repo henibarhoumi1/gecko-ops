@@ -1,0 +1,154 @@
+/* Working notes (17 Dec 2026). The brand moved on, so the app moves with it. Loaded last, over the locked
+   system: same pieces, new letters and colours. Rules in web/DESIGN.md.
+   - Instrument Serif for page titles (the logo's own typeface), Instrument Sans for everything you read.
+   - Five colours: white, ink, off-white #F6F3ED, pastel blue #B9D3EC, pastel purple #AEB1E3. Green stays only
+     as the functional "done / approved" signal.
+   - Purple is "picked / yours" (was pink). Blue is the marker and the highlight (was yellow). Off-white is the
+     quiet surface (was blue-soft). */
+
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/instrument-sans.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: italic;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/instrument-sans-italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/instrument-serif.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/instrument-serif-italic.woff2") format("woff2");
+}
+
+:root {
+  --font: "Instrument Sans", "Gecko Fallback", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+  /* The five colours, plus the soft tints the app needs for surfaces. */
+  --paper: #f6f3ed;
+  --lilac: #aeb1e3;
+  --lilac-soft: #e8e9f7;
+  --sky: #b9d3ec;
+  --sky-soft: #edf3fa;
+  /* The old names, pointed at the new colours, so every screen follows without touching its CSS. */
+  --pink: var(--lilac);
+  --pink-soft: var(--lilac-soft);
+  --yellow: var(--sky);
+  --yellow-soft: var(--sky-soft);
+  --blue: var(--sky);
+  --blue-soft: var(--paper);
+  --picked: var(--lilac);
+  --picked-soft: var(--lilac-soft);
+  --quiet: var(--paper);
+}
+
+body {
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Titles: the serif, big and calm ---------- */
+h1,
+.page-head h1,
+.portal-page .page-title {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(34px, 3.4vw, 48px);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+h1 em,
+.page-title em {
+  font-style: italic;
+}
+.sheet-head h2 {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 30px;
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+}
+.page-head {
+  margin-bottom: 32px;
+}
+
+/* ---------- Clarity ---------- */
+/* One visible focus ring for keyboard users, everywhere. */
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.side :focus-visible {
+  outline-color: var(--white);
+}
+/* The marker: one highlighted phrase, like the brand's blue pen. */
+mark,
+.mk {
+  background: linear-gradient(transparent 42%, var(--sky) 42%, var(--sky) 90%, transparent 90%);
+  color: inherit;
+  padding: 0 0.08em;
+}
+/* Empty states read as a page of the notebook: grid paper and one sentence. */
+.empty-state {
+  background-color: var(--white);
+  background-image:
+    linear-gradient(rgba(10, 10, 10, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(10, 10, 10, 0.05) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* ---------- The sidebar: black, with a clear "you are here" ---------- */
+.side-group-name {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: rgba(255, 255, 255, 0.6);
+}
+.side .nav-item.active {
+  position: relative;
+  background: var(--white);
+  color: var(--ink);
+}
+.side .nav-item.active::after {
+  content: "";
+  margin-left: auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--lilac);
+}
+
+/* ---------- Tags and labels: sentence case, no tracked capitals ---------- */
+.tag,
+.chip,
+.badge,
+.pill-label {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
