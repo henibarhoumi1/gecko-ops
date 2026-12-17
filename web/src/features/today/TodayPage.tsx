@@ -99,9 +99,10 @@ function LeadsToday({ founder }: { founder: boolean }) {
   return (
     <section className="page wide today today-v1">
       <LiveHeader greeting={`${greeting(new Date().getHours())}.`} brief={headline(t)} />
-      <QuickActions />
-
-      {founder && <StudioPulse today={t.today} />}
+      <aside className="home-rail" aria-label="Shortcuts and the studio at a glance">
+        <QuickActions />
+        {founder && <StudioPulse today={t.today} />}
+      </aside>
 
       <DoNext
         items={[

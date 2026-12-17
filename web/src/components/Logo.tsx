@@ -1,6 +1,6 @@
 import svg from "./logo.svg?raw";
 
-/** The Gecko wordmark, the same drawing as on the website. It takes the text colour around it. */
+/** The Gecko short logo, (gecko) in Instrument Serif, as on the website. It takes the text colour around it. */
 export function Logo({ className = "" }: { className?: string }) {
   return (
     <span
