@@ -22,9 +22,12 @@ export function StudioPulse({ today }: { today: string }) {
     tasks: tasks.data ?? [],
   });
   const loading = leads.isPending || clients.isPending;
+  // A tile that says 0 says nothing: once loaded, show only the numbers that mean something.
+  const shown = loading ? tiles : tiles.filter((t) => !/^0(\D|$)/.test(t.value.trim()));
+  if (!loading && shown.length === 0) return null;
   return (
     <section className="pulse" aria-label="The studio at a glance">
-      {tiles.map((tile) => (
+      {shown.map((tile) => (
         <Link key={tile.key} to={tile.to} className={`pulse-tile pulse-${tile.tone}`}>
           <span className="pulse-label">{tile.label}</span>
           <strong className="pulse-value">

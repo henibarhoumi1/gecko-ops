@@ -1,11 +1,12 @@
 # The Gecko design system (locked 24 Nov 2026, rebranded 17 Dec 2026)
 
-**17 Dec 2026, Working notes.** The brand changed; `src/styles/brand-2026.css` (loaded last) applies it:
-Instrument Serif for page titles, Instrument Sans for everything else; the five colours white, ink, off-white
-`#F6F3ED`, pastel blue `#B9D3EC`, pastel purple `#AEB1E3`. The old token names still work and point at the new
-colours: pink → purple ("picked / yours"), yellow → blue (the marker), blue-soft → off-white (quiet surfaces).
-Green stays only as the functional "done / approved" signal. Where the notes below name Archivo, pink or yellow,
-read the new ones.
+**17 Dec 2026, Working notes (reworked to match gecko-creative.com).** `src/styles/brand-2026.css`, loaded last:
+the (gecko) serif logo; an off-white sidebar on faint grid paper with ink pill navigation (current page: ink pill
+with a purple dot); Instrument Serif page titles followed by the purple `***`; Instrument Sans for everything else;
+the website's pills (purple for the main action, outlined ink for the rest, ink for "selected"); white cards with a
+hairline; Home on two columns with the actions first and a rail for shortcuts and the studio's numbers (zeros hidden).
+Five colours: white, ink, off-white `#F6F3ED`, pastel blue `#B9D3EC`, pastel purple `#AEB1E3`; green only for
+"done / approved". Old token names point at the new colours. Where the notes below say otherwise, this wins.
 
 One look for the team app and the client portal. Clean, premium, with one creative touch per screen.
 The tokens live in `src/styles/system.css`, loaded last. New screens use the pieces below and don't invent their own.

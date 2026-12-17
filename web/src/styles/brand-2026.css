@@ -1,10 +1,9 @@
-/* Working notes (17 Dec 2026). The brand moved on, so the app moves with it. Loaded last, over the locked
-   system: same pieces, new letters and colours. Rules in web/DESIGN.md.
-   - Instrument Serif for page titles (the logo's own typeface), Instrument Sans for everything you read.
-   - Five colours: white, ink, off-white #F6F3ED, pastel blue #B9D3EC, pastel purple #AEB1E3. Green stays only
-     as the functional "done / approved" signal.
-   - Purple is "picked / yours" (was pink). Blue is the marker and the highlight (was yellow). Off-white is the
-     quiet surface (was blue-soft). */
+/* Working notes (17 Dec 2026): the team app and the portal, reworked to match gecko-creative.com.
+   Loaded last, over every older layer. Rules in web/DESIGN.md.
+   - Paper and ink: an off-white sidebar on faint grid paper, white work surface, black type.
+   - Instrument Serif titles with the lilac *** after them; Instrument Sans for everything you read.
+   - Five colours: white, ink, off-white #F6F3ED, pastel blue #B9D3EC, pastel purple #AEB1E3 (green only for done).
+   - Pills like the website: lilac for the main action, outlined ink for the rest, ink for "selected". */
 
 @font-face {
   font-family: "Instrument Sans";
@@ -38,13 +37,18 @@
 :root {
   --font: "Instrument Sans", "Gecko Fallback", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --serif: "Instrument Serif", Georgia, "Times New Roman", serif;
-  /* The five colours, plus the soft tints the app needs for surfaces. */
+  --ink: #0a0a0a;
   --paper: #f6f3ed;
+  --paper-deep: #efeae1;
   --lilac: #aeb1e3;
+  --lilac-d: #9599d6;
   --lilac-soft: #e8e9f7;
   --sky: #b9d3ec;
   --sky-soft: #edf3fa;
-  /* The old names, pointed at the new colours, so every screen follows without touching its CSS. */
+  --hair: rgba(10, 10, 10, 0.1);
+  --hair-2: rgba(10, 10, 10, 0.18);
+  --grid: rgba(10, 10, 10, 0.045);
+  /* Old names, pointed at the new colours. */
   --pink: var(--lilac);
   --pink-soft: var(--lilac-soft);
   --yellow: var(--sky);
@@ -54,76 +58,86 @@
   --picked: var(--lilac);
   --picked-soft: var(--lilac-soft);
   --quiet: var(--paper);
+  --r-sm: 12px;
+  --r: 20px;
+  --r-lg: 26px;
+  --lift: 0 1px 2px rgba(10, 10, 10, 0.04), 0 18px 40px -24px rgba(10, 10, 10, 0.28);
+  --ease-lux: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 body {
   font-family: var(--font);
   font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: #fff;
   -webkit-font-smoothing: antialiased;
 }
 
-/* ---------- Titles: the serif, big and calm ---------- */
-h1,
-.page-head h1,
-.portal-page .page-title {
-  font-family: var(--serif);
-  font-weight: 400;
-  font-size: clamp(34px, 3.4vw, 48px);
-  line-height: 1;
-  letter-spacing: -0.02em;
-}
-h1 em,
-.page-title em {
-  font-style: italic;
-}
-.sheet-head h2 {
-  font-family: var(--serif);
-  font-weight: 400;
-  font-size: 30px;
-  line-height: 1.05;
-  letter-spacing: -0.015em;
-}
-.page-head {
-  margin-bottom: 32px;
-}
-
-/* ---------- Clarity ---------- */
-/* One visible focus ring for keyboard users, everywhere. */
-:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-.side :focus-visible {
-  outline-color: var(--white);
-}
-/* The marker: one highlighted phrase, like the brand's blue pen. */
-mark,
-.mk {
-  background: linear-gradient(transparent 42%, var(--sky) 42%, var(--sky) 90%, transparent 90%);
-  color: inherit;
-  padding: 0 0.08em;
-}
-/* Empty states read as a page of the notebook: grid paper and one sentence. */
-.empty-state {
-  background-color: var(--white);
+/* ---------- The shell: paper sidebar like the site's off-white sections ---------- */
+.shell .side,
+.side {
+  background-color: var(--paper);
   background-image:
-    linear-gradient(rgba(10, 10, 10, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(10, 10, 10, 0.05) 1px, transparent 1px);
-  background-size: 28px 28px;
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+  color: var(--ink);
+  border-right: 1px solid var(--hair);
 }
-
-/* ---------- The sidebar: black, with a clear "you are here" ---------- */
+.side .logo {
+  display: block;
+  width: 118px;
+  margin: 6px 12px 22px;
+  color: var(--ink);
+}
+.side .logo svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.side-search {
+  background: #fff;
+  border: 1px solid var(--hair-2);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 10px 14px 10px 16px;
+  box-shadow: none;
+}
+.side-search:hover {
+  background: #fff;
+  border-color: var(--ink);
+}
+.side-search kbd {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--hair);
+  border-radius: 6px;
+}
 .side-group-name {
-  font-size: 12px;
-  font-weight: 500;
+  padding: 0 12px 6px;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 16px;
+  font-weight: 400;
   letter-spacing: 0;
   text-transform: none;
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--ink);
+  opacity: 0.6;
+}
+.side .nav-item {
+  color: var(--ink);
+  border-radius: 999px;
+  font-weight: 500;
+  font-size: 14.5px;
+  padding: 8px 14px;
+}
+.side .nav-item:hover {
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--ink);
 }
 .side .nav-item.active {
-  position: relative;
-  background: var(--white);
-  color: var(--ink);
+  background: var(--ink);
+  color: #fff;
 }
 .side .nav-item.active::after {
   content: "";
@@ -133,14 +147,409 @@ mark,
   border-radius: 50%;
   background: var(--lilac);
 }
+.side .me {
+  background: #fff;
+  border: 1px solid var(--hair);
+  color: var(--ink);
+  border-radius: 18px;
+}
+.side .me,
+.side .me .btn-link {
+  color: var(--ink);
+}
+.side .me .btn-link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.side :focus-visible {
+  outline-color: var(--ink);
+}
+/* the notification bell and the fold toggle sit on paper now */
+.side .bell-btn,
+.side .side-toggle {
+  border: 1px solid var(--hair-2);
+  background: #fff;
+  color: var(--ink);
+}
+.side .bell-btn:hover,
+.side .side-toggle:hover {
+  border-color: var(--ink);
+  background: #fff;
+}
+.side .bell-n {
+  background: var(--lilac);
+  color: var(--ink);
+}
 
-/* ---------- Tags and labels: sentence case, no tracked capitals ---------- */
-.tag,
+/* ---------- Page titles: the serif, big, with the lilac stars ---------- */
+h1,
+.page-head h1,
+.portal-page .page-title,
+.live-hello h1 {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(40px, 4vw, 64px);
+  line-height: 0.95;
+  letter-spacing: -0.025em;
+}
+.page-head h1::after,
+.portal-page .page-title::after,
+.live-hello h1::after,
+.auth-card h1::after {
+  content: "***";
+  display: inline-block;
+  margin-left: 0.14em;
+  font-family: var(--serif);
+  font-style: normal;
+  font-size: 0.42em;
+  letter-spacing: 0.04em;
+  vertical-align: 0.95em;
+  color: var(--lilac-d);
+}
+h1 em,
+.page-title em {
+  font-style: italic;
+}
+h2 {
+  letter-spacing: -0.01em;
+}
+.page-head {
+  margin-bottom: 36px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--hair);
+}
+.sheet-head h2,
+.today-section h2,
+.today-v1 .donext h2,
+.section-title {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 30px;
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+}
+
+/* ---------- Buttons: the website's pills ---------- */
+.btn {
+  border-radius: 999px;
+  font-weight: 600;
+  letter-spacing: 0;
+  transition:
+    background 160ms var(--ease-lux),
+    border-color 160ms var(--ease-lux),
+    transform 160ms var(--ease-lux);
+}
+.btn-primary {
+  background: var(--lilac);
+  color: var(--ink);
+  border: 1px solid var(--lilac);
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--lilac-d);
+  border-color: var(--lilac-d);
+  color: var(--ink);
+}
+.btn-secondary {
+  background: #fff;
+  color: var(--ink);
+  border: 1px solid var(--ink);
+}
+.btn-secondary:hover:not(:disabled) {
+  background: var(--ink);
+  color: #fff;
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* ---------- Chips, segments, tabs, counts ---------- */
 .chip,
+.chip-toggle {
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid var(--hair-2);
+  color: var(--ink);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.chip:hover,
+.chip-toggle:hover {
+  border-color: var(--ink);
+}
+.chip[aria-pressed="true"],
+.chip-toggle[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.count {
+  background: var(--lilac-soft);
+  color: var(--ink);
+  border-radius: 999px;
+  font-weight: 600;
+}
+.chip[aria-pressed="true"] .count {
+  background: var(--lilac);
+}
+.seg {
+  background: var(--paper);
+  border-radius: 999px;
+  padding: 4px;
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.seg button {
+  border-radius: 999px;
+}
+.seg button[aria-pressed="true"] {
+  background: var(--ink);
+  color: #fff;
+  box-shadow: none;
+}
+.wtab[aria-selected="true"]::after {
+  background: var(--lilac-d);
+  height: 3px;
+}
+.tag,
 .badge,
 .pill-label {
   letter-spacing: 0;
   text-transform: none;
+}
+
+/* ---------- Cards ---------- */
+.card,
+.today-section,
+.shoot-section,
+.cb-card,
+.lab-card {
+  background: #fff;
+  border: 0;
+  border-radius: var(--r);
+  box-shadow: 0 0 0 1px var(--hair);
+  transition: box-shadow 200ms var(--ease-lux);
+}
+a.card:hover,
+.cb-card:hover,
+.lab-card:hover {
+  box-shadow:
+    0 0 0 1px var(--hair-2),
+    var(--lift);
+}
+.empty-state {
+  background-color: #fff;
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+  border-radius: var(--r);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+
+/* ---------- Fields ---------- */
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="search"],
+input[type="date"],
+input[type="time"],
+input[type="number"],
+input[type="url"],
+select,
+textarea {
+  border-radius: 14px;
+  border: 1px solid var(--hair-2);
+  background: #fff;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px var(--lilac-soft);
+  outline: none;
+}
+
+/* ---------- Home: actions first, a rail for shortcuts and numbers ---------- */
+.today-v1 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  column-gap: 44px;
+  row-gap: 0;
+  align-items: start;
+}
+.today-v1 > * {
+  grid-column: 1;
+  min-width: 0;
+}
+.today-v1 > .live-head {
+  grid-column: 1 / -1;
+}
+.today-v1 > .home-rail {
+  grid-column: 2;
+  grid-row: 2 / span 40;
+  position: sticky;
+  top: 24px;
+  display: grid;
+  gap: 18px;
+}
+.live-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 26px;
+  margin-bottom: 28px;
+  border-bottom: 1px solid var(--hair);
+}
+.live-brief {
+  font-size: 17px;
+  margin-top: 10px;
+}
+.live-side {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 12px 18px;
+  border-radius: 999px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.live-clock {
+  font-family: var(--serif);
+  font-size: 34px;
+  line-height: 1;
+  font-weight: 400;
+}
+.live-sec {
+  font-family: var(--font);
+  font-size: 12px;
+}
+.live-date,
+.live-weather {
+  font-size: 13px;
+}
+.home-rail .quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 18px;
+  border-radius: var(--r);
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.home-rail .quick-actions > * {
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--hair-2);
+}
+.home-rail .pulse {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0;
+}
+.pulse-tile {
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--hair);
+  padding: 16px;
+}
+.pulse-tile:hover {
+  box-shadow:
+    0 0 0 1px var(--hair-2),
+    var(--lift);
+}
+.pulse-value {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 40px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.pulse-label {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.pulse-alert .pulse-value,
+.pulse-tile.pulse-warn .pulse-value {
+  color: var(--ink);
+}
+.pulse-tile.pulse-alert,
+.pulse-tile.pulse-warn {
+  background: var(--lilac-soft);
+}
+.today-next {
+  border-radius: var(--r);
+  background: var(--ink);
+  color: #fff;
+}
+.today-next .eyebrow {
+  color: var(--lilac);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.today-count {
+  background: var(--lilac-soft);
+  border-radius: 999px;
+}
+@media (max-width: 1100px) {
+  .today-v1 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .today-v1 > .home-rail {
+    grid-column: 1;
+    grid-row: auto;
+    position: static;
+    margin-bottom: 24px;
+  }
+  .live-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* ---------- Sign-in: paper and ink ---------- */
+.auth {
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+.auth-card {
+  border-radius: 28px;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px var(--hair),
+    0 40px 80px -40px rgba(10, 10, 10, 0.35);
+}
+.auth-card .logo {
+  width: 120px;
+  color: var(--ink);
+}
+.auth-card .logo svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* ---------- Clarity ---------- */
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+mark,
+.mk {
+  background: linear-gradient(transparent 42%, var(--sky) 42%, var(--sky) 90%, transparent 90%);
+  color: inherit;
+  padding: 0 0.08em;
+}
+::selection {
+  background: var(--lilac);
+  color: var(--ink);
 }
 
 @media (prefers-reduced-motion: reduce) {
