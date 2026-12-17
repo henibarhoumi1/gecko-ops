@@ -11,14 +11,18 @@ name: deploy-production
 #   baseline  once, in PR 6: record the migrations that are already live (every file except those listed in
 #             the "pending" input) without running them, then apply the pending ones. supabase/DRIFT.md
 #             says which files are pending.
+#   record    for migrations that were pasted into the SQL editor by hand, so the database already has them
+#             but the history doesn't. Runs only if production ALREADY matches the repository exactly (the same
+#             check every run ends with); then it records every pending version as applied, without running
+#             any SQL. If production doesn't match, it refuses and changes nothing.
 
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "push, or baseline (once, PR 6)"
+        description: "push; record (migrations already pasted by hand); or baseline (once, PR 6)"
         type: choice
-        options: [push, baseline]
+        options: [push, record, baseline]
         default: push
       pending:
         description: "baseline only: space-separated versions NOT yet applied live (see supabase/DRIFT.md)"
@@ -118,6 +122,24 @@ jobs:
           echo "recording as applied (not run):$live"
           echo "pending (will run):$PENDING"
           supabase migration repair --yes --db-url "$DB_URL" --status applied $live
+
+      - name: Record migrations that were applied by hand
+        if: env.MODE == 'record'
+        run: |
+          set -euo pipefail
+          pending=""
+          for v in $(ls supabase/migrations/*.sql | xargs -n1 basename | cut -d_ -f1); do
+            n=$(psql "$DB_URL" -X -A -t -c "select count(*) from supabase_migrations.schema_migrations where version = '$v'")
+            [ "$n" = "0" ] && pending="$pending $v"
+          done
+          if [ -z "$pending" ]; then echo "Nothing pending; nothing to record."; exit 0; fi
+          echo "pending:$pending"
+          if ! sh supabase/tools/compare-with-repo.sh "$DB_URL" "Production"; then
+            echo "::error::Production does not match the repository, so these migrations were not all applied by hand. Nothing was recorded. Use mode push, or fix production first."
+            exit 1
+          fi
+          echo "Production already matches the repository: recording as applied (no SQL runs):$pending"
+          supabase migration repair --yes --db-url "$DB_URL" --status applied $pending
 
       - name: Show what will run
         run: supabase db push --db-url "$DB_URL" --dry-run --include-all
