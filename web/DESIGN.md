@@ -8,6 +8,15 @@ hairline; Home on two columns with the actions first and a rail for shortcuts an
 Five colours: white, ink, off-white `#F6F3ED`, pastel blue `#B9D3EC`, pastel purple `#AEB1E3`; green only for
 "done / approved". Old token names point at the new colours. Where the notes below say otherwise, this wins.
 
+**18 Dec 2026, the client portal in Powder room (the website's newest look).** `src/styles/portal-2026.css`, loaded
+after brand-2026 and scoped to `.portal-v2`, so it changes the client portal only. It follows the workspace the
+website shows ("Your whole month, in one place"): a light rail `#FBFBFC` with a hairline, the open page as a white
+raised tab, ink counts; a soft grey canvas `#F6F7F9` with white cards (radius 16, soft shadow, no frame); ink pill
+buttons (an ink outline for the second action, filling with linen); ink `***` after titles. Pastels are soft fields
+behind ink type, never type: powder `#CFE0F2` / `#E6F0FA` for ready and approved, lilac mist `#DAD4F3` / `#EEEEF9`
+for in review, linen `#F4EEE4` for step numbers. Black carries white only. Lines only inside boxes. In the portal,
+this wins over the notes below.
+
 One look for the team app and the client portal. Clean, premium, with one creative touch per screen.
 The tokens live in `src/styles/system.css`, loaded last. New screens use the pieces below and don't invent their own.
 
