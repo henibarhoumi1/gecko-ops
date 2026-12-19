@@ -1,0 +1,1060 @@
+/* The client portal in the Powder room look (18 Dec 2026), matching gecko-creative.com and the workspace the
+   website shows ("Your whole month, in one place"). Loaded last, and only ever inside the portal (.portal-v2), so
+   the team app keeps its own look. Rules in web/DESIGN.md.
+   - A quiet light rail (#FBFBFC) with a hairline, the (gecko) logo, tabs that turn into a white raised tab when open.
+   - The work sits on a soft grey canvas (#F6F7F9) in white cards with rounded corners and a soft shadow, no frames.
+   - Instrument Serif for titles and figures, with the ink *** after page titles; Instrument Sans for the rest.
+   - White leads, then black. Black carries white only: the main button, "your move" tags, counts.
+   - Three pastels as soft fields behind ink type, never as type: powder blue, lilac mist, linen. */
+
+.portal-v2 {
+  --pw-canvas: #f6f7f9;
+  --pw-side: #fbfbfc;
+  --pw-hair: rgba(10, 10, 10, 0.08);
+  --pw-hair-2: rgba(10, 10, 10, 0.16);
+  --pw-soft: rgba(10, 10, 10, 0.04);
+  --pw-card: 0 1px 2px rgba(10, 10, 10, 0.05), 0 0 0 1px rgba(10, 10, 10, 0.04);
+  --pw-lift:
+    0 1px 2px rgba(10, 10, 10, 0.05), 0 0 0 1px rgba(10, 10, 10, 0.06),
+    0 18px 36px -22px rgba(20, 30, 80, 0.28);
+  --powder: #cfe0f2;
+  --powder-soft: #e6f0fa;
+  --mist: #dad4f3;
+  --mist-soft: #eeeef9;
+  --linen: #f4eee4;
+  --ease-out-lux: cubic-bezier(0.16, 1, 0.3, 1);
+  /* The older names, pointed at the Powder room colours so every screen inside the portal follows. */
+  --lilac: var(--mist);
+  --lilac-d: #cbc3ee;
+  --lilac-soft: var(--mist-soft);
+  --pink: var(--mist);
+  --pink-soft: var(--mist-soft);
+  --picked: var(--mist);
+  --picked-soft: var(--mist-soft);
+  --sky: var(--powder);
+  --sky-soft: var(--powder-soft);
+  --blue: var(--powder);
+  --yellow: var(--powder);
+  --yellow-soft: var(--powder-soft);
+  --paper: var(--linen);
+  --paper-deep: #ece4d6;
+  --quiet: var(--linen);
+  --blue-soft: var(--pw-canvas);
+  --hair: var(--pw-hair);
+  --hair-2: var(--pw-hair-2);
+  --line: var(--pw-hair);
+  --r-sm: 10px;
+  --r: 16px;
+  --r-lg: 22px;
+  background: var(--pw-canvas);
+  color: var(--ink);
+}
+
+.portal-v2 ::selection {
+  background: var(--powder);
+  color: var(--ink);
+}
+
+/* ---------- The rail ---------- */
+@media (min-width: 900px) {
+  .portal.portal-v2 {
+    grid-template-columns: 232px minmax(0, 1fr);
+  }
+  .portal.portal-v2.side-folded {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+  .portal.portal-v2 .portal-rail {
+    gap: 2px;
+    padding: 22px 14px 18px;
+    background: var(--pw-side) !important;
+    color: var(--ink) !important;
+    border-right: 1px solid var(--pw-hair);
+  }
+  .portal.portal-v2 .portal-rail .logo {
+    width: 64px;
+    margin: 2px 10px 22px;
+    color: var(--ink) !important;
+  }
+  .portal.portal-v2 .portal-rail .side-toggle {
+    top: 20px;
+    right: 12px;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    opacity: 0.55;
+    box-shadow: none;
+  }
+  .portal.portal-v2 .portal-rail .side-toggle:hover {
+    opacity: 1;
+    background: var(--pw-soft);
+  }
+  /* The client's own name or logo, quiet, above the tabs: no tile, no frame. */
+  .portal.portal-v2 .portal-rail .rail-brand {
+    margin: 0 0 18px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--ink) !important;
+    font-family: var(--serif);
+    font-size: 22px;
+    font-weight: 400;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+  }
+  .portal.portal-v2 .portal-rail .rail-brand img {
+    max-height: 40px;
+    max-width: 150px;
+    border-radius: 8px;
+  }
+  .portal.portal-v2 .portal-rail nav {
+    display: grid;
+    gap: 2px;
+  }
+  .portal.portal-v2 .portal-rail .rail-group {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+  }
+  .portal.portal-v2 .portal-rail .rail-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    border-radius: 10px;
+    background: transparent !important;
+    color: var(--ink) !important;
+    font-size: 14px;
+    font-weight: 400;
+    opacity: 0.62;
+    box-shadow: none;
+    transition:
+      opacity 300ms var(--ease-out-lux),
+      background-color 300ms var(--ease-out-lux),
+      box-shadow 300ms var(--ease-out-lux);
+  }
+  .portal.portal-v2 .portal-rail .rail-link:hover {
+    opacity: 0.9;
+    background: rgba(10, 10, 10, 0.03) !important;
+  }
+  .portal.portal-v2 .portal-rail .rail-link .nav-ic,
+  .portal.portal-v2 .portal-rail .rail-link svg {
+    width: 17px;
+    height: 17px;
+    flex: none;
+  }
+  /* The open page: a white tab lifted off the rail, as on the website's workspace. */
+  .portal.portal-v2 .portal-rail .rail-link.active {
+    opacity: 1;
+    background: #fff !important;
+    color: var(--ink) !important;
+    font-weight: 500;
+    box-shadow: 0 1px 2px rgba(10, 10, 10, 0.08);
+  }
+  /* The open stage reads at full strength; its pages hang under it. */
+  .portal.portal-v2 .portal-rail .rail-link.active-stage,
+  .portal.portal-v2 .portal-rail .rail-group.is-open .rail-link.active-stage:not(.active) {
+    opacity: 1;
+    background: transparent !important;
+    color: var(--ink) !important;
+    font-weight: 500;
+    box-shadow: none;
+  }
+  .portal.portal-v2 .portal-rail .rail-link.active-stage.active {
+    background: #fff !important;
+    box-shadow: 0 1px 2px rgba(10, 10, 10, 0.08);
+  }
+  .portal.portal-v2 .portal-rail .rail-sub {
+    padding: 8px 10px 8px 37px;
+    font-size: 13.5px;
+    font-weight: 400;
+  }
+  .portal.portal-v2 .portal-rail .rail-sub.active {
+    font-weight: 500;
+  }
+  .portal.portal-v2 .portal-rail .rail-group.is-open {
+    margin-bottom: 6px;
+  }
+  .portal.portal-v2 .portal-rail .badge {
+    display: grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    margin-left: auto;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--ink);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+  }
+  /* Who is signed in, at the foot of the rail, with no box around it. */
+  .portal.portal-v2 .portal-rail .rail-me {
+    display: grid;
+    gap: 4px;
+    justify-items: start;
+    margin-top: auto;
+    padding: 14px 10px 0;
+    border: 0;
+    border-top: 1px solid var(--pw-hair);
+    border-radius: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: 13px;
+  }
+  .portal.portal-v2 .portal-rail .rail-me strong {
+    font-weight: 500;
+    font-size: 13.5px;
+  }
+  .portal.portal-v2 .portal-rail .rail-me .muted {
+    color: var(--ink) !important;
+    opacity: 0.55;
+    font-size: 12px;
+    margin-bottom: 6px;
+  }
+  .portal.portal-v2 .portal-rail .rail-me .btn-link {
+    padding: 4px 0;
+    color: var(--ink) !important;
+    font-size: 13px;
+    font-weight: 400;
+    text-decoration: underline;
+    text-decoration-color: var(--pw-hair-2);
+    text-underline-offset: 4px;
+  }
+  .portal.portal-v2 .portal-rail .rail-me .btn-link:hover {
+    text-decoration-color: currentColor;
+  }
+  .portal.portal-v2 .portal-rail .rail-me select {
+    color: var(--ink) !important;
+    background-color: #fff;
+    border: 1px solid var(--pw-hair-2);
+  }
+}
+
+/* The language choice: a small segmented pill, ink for the one in use. */
+.portal-v2 .lang-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--pw-hair-2);
+  margin: 4px 0 6px;
+}
+.portal-v2 .lang-switch button,
+.portal-v2 .lang-switch a {
+  min-width: 34px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: none;
+}
+.portal-v2 .lang-switch [aria-pressed="true"],
+.portal-v2 .lang-switch [aria-current="true"],
+.portal-v2 .lang-switch .on {
+  background: var(--ink);
+  color: #fff;
+}
+
+/* ---------- Phone: a white bar on top, sections at the bottom ---------- */
+.portal.portal-v2 .portal-bar {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: saturate(1.4) blur(12px);
+  -webkit-backdrop-filter: saturate(1.4) blur(12px);
+  border-bottom: 1px solid var(--pw-hair);
+  color: var(--ink);
+}
+.portal.portal-v2 .portal-bar .logo {
+  width: 58px;
+  color: var(--ink);
+}
+.portal.portal-v2 .portal-bottom {
+  gap: 2px;
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: saturate(1.4) blur(12px);
+  -webkit-backdrop-filter: saturate(1.4) blur(12px);
+  border-top: 1px solid var(--pw-hair);
+}
+.portal.portal-v2 .bottom-link {
+  padding: 8px 10px;
+  border-radius: 999px;
+  color: var(--ink);
+  opacity: 0.62;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.portal.portal-v2 .bottom-link.active {
+  opacity: 1;
+  background: var(--ink);
+  color: #fff;
+}
+.portal.portal-v2 .bottom-link .badge {
+  background: var(--ink);
+  border-color: #fff;
+}
+.portal.portal-v2 .bottom-link.active .badge {
+  background: #fff;
+  border-color: var(--ink);
+}
+.portal.portal-v2 .sub-nav {
+  gap: 6px;
+  margin: 4px 0 18px;
+  padding: 0 0 2px;
+  border-bottom: 0;
+  scrollbar-width: none;
+}
+.portal.portal-v2 .sub-link {
+  padding: 8px 14px;
+  margin: 0;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--pw-hair-2);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+.portal.portal-v2 .sub-link.active {
+  background: var(--ink);
+  color: #fff;
+  box-shadow: none;
+}
+.portal.portal-v2 .sub-link .badge {
+  background: var(--ink);
+  color: #fff;
+}
+.portal.portal-v2 .sub-link.active .badge {
+  background: #fff;
+  color: var(--ink);
+}
+
+/* ---------- The page ---------- */
+.portal.portal-v2 .portal-page {
+  background: transparent;
+}
+@media (min-width: 900px) {
+  .portal.portal-v2 .portal-page {
+    padding: 34px 44px 48px;
+  }
+}
+.portal-v2 .portal-page .page-title,
+.portal-v2 .portal-page .head-brand {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(40px, 3.8vw, 58px);
+  line-height: 0.98;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+.portal-v2 .portal-page .page-title::after,
+.portal-v2 .portal-page .head-brand::after {
+  content: "***";
+  display: inline-block;
+  width: 0;
+  margin-left: 0;
+  text-indent: 0.16em;
+  white-space: nowrap;
+  font-family: var(--serif);
+  font-style: normal;
+  font-size: 0.42em;
+  letter-spacing: 0.04em;
+  vertical-align: 0.95em;
+  line-height: 0;
+  color: var(--ink);
+}
+.portal-v2 .portal-page h2,
+.portal-v2 .portal-page .section-title,
+.portal-v2 .portal-page .waiting-title {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(26px, 2.1vw, 32px);
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+}
+.portal-v2 .portal-page h3 {
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+.portal-v2 .portal-page .lede {
+  font-size: 17px;
+  line-height: 1.5;
+  max-width: 40em;
+}
+/* Quieter text keeps its ink colour and steps back by opacity, as on the website. */
+.portal-v2 .portal-page .muted,
+.portal-v2 .portal-page .eyebrow,
+.portal-v2 .portal-foot {
+  color: var(--ink);
+}
+.portal-v2 .portal-page .muted {
+  opacity: 0.6;
+}
+.portal-v2 .portal-page .eyebrow,
+.portal-v2 .portal-page .glance-k {
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 0.55;
+}
+.portal-v2 .portal-page b,
+.portal-v2 .portal-page strong {
+  font-weight: 500;
+}
+.portal-v2
+  .portal-page
+  a:not(.btn):not([class*="-item"]):not([class*="-tile"]):not([class*="-link"]) {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.portal-v2 .portal-foot {
+  border-top: 0;
+  opacity: 0.6;
+}
+
+/* ---------- Buttons: the website's pills ---------- */
+.portal-v2 .btn {
+  border-radius: 999px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  transition:
+    transform 400ms var(--ease-out-lux),
+    box-shadow 400ms var(--ease-out-lux),
+    background-color 300ms var(--ease-out-lux),
+    color 300ms var(--ease-out-lux);
+}
+/* The main action: ink, white type. */
+.portal-v2 .btn-primary,
+.portal-v2 .btn-primary:disabled {
+  background: var(--ink) !important;
+  border: 1px solid var(--ink) !important;
+  color: #fff !important;
+}
+.portal-v2 .btn-primary:hover:not(:disabled) {
+  background: #2a2a2a !important;
+  border-color: #2a2a2a !important;
+  color: #fff !important;
+  transform: translateY(-1px);
+  box-shadow: 0 14px 26px -16px rgba(10, 10, 10, 0.45);
+}
+.portal-v2 .btn-primary:disabled {
+  opacity: 0.35;
+}
+/* The second action: an ink outline that fills with linen. */
+.portal-v2 .btn-secondary {
+  background: #fff !important;
+  border: 1px solid var(--ink) !important;
+  color: var(--ink) !important;
+}
+.portal-v2 .btn-secondary:hover:not(:disabled) {
+  background: var(--linen) !important;
+  color: var(--ink) !important;
+}
+.portal-v2 .btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.portal-v2 .btn-link {
+  color: var(--ink);
+}
+
+/* ---------- Counts, tags, chips ---------- */
+.portal-v2 .portal-page .badge,
+.portal-v2 .portal-page .count,
+.portal-v2 .portal-page .today-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1;
+  vertical-align: 0.3em;
+  opacity: 1;
+}
+.portal-v2 .portal-page .tag,
+.portal-v2 .portal-page .status,
+.portal-v2 .portal-page .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.06);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  box-shadow: none;
+}
+/* Ready / approved / paid: powder. In progress or to read: lilac mist. Your move: ink. */
+.portal-v2 .portal-page .status-approved,
+.portal-v2 .portal-page .pill-paid,
+.portal-v2 .portal-page .pill-done {
+  background: var(--powder-soft);
+  color: var(--ink);
+}
+.portal-v2 .portal-page .status-review,
+.portal-v2 .portal-page .pill-later {
+  background: var(--mist-soft);
+  color: var(--ink);
+}
+.portal-v2 .portal-page .pill-due,
+.portal-v2 .portal-page .due-late {
+  background: var(--ink);
+  color: #fff;
+}
+.portal-v2 .chip,
+.portal-v2 .chip-toggle,
+.portal-v2 .room-chip {
+  border-radius: 999px;
+  background: #fff;
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--pw-hair-2);
+  color: var(--ink);
+  font-weight: 500;
+}
+.portal-v2 .chip:hover,
+.portal-v2 .chip-toggle:hover,
+.portal-v2 .room-chip:hover {
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.portal-v2 .chip[aria-pressed="true"],
+.portal-v2 .chip-toggle[aria-pressed="true"],
+.portal-v2 .room-chip[aria-pressed="true"],
+.portal-v2 .room-chip.on {
+  background: var(--ink);
+  color: #fff;
+  box-shadow: none;
+}
+.portal-v2 .seg,
+.portal-v2 .mode-switch {
+  background: #fff;
+  border-radius: 999px;
+  padding: 3px;
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--pw-hair-2);
+}
+.portal-v2 .seg button,
+.portal-v2 .mode-switch button {
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 500;
+  box-shadow: none;
+}
+.portal-v2 .seg button[aria-pressed="true"],
+.portal-v2 .mode-switch button[aria-pressed="true"],
+.portal-v2 .mode-switch .on {
+  background: var(--ink);
+  color: #fff;
+}
+
+/* ---------- Cards: white, rounded, a soft shadow, no frame ---------- */
+.portal-v2
+  .portal-page
+  :is(
+    .card,
+    .glance-tile,
+    .waiting-item,
+    .home-links,
+    .progress,
+    .home-tasks,
+    .fact,
+    .concept,
+    .prod-card,
+    .budget,
+    .ob-part,
+    .room-card,
+    .room-lane,
+    .script,
+    .cut-list,
+    .ref-card,
+    .team-list,
+    .task-list,
+    .history-day,
+    .brand-page section,
+    .onset,
+    .empty-state,
+    .live-onset
+  ) {
+  background: #fff;
+  border: 0 !important;
+  border-radius: var(--r);
+  box-shadow: var(--pw-card) !important;
+}
+.portal-v2 .portal-page :is(a.card, a.glance-tile, a.waiting-item, a.room-card, a.ref-card) {
+  transition:
+    box-shadow 400ms var(--ease-out-lux),
+    transform 400ms var(--ease-out-lux);
+}
+.portal-v2 .portal-page :is(a.card, a.glance-tile, a.waiting-item, a.room-card, a.ref-card):hover {
+  box-shadow: var(--pw-lift) !important;
+  transform: translateY(-1px);
+}
+/* A card inside a card is a quiet linen field, not another white box. */
+.portal-v2
+  .portal-page
+  :is(.concept, .prod-card, .script, .card, .room-card)
+  :is(.onset, .live-onset, .card) {
+  background: var(--pw-canvas);
+  box-shadow: none !important;
+}
+.portal-v2 .portal-page .empty-state {
+  background: #fff;
+  background-image: none;
+}
+
+/* ---------- Fields ---------- */
+.portal-v2
+  :is(
+    input[type="text"],
+    input[type="email"],
+    input[type="tel"],
+    input[type="url"],
+    input[type="search"],
+    input[type="number"],
+    input[type="date"],
+    input[type="time"],
+    select,
+    textarea
+  ) {
+  border: 1px solid var(--pw-hair-2);
+  border-radius: 12px;
+  background-color: #fff;
+  color: var(--ink);
+  box-shadow: none;
+  transition:
+    border-color 200ms var(--ease-out-lux),
+    box-shadow 200ms var(--ease-out-lux);
+}
+.portal-v2 :is(input, select, textarea):hover:not(:disabled):not(:focus) {
+  border-color: rgba(10, 10, 10, 0.32);
+}
+.portal-v2 :is(input, select, textarea):focus {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px var(--powder);
+  outline: none;
+}
+.portal-v2 ::placeholder {
+  color: var(--ink);
+  opacity: 0.4;
+}
+.portal-v2 .field label,
+.portal-v2 label > span:first-child {
+  font-weight: 500;
+}
+.portal-v2 .project-picker select {
+  border-radius: 999px;
+  padding-inline: 16px 36px;
+}
+.portal-v2 .project-picker {
+  font-size: 13px;
+}
+
+/* ---------- Home ---------- */
+.portal-v2 .portal-head {
+  border-bottom: 0;
+}
+.portal-v2 .head-campaign {
+  font-size: 18px;
+  font-weight: 400;
+  opacity: 0.75;
+}
+.portal-v2 .tape,
+.portal-v2 .portal-page .portal-head .tape,
+.portal-v2 .portal-page .head-tape {
+  display: inline-flex;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  transform: none;
+  box-shadow: none;
+}
+/* Where the campaign is: an ink line through the stages done, open rings for the ones to come. */
+.portal-v2 .stages .stage-dot {
+  background: #fff;
+  border-color: var(--pw-hair-2);
+}
+.portal-v2 .stages .done .stage-dot {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.portal-v2 .stages .now .stage-dot {
+  background: var(--mist);
+  border-color: var(--ink);
+  box-shadow: 0 0 0 4px rgba(218, 212, 243, 0.6);
+}
+.portal-v2 .stages .stage-name {
+  font-weight: 500;
+}
+.portal-v2 .glance-tile {
+  padding: 16px 18px !important;
+}
+.portal-v2 .glance-v {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 30px;
+  line-height: 1;
+  letter-spacing: -0.015em;
+}
+.portal-v2 .waiting-item {
+  padding: 16px 18px;
+}
+.portal-v2 .waiting-item .waiting-n {
+  background: var(--pw-canvas);
+  color: var(--ink);
+  border: 0;
+  font-weight: 500;
+}
+/* The first thing that needs them: a firmer ink edge and an ink number, the way "Your approval" reads on the site. */
+.portal-v2 .waiting-item.waiting-first {
+  box-shadow:
+    0 0 0 1.5px var(--ink),
+    0 18px 36px -24px rgba(20, 30, 80, 0.35) !important;
+}
+.portal-v2 .waiting-item.waiting-first .waiting-n {
+  background: var(--ink);
+  color: #fff;
+}
+.portal-v2 .waiting-item strong {
+  font-weight: 500;
+}
+.portal-v2 .home-link {
+  border-radius: 10px;
+}
+.portal-v2 .home-link:hover {
+  background: var(--pw-canvas);
+}
+.portal-v2 .since-visit {
+  border: 0;
+  border-radius: var(--r);
+  background: var(--powder-soft);
+  box-shadow: none;
+  color: var(--ink);
+}
+.portal-v2 .progress .piece {
+  border: 0;
+  border-radius: 12px;
+  background: var(--linen);
+  box-shadow: none;
+}
+.portal-v2 .progress .piece-review {
+  background: var(--mist-soft);
+}
+.portal-v2 .progress .piece-todo {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--pw-hair-2);
+  border: 0;
+}
+.portal-v2 .fact-next {
+  background: var(--ink) !important;
+  color: #fff;
+}
+.portal-v2 .fact-next .eyebrow {
+  color: #fff;
+}
+.portal-v2 .timeline .dot {
+  background: #fff;
+  border-color: var(--ink);
+}
+.portal-v2 .timeline .done .dot {
+  background: var(--ink);
+}
+.portal-v2 .timeline li,
+.portal-v2 .pay tr,
+.portal-v2 .pay th,
+.portal-v2 .pay td {
+  border-color: var(--pw-hair);
+}
+.portal-v2 .pay td:nth-child(2),
+.portal-v2 .pay th:nth-child(2) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- The brand questions ---------- */
+.portal-v2 .brand-welcome {
+  padding: clamp(22px, 2.4vw, 32px);
+  border: 0;
+  border-radius: var(--r-lg);
+  background: var(--powder-soft);
+  box-shadow: none;
+  color: var(--ink);
+}
+.portal-v2 .brand-welcome h2 {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(28px, 2.4vw, 36px);
+  letter-spacing: -0.015em;
+}
+.portal-v2 .ob-top {
+  border: 0;
+}
+.portal-v2 .ob-top .meter,
+.portal-v2 .meter {
+  background: rgba(10, 10, 10, 0.07);
+  border-radius: 9px;
+}
+.portal-v2 .meter > *,
+.portal-v2 .meter i,
+.portal-v2 .meter span {
+  background: var(--ink);
+  border-radius: inherit;
+}
+.portal-v2 .ob-step {
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--pw-hair-2);
+  color: var(--ink);
+  font-weight: 500;
+}
+.portal-v2 .ob-step:hover {
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.portal-v2 .ob-step .num {
+  opacity: 0.5;
+  font-variant-numeric: tabular-nums;
+}
+.portal-v2 .ob-step[aria-current="step"] {
+  background: var(--ink);
+  color: #fff;
+  box-shadow: none;
+}
+.portal-v2 .ob-step[aria-current="step"] .num {
+  opacity: 0.7;
+  color: #fff;
+}
+.portal-v2 .ob-part {
+  padding: clamp(20px, 2.2vw, 30px);
+}
+.portal-v2 .ob-head .num {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: var(--linen);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 22px;
+}
+.portal-v2 .ob-head h2 {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(24px, 2vw, 30px);
+}
+.portal-v2 .ob-foot {
+  border-top-color: var(--pw-hair);
+}
+
+/* ---------- Ideas, scripts, the writing room ---------- */
+/* Hooks to pick from: soft grey fields; the one picked turns white with an ink edge. */
+.portal-v2 .hooks .hook {
+  border: 0 !important;
+  border-radius: 14px;
+  background: var(--pw-canvas) !important;
+  box-shadow: none;
+}
+.portal-v2 .hooks .hook.picked {
+  background: #fff !important;
+  box-shadow: 0 0 0 1.5px var(--ink);
+}
+.portal-v2 .hook-name {
+  font-weight: 500;
+}
+.portal-v2 .line-text .hear,
+.portal-v2 .line-prose .hear {
+  font-weight: 500;
+}
+.portal-v2 .beat-n,
+.portal-v2 .room-lane-n {
+  background: var(--pw-canvas);
+  color: var(--ink);
+  border: 0;
+}
+.portal-v2 .room-lane {
+  background: var(--pw-canvas) !important;
+  box-shadow: none !important;
+}
+.portal-v2 .room-lane .room-card {
+  background: #fff;
+}
+.portal-v2 .room-lane-dot,
+.portal-v2 .room-only-dot {
+  background: var(--ink);
+}
+.portal-v2 .lane-ready .room-lane-dot {
+  background: var(--powder);
+}
+.portal-v2 .lane-script .room-lane-dot,
+.portal-v2 .lane-idea .room-lane-dot {
+  background: var(--mist);
+}
+
+/* ---------- Prep: talent, locations, budget ---------- */
+.portal-v2 .budget-figures strong,
+.portal-v2 .budget-figures b {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 26px;
+  letter-spacing: -0.01em;
+}
+.portal-v2 .cost-table th,
+.portal-v2 .cost-table td {
+  border-color: var(--pw-hair);
+}
+
+/* ---------- Review: reels and cuts ---------- */
+/* A cut to watch: a white card; one waiting for the client gets the ink edge "your move" carries elsewhere. */
+.portal-v2 .portal-page .cut-row {
+  border: 0;
+  border-radius: var(--r);
+  background: #fff;
+  box-shadow: var(--pw-card);
+  transition:
+    box-shadow 400ms var(--ease-out-lux),
+    transform 400ms var(--ease-out-lux);
+}
+.portal-v2 .portal-page .cut-row.status-review {
+  background: #fff;
+  box-shadow:
+    0 0 0 1.5px var(--ink),
+    0 18px 36px -24px rgba(20, 30, 80, 0.35);
+}
+.portal-v2 .portal-page .cut-row:hover {
+  background: #fff;
+  box-shadow: var(--pw-lift);
+  transform: translateY(-1px);
+}
+.portal-v2 .portal-page .cut-title {
+  font-weight: 500;
+}
+
+/* ---------- Tasks, history, team ---------- */
+.portal-v2 .task + .task,
+.portal-v2 .history-item + .history-item,
+.portal-v2 .teammate + .teammate {
+  border-color: var(--pw-hair);
+}
+.portal-v2 .task-tick {
+  border-radius: 7px;
+  border-color: var(--pw-hair-2);
+}
+.portal-v2 .history-item.by-client {
+  background: var(--mist-soft);
+}
+
+/* ---------- Presence, notices ---------- */
+.portal-v2 .presence-face {
+  background: var(--mist);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-weight: 400;
+}
+.portal-v2 .notice-info {
+  border: 0;
+  border-radius: 14px;
+  background: var(--linen);
+  color: var(--ink);
+  box-shadow: none;
+}
+.portal-v2 .save-saved {
+  color: var(--ink);
+  opacity: 0.55;
+}
+
+/* Rows with lines between them sit inside a white box: lines only inside boxes, never across the page. */
+.portal-v2 .portal-page .timeline,
+.portal-v2 .portal-page table.pay {
+  padding: 6px 20px;
+  border-radius: var(--r);
+  background: #fff;
+  box-shadow: var(--pw-card);
+}
+.portal-v2 .portal-page table.pay {
+  display: table;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  padding: 6px 20px;
+}
+.portal-v2 .portal-page .timeline li:last-child,
+.portal-v2 .portal-page table.pay tr:last-child > * {
+  border-bottom: 0;
+}
+.portal-v2 .portal-page table.pay th,
+.portal-v2 .portal-page table.pay td {
+  padding-block: 14px;
+  border-bottom: 1px solid var(--pw-hair);
+}
+.portal-v2 .portal-page table.pay th {
+  font-weight: 400;
+}
+.portal-v2 .portal-page table.pay tr:first-child > * {
+  font-weight: 500;
+}
+/* A list inside a card is part of the card, not a second box. */
+.portal-v2 .portal-page :is(.home-tasks, .card) .task-list {
+  background: transparent;
+  box-shadow: none !important;
+  border-radius: 0;
+}
+.portal-v2 .portal-page .task-title {
+  font-weight: 500;
+}
+.portal-v2 .portal-page .due-late,
+.portal-v2 .portal-page .late {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+/* No line under a page's opening: space does the work. */
+.portal-v2 .portal-page .page-head {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.portal-v2 .portal-page .tasks .task-list,
+.portal-v2 .portal-page .task-list {
+  padding: 4px 16px;
+}
+.portal-v2 .portal-page :is(.home-tasks, .card) .task-list {
+  padding: 0;
+}
+.portal-v2 .portal-page .cost-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  padding: 6px 20px;
+  border-radius: var(--r);
+  background: #fff;
+  box-shadow: var(--pw-card);
+}
+.portal-v2 .portal-page .cost-table tr:last-child > * {
+  border-bottom: 0;
+}
+.portal-v2 .portal-page .cost-table thead th {
+  font-weight: 500;
+  color: var(--ink);
+  opacity: 0.6;
+}
