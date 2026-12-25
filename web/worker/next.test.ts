@@ -1,6 +1,6 @@
 // @vitest-environment node
 import worker from "./index";
-import { nextPage, openLink } from "./next";
+import { keyHeaders, nextPage, openLink } from "./next";
 import type { Env } from "./types";
 
 const PERSON = "20000000-0000-4000-8000-000000000001";
@@ -121,6 +121,13 @@ describe("a client's link", () => {
   it("answers only a press, never a preview of the link", async () => {
     const { ask } = server({ ...fine });
     await expect(openLink(post(null, "GET"), env, ask)).rejects.toMatchObject({ status: 405 });
+  });
+});
+
+describe("the database's keys", () => {
+  it("an older one goes in both headers, a newer one only in its own", () => {
+    expect(keyHeaders("eyJ.a.b")).toEqual({ apikey: "eyJ.a.b", authorization: "Bearer eyJ.a.b" });
+    expect(keyHeaders("sb_secret_x")).toEqual({ apikey: "sb_secret_x" });
   });
 });
 

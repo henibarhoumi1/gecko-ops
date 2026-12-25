@@ -1,5 +1,6 @@
 // Claude's way into the studio's leads: a small MCP server. The founder adds its address to Claude once, and can take it back.
 // The key is the last part of the address. The database knows its fingerprint, and decides what it opens (g.claude).
+import { keyHeaders } from "./next";
 import type { Env } from "./types";
 
 type Ask = typeof fetch;
@@ -165,8 +166,7 @@ export async function claude(request: Request, env: Env, ask: Ask = fetch): Prom
     const res = await ask(`${env.SUPABASE_URL}/rest/v1/rpc/claude_door`, {
       method: "POST",
       headers: {
-        apikey: env.SUPABASE_ANON_KEY,
-        authorization: `Bearer ${env.SUPABASE_ANON_KEY}`,
+        ...keyHeaders(env.SUPABASE_ANON_KEY),
         "content-type": "application/json",
       },
       body: JSON.stringify({ p_key: key, p_what: what, p_args: args }),
