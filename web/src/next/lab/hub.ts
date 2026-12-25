@@ -2,7 +2,8 @@ import { reason } from "../data/wire";
 import type { Host } from "./device";
 import { LabServer } from "./server";
 
-const NAME = "gecko-next-try";
+// The number follows the migrations: a studio kept from an older version of the database is left behind.
+const NAME = "gecko-next-try-4";
 
 type Ask = { id: string; what: "call" | "openLink" | "hears"; args: unknown[] };
 type Answer = { id: string; ok?: unknown; no?: { name: string; message: string } };

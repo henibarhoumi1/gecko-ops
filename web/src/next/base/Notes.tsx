@@ -31,6 +31,7 @@ export function Notes() {
     if (n.what === "aside") return w.write.done.aside(n.name ?? "");
     if (n.what === "restored") return w.write.done.back;
     if (n.what === "needs_content") return w.no.needs_content;
+    if (n.what === "shoot") return w.shoot.saved;
     if (n.what === "answered") return w.read.thanks;
     return w.done.undone;
   };

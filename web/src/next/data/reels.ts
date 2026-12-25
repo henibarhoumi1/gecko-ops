@@ -125,6 +125,18 @@ export function pressed(reels: FullReel[], press: Press, side: Side): FullReel[]
         return { ...r, stand: "making", turn: side, scope: null, given: null };
       case "yes":
         return agree(r.given);
+      // They said yes, and want something else before it's filmed. It goes back to where its words are written.
+      case "reopen":
+        return {
+          ...r,
+          step: r.kind === "photos" ? "idea" : "script",
+          stand: "change",
+          turn: "gecko",
+          given: r.agreed,
+          agreed: null,
+          if_done: !!d.if_done,
+          items: (d.items as Omit<Item, "state">[]).map((i) => ({ ...i, state: "open" })),
+        };
       case "answer":
         return {
           ...r,

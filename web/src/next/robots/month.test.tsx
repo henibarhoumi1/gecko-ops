@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { monthName, nextMonths } from "../words";
+import { dayName, monthName, nextMonths } from "../words";
 import { LANGS, PEOPLE, cleanDevice, path, stage, visit } from "./kit";
 
 beforeEach(cleanDevice);
@@ -147,14 +147,15 @@ describe.each(LANGS)("a month, in %s", (lang) => {
     const v = visit(s.server, { lang, as: PEOPLE.client });
     const w = v.w;
     await v.title(w.client.waitingTitle(2));
-    const rows = within(screen.getByRole("main")).getAllByRole("listitem");
+    const rows = [...screen.getByRole("main").querySelectorAll("li.re")];
+    const on = w.client.yesOn(dayName(Date.now(), lang));
     expect(rows.map((r) => r.textContent)).toEqual([
-      `Three minutes${w.client.yes}`,
-      `نصف وجه، ١٤ يوم${w.client.yes}`,
+      `Three minutes${on}${w.client.yes}`,
+      `نصف وجه، ١٤ يوم${on}${w.client.yes}`,
       `L’étagère de ma mère${w.client.answered}`,
       `Four things${w.client.toRead}`,
       `عندي ثلاثة دقايق والتاي على النار${w.client.toRead}`,
-      `Le cadeau qu’elle garde${w.client.written}`,
+      `Le cadeau qu’elle garde${on}${w.client.written}`,
       `${w.client.more(4)}${w.client.written}`,
     ]);
     // Nothing of the drafts reached her browser at all, on the screen or under it.

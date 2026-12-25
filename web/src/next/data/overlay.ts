@@ -1,4 +1,4 @@
-import type { Home, Month } from "./types";
+import type { Home, Month, Shoot } from "./types";
 import type { Parcel } from "./shelf";
 import type { Op } from "./typist";
 import { pressed, typed } from "./reels";
@@ -60,7 +60,7 @@ export function overMonth(
       may: true,
     };
   }
-  let { people, log } = m;
+  let { people, log, shoot } = m;
   for (const p of list) {
     const d = p.p_data;
     const line = (what: string, name: unknown) => {
@@ -93,7 +93,13 @@ export function overMonth(
       line("link", linked.name);
       people = people!.map((x) => (x === linked ? { ...x, link: { until: "" } } : x));
     }
+    if (p.p_what === "shoot" && p.p_on === id) {
+      line("shoot", "");
+      shoot = d.day ? (d as unknown as Shoot) : null;
+    }
     if (p.p_what === "undo") {
+      // The day as it was comes with the undo: the server puts back the same one.
+      if ("shoot" in d) shoot = d.shoot as Shoot | null;
       log = log?.map((l) => (l.id === p.p_on ? { ...l, undone: true } : l)) ?? null;
       if (d.person) people = people?.filter((x) => x.id !== d.person) ?? null;
     }
@@ -105,5 +111,5 @@ export function overMonth(
     if (p.door === "next_press") reels = pressed(reels, p.args as unknown as Press, side);
   }
   if (typing.length) reels = typed(reels, id, typing);
-  return { ...m, people, log, reels };
+  return { ...m, people, log, shoot, reels };
 }

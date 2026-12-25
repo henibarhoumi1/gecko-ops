@@ -456,6 +456,10 @@ export const readEn = {
   only: "You can read this. Somebody else at the brand says yes.",
   agreed: "What you agreed",
   fixed: "Gecko fixed a detail since.",
+  reopen: "I want to change something",
+  reopenLead:
+    "You said yes to this. Press a line to change it: it goes back to Gecko before we film.",
+  keepYes: "Leave it as it is",
   moved: "Gecko has just changed this one. Here is the new version.",
 };
 export const readFr: typeof readEn = {
@@ -488,5 +492,9 @@ export const readFr: typeof readEn = {
   only: "Vous pouvez lire. C'est une autre personne de la marque qui valide.",
   agreed: "Ce que vous avez validé",
   fixed: "Gecko a retouché un détail depuis.",
+  reopen: "Je veux changer quelque chose",
+  reopenLead:
+    "Vous avez dit oui. Touchez une ligne pour la changer : elle repart chez Gecko avant le tournage.",
+  keepYes: "Laisser comme ça",
   moved: "Gecko vient de le changer. Voici la nouvelle version.",
 };

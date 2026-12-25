@@ -197,5 +197,12 @@ export async function fullMonth(s: LabServer, month: string) {
     "i",
   );
   r.untitled = await d.reel(month, [["idea", "She reads the old label out loud."]], "reel", "j");
+  const day = new Date(Date.now() + 12 * 86_400_000).toISOString().slice(0, 10);
+  await d.press(F, "shoot", month, {
+    day,
+    at: "09:30",
+    place: "Maison Lumière, La Marsa",
+    ready: ["Eleven old jars, empty", "The table by the window, cleared", "كيسان التاي متاع الدار"],
+  });
   return r;
 }
