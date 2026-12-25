@@ -23,9 +23,8 @@ describe.each(LANGS)("when something breaks, in %s", (lang) => {
     await v.title(v.w.states.brokeTitle);
     expect(screen.getByRole("link", { name: v.w.months.title })).toBeInTheDocument();
     broken = false;
-    await v.store.refresh();
     await v.press(v.w.states.again);
-    await v.sees("Three minutes");
+    await v.reel("Three minutes");
     await v.settled();
     quiet.mockRestore();
     v.close();

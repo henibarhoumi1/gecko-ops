@@ -76,6 +76,8 @@ export class Outbox {
     this.#writing = this.#writing.then(async () => {
       const placed = await this.shelf.put(parcel).catch(() => parcel);
       this.#waiting = this.#waiting.map((p) => (p.id === parcel.id ? { ...p, n: placed.n } : p));
+      // Words can come while the page is closing. They are on the disk by now, and the next visit sends them.
+      if (this.#closed) return;
       this.#tabs?.postMessage("new");
       this.kick();
     });

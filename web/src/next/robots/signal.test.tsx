@@ -60,8 +60,7 @@ describe.each(LANGS)("with and without signal, in %s", (lang) => {
     expect(await made(s)).toBe(0);
     v = visit(s.server, { lang, as: PEOPLE.founder });
     await v.title(v.w.months.title);
-    await v.settled();
-    expect(await made(s)).toBe(1);
+    await waitFor(async () => expect(await made(s)).toBe(1));
   });
 
   it("what one person did never goes out under another name", async () => {
@@ -90,14 +89,14 @@ describe.each(LANGS)("with and without signal, in %s", (lang) => {
     const s = await stage("full");
     const at = { lang, as: PEOPLE.founder, path: `/next/months/${s.month}` };
     let v = visit(s.server, at);
-    await v.sees("Three minutes");
+    await v.reel("Three minutes");
     await aWhile();
     v.close();
     v = visit(s.server, {
       ...at,
       wire: () => ({ call: async () => Promise.reject(new Offline()) }),
     });
-    await v.sees("Three minutes");
+    await v.reel("Three minutes");
     await v.sees(new RegExp(v.w.states.lastSeen("X").split("X")[0]!));
     await v.sees(v.w.saved.offline);
   });
@@ -110,7 +109,7 @@ describe("the live line", () => {
     const v = visit(s.server, { lang, as: PEOPLE.founder, path: `/next/months/${s.month}` });
     await v.title(v.w.month.emptyTitle(monthName("2027-01", lang, true)));
     const reel = await s.doing.reel(s.month, [["title", "Made on another computer"]]);
-    await v.sees("Made on another computer");
+    await v.reel("Made on another computer");
     await s.doing.press(PEOPLE.producer, "month", crypto.randomUUID(), {
       brand: s.brand,
       name: later,
@@ -147,7 +146,7 @@ describe("the live line", () => {
     await aWhile();
     expect(screen.queryByText("While you were away")).toBeNull();
     v.device.signal(true);
-    await v.sees("While you were away");
+    await v.reel("While you were away");
   });
 
   it("nobody listens to a brand that isn't theirs, or to Gecko's side of their own", async () => {

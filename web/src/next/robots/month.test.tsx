@@ -114,26 +114,29 @@ describe.each(LANGS)("a month, in %s", (lang) => {
     const s = await stage("full");
     const v = visit(s.server, { lang, as: PEOPLE.founder, path: `/next/months/${s.month}` });
     const w = v.w;
-    const list = await screen.findByRole("list", { name: "" }).catch(() => null);
-    void list;
-    await v.sees("Three minutes");
-    const rows = within(screen.getByRole("main")).getAllByRole("listitem");
-    const said = rows.map((r) => r.textContent);
-    expect(said).toEqual([
-      expect.stringContaining(`Three minutes${w.reel.shoot}`),
-      expect.stringContaining(`نصف وجه، ١٤ يوم${w.reel.edit}`),
-      expect.stringContaining(`L’étagère de ma mère${w.reel.back}`),
-      expect.stringContaining(`Four things${w.reel.sent}`),
-      expect.stringContaining(`عندي ثلاثة دقايق والتاي على النار${w.reel.sent}`),
-      expect.stringContaining(`Le cadeau qu’elle garde${w.reel.idea}`),
-      expect.stringContaining(`The six in the morning bathroom`),
-      expect.stringContaining(`Quatre ingrédients${w.reel.draft}`),
-      expect.stringContaining(`The jar, by the window${w.reel.draft}`),
-      expect.stringContaining(`${w.month.untitled}${w.reel.draft}`),
+    await v.reel("Three minutes");
+    const reels = [...screen.getByRole("main").querySelectorAll<HTMLElement>("[data-reel]")];
+    const status = w.write.status;
+    const said = reels.map((r) => [
+      within(r).getByRole("heading", { level: 3 }).textContent,
+      r.querySelector(".w-status")!.textContent,
     ]);
-    const arabic = screen.getByText("نصف وجه، ١٤ يوم");
+    expect(said).toEqual([
+      ["Three minutes", status.agreed],
+      ["نصف وجه، ١٤ يوم", status.agreed],
+      ["L’étagère de ma mère", status.back],
+      ["Four things", status.sent],
+      ["عندي ثلاثة دقايق والتاي على النار", status.sentIdea],
+      ["Le cadeau qu’elle garde", status.idea],
+      [expect.stringContaining("The six in the morning bathroom"), status.mine],
+      ["Quatre ingrédients", status.mine],
+      ["The jar, by the window", status.mine],
+      ["", status.mine],
+    ]);
+    const arabic = screen.getByRole("heading", { level: 3, name: "نصف وجه، ١٤ يوم" });
     expect(arabic).toHaveAttribute("dir", "auto");
     expect(arabic).toHaveClass("ar");
+    await v.hand.click(screen.getByRole("tab", { name: w.write.tabs.month }));
     expect(screen.getByRole("complementary", { name: w.month.details })).toHaveTextContent(
       "Yasmine",
     );
@@ -165,7 +168,13 @@ describe.each(LANGS)("a month, in %s", (lang) => {
     const s = await stage("full");
     const v = visit(s.server, { lang, as: PEOPLE.editor, path: `/next/months/${s.month}` });
     const w = v.w;
-    await v.sees("Three minutes");
+    await v.reel("Three minutes");
+    await v.hand.click(screen.getByRole("tab", { name: w.write.tabs.month }));
+    expect(screen.getByRole("textbox", { name: w.write.toolbar })).toHaveAttribute(
+      "contenteditable",
+      "false",
+    );
+    expect(screen.queryByRole("button", { name: w.months.add })).toBeNull();
     expect(screen.queryByText(w.months.new)).toBeNull();
     expect(screen.queryByText(w.month.people)).toBeNull();
     expect(screen.queryByText(w.invite.go)).toBeNull();

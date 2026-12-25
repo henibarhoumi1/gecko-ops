@@ -1,5 +1,7 @@
 import type { Home, Month } from "./types";
 import type { Parcel } from "./shelf";
+import type { Op } from "./typist";
+import { pressed, typed } from "./reels";
 
 /** What a press looks like before the server has answered: shown at once, on top of the last copy. */
 type Press = { p_id: string; p_what: string; p_on: string; p_data: Record<string, unknown> };
@@ -33,6 +35,7 @@ export function overMonth(
   home: Home,
   id: string,
   waiting: readonly Parcel[],
+  typing: readonly Op[] = [],
 ): Month | undefined {
   const list = presses(waiting);
   let m = month;
@@ -44,7 +47,18 @@ export function overMonth(
       return undefined;
     // A brand the server knows may have people already. This device can't say who, so it says nothing.
     const people = brand.n > 0 ? null : [];
-    m = { id, name: row.name, brand, n: 0, reels: [], more: 0, people, log: [] };
+    m = {
+      id,
+      name: row.name,
+      brand,
+      n: 0,
+      reels: [],
+      more: 0,
+      people,
+      log: [],
+      hooks: 2,
+      may: true,
+    };
   }
   let { people, log } = m;
   for (const p of list) {
@@ -84,5 +98,12 @@ export function overMonth(
       if (d.person) people = people?.filter((x) => x.id !== d.person) ?? null;
     }
   }
-  return { ...m, people, log };
+  const side = home.me?.side ?? "client";
+  let { reels } = m;
+  for (const p of waiting) {
+    if (p.door === "next_type") reels = typed(reels, id, p.args.p_ops as Op[]);
+    if (p.door === "next_press") reels = pressed(reels, p.args as unknown as Press, side);
+  }
+  if (typing.length) reels = typed(reels, id, typing);
+  return { ...m, people, log, reels };
 }

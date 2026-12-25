@@ -3,6 +3,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import rules from "../../../../supabase/migrations/202612260001_next_rules.sql?raw";
 import foundation from "../../../../supabase/migrations/202612260002_next_foundation.sql?raw";
+import writing from "../../../../supabase/migrations/202612260003_next_writing.sql?raw";
 import base from "./base.sql?raw";
 import { fingerprint } from "../data/secret";
 import { Refused, reason } from "../data/wire";
@@ -15,6 +16,7 @@ const CAST: Record<string, string> = {
   p_user: "uuid",
   p_data: "jsonb",
   p_ops: "jsonb",
+  p_n: "bigint",
 };
 
 type Role = "authenticated" | "service_role";
@@ -32,7 +34,7 @@ export class LabServer {
     );
     if (!rows[0]!.here)
       await db.transaction(async (tx) => {
-        for (const sql of [base, rules, foundation]) await tx.exec(sql);
+        for (const sql of [base, rules, foundation, writing]) await tx.exec(sql);
       });
     return LabServer.#on(db);
   }

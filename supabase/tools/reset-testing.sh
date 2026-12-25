@@ -91,6 +91,7 @@ begin
   end loop;
 end
 $$;
+drop schema if exists g cascade; -- the new app
 drop schema public cascade;
 delete from auth.users where email like '%+gk-%';
 create schema public;

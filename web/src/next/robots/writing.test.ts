@@ -23,7 +23,7 @@ function dice(seed: number) {
 }
 
 it.each([1, 2, 3])(
-  "three devices, eighty changes each, dice %i",
+  "three devices, a hundred and twenty changes each, dice %i",
   async (seed) => {
     const s = await stage("empty");
     const roll = dice(seed);
@@ -117,7 +117,7 @@ it.each([1, 2, 3])(
     };
     await Promise.all(
       [PEOPLE.founder, PEOPLE.producer, PEOPLE.founder].map((who, i) =>
-        device(who, "ABC"[i]!).live(80),
+        device(who, "ABC"[i]!).live(120),
       ),
     );
 
