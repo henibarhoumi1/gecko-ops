@@ -12,4 +12,21 @@ export default tseslint.config(
     plugins: { "react-hooks": reactHooks },
     rules: reactHooks.configs.recommended.rules,
   },
+  {
+    // The new app stands on its own: nothing from the old screens, so they can go one day without touching it.
+    files: ["src/next/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^(@|(\\.\\./)+(src)?)/?(features|components|styles|App)(/|$)",
+              message: "src/next doesn't use the old app's screens.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 );
