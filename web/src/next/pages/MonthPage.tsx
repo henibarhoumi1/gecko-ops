@@ -10,7 +10,8 @@ import { NoCopy, OldCopy, Saved } from "../base/Trouble";
 import { dayName, monthName, useLang, useWords, whenBig, type Words } from "../words";
 import { Desk, redo, undo } from "../write/Desk";
 import { cursorReel } from "../write/desk";
-import { Day, Design, type Tab } from "../write/Panel";
+import { Day, Design, Reels, type Tab } from "../write/Panel";
+import { Aloud } from "../write/Aloud";
 import { Past } from "../write/Past";
 import { Start } from "../write/Start";
 import { Sync } from "../write/sync";
@@ -33,6 +34,7 @@ export function MonthPage() {
   const [tab, setTab] = useState<Tab | null>(null);
   const [starting, setStarting] = useState<{ still: boolean } | null>(null);
   const [past, setPast] = useState<string | null>(null);
+  const [aloud, setAloud] = useState<string | null>(null);
 
   const month = store.month(id);
   const row = store.home()?.months.find((m) => m.id === id);
@@ -161,13 +163,24 @@ export function MonthPage() {
               onReady={setView}
               before={<OldCopy copy={state.months[id]} />}
               past={setPast}
-              after={past && <Past reel={past} onClose={() => setPast(null)} />}
+              aloud={setAloud}
+              after={
+                <>
+                  {past && <Past reel={past} onClose={() => setPast(null)} />}
+                  {aloud && <Aloud reel={aloud} onClose={() => setAloud(null)} />}
+                </>
+              }
               panel={
                 <aside className="side" aria-label={w.month.details}>
                   <Tabs now={now} set={setTab} />
                   {now === "design" && <Design />}
                   {now === "day" && <Day />}
-                  {now === "month" && <About month={month} />}
+                  {now === "month" && (
+                    <>
+                      <Reels />
+                      <About month={month} />
+                    </>
+                  )}
                 </aside>
               }
             />

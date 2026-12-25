@@ -56,6 +56,8 @@ export interface About {
   who?: string[];
   bring?: string[];
   alts?: string[];
+  /** Read aloud: how long it took, and the mark of the words it was read for. */
+  aloud?: { sec: number; of: string };
 }
 export interface Line extends GivenLine {
   about: About;

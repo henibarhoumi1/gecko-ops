@@ -30,6 +30,7 @@ export interface Desk {
   /** Nobody may write here: an editor reads. */
   still: boolean;
   past: (reel: string) => void;
+  aloud: (reel: string) => void;
 }
 export const DeskContext = createContext<Desk | null>(null);
 export const useDesk = () => useContext(DeskContext)!;

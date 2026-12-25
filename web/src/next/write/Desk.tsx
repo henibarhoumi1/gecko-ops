@@ -10,6 +10,7 @@ import { useApp } from "../base/context";
 import { useWords } from "../words";
 import {
   back,
+  carry,
   clear,
   cycle,
   double,
@@ -22,7 +23,7 @@ import {
   stepReel,
 } from "./keys";
 import { DeskContext, editors, type Desk as DeskOf } from "./desk";
-import { docOf, lineAttrs, pageOf, reelAttrs } from "./schema";
+import { docOf, lineAttrs, pageOf, reelAttrs, schema } from "./schema";
 import { Slots } from "./views";
 import { Sync } from "./sync";
 import { Foot, Head, LineAround, Under } from "./Around";
@@ -64,6 +65,7 @@ export function Desk({
   panel,
   after,
   past,
+  aloud,
 }: {
   month: Month;
   two: boolean;
@@ -72,6 +74,7 @@ export function Desk({
   panel: ReactNode;
   after: ReactNode;
   past: (reel: string) => void;
+  aloud: (reel: string) => void;
 }) {
   const { store } = useApp();
   const w = useWords();
@@ -113,7 +116,15 @@ export function Desk({
       handleTextInput(v, _from, _to, text) {
         const room = clear(v.state);
         if (room) v.dispatch(room.insertText(text));
-        return !!room;
+        if (room) return true;
+        // "/" on an empty line opens the list of what a line can be.
+        const { $from } = v.state.selection;
+        const kind =
+          text === "/" && !$from.parent.content.size && $from.parent.type === schema.nodes.line
+            ? slots.lines.get(lineAttrs($from.parent).id)?.kind.querySelector("button")
+            : null;
+        kind?.click();
+        return !!kind;
       },
       handleDOMEvents: {
         cut(v, e) {
@@ -138,11 +149,13 @@ export function Desk({
       },
     });
     editors.set(view.dom, view);
+    const still = dragging(view, slots);
     setDesk({ view, state: view.state, sync });
     onReady?.(view);
     return () => {
       store.typist.flush();
       onReady?.(null);
+      still();
       view.destroy();
     };
     // One editor for one month. What the month becomes later comes in below.
@@ -203,8 +216,9 @@ export function Desk({
   }, [desk, slots]);
 
   const value = useMemo<DeskOf | null>(
-    () => desk && { store, month, view: desk.view, state: desk.state, still: !month.may, past },
-    [store, month, desk, past],
+    () =>
+      desk && { store, month, view: desk.view, state: desk.state, still: !month.may, past, aloud },
+    [store, month, desk, past, aloud],
   );
   const around: ReactNode[] = [];
   if (value) {
@@ -259,6 +273,63 @@ export function Desk({
       {value && panel}
     </DeskContext.Provider>
   );
+}
+
+/** A line is dragged by its kind, and lands where the bar is. The editor doesn't hear what happens around the words, so this listens by itself. */
+function dragging(view: EditorView, slots: Slots): () => void {
+  const page = view.dom;
+  let from: HTMLElement | null = null;
+  const id = (dom?: Element) => [...slots.lines].find(([, x]) => x.dom === dom)?.[0];
+  const start = (e: DragEvent) => {
+    const grip = (e.target as Element).closest?.("[draggable=true]");
+    if (!view.editable || !grip || !e.dataTransfer) return;
+    from = grip.closest<HTMLElement>("[data-line]");
+    if (!from) return;
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("application/x-gecko-line", "1");
+    e.dataTransfer.setDragImage(from, 0, 12);
+    e.stopPropagation();
+  };
+  const move = (e: DragEvent) => {
+    if (!from) return;
+    e.preventDefault();
+    e.stopPropagation();
+    over(page, e);
+  };
+  const drop = (e: DragEvent) => {
+    if (!from) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const spot = over(page, e);
+    const line = id(from);
+    const to = id(spot?.line);
+    end();
+    const tr = line && to && spot ? carry(view.state, line, to, spot.after) : null;
+    if (tr) view.dispatch(tr);
+    view.focus();
+  };
+  const end = () => {
+    from = null;
+    over(page);
+  };
+  const all = { dragstart: start, dragover: move, drop, dragend: end } as const;
+  for (const [name, f] of Object.entries(all))
+    page.addEventListener(name, f as EventListener, true);
+  return () => {
+    for (const [name, f] of Object.entries(all))
+      page.removeEventListener(name, f as EventListener, true);
+  };
+}
+
+/** The bar between two lines while one is dragged. Without an event it goes away. */
+function over(page: HTMLElement, e?: DragEvent) {
+  page.querySelectorAll("[data-drop]").forEach((x) => x.removeAttribute("data-drop"));
+  const line = (e?.target as Element | undefined)?.closest?.<HTMLElement>("[data-line]");
+  if (!e || !line) return null;
+  const r = line.getBoundingClientRect();
+  const after = e.clientY > r.top + r.height / 2;
+  line.dataset.drop = after ? "after" : "before";
+  return { line, after };
 }
 
 export const canUndo = (s: EditorState) => undoDepth(s) > 0;

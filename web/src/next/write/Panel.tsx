@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from "react";
 import type { About } from "../data/types";
-import { Button, Icon, Said } from "../base/pieces";
+import { TextSelection } from "prosemirror-state";
+import { Button, Icon, Ring, Said, stageOf } from "../base/pieces";
 import { useWords } from "../words";
 import { CAMERAS, FORMATS, LENSES, LIGHTS, SIZES } from "./formats";
 import { cursorLine, cursorReel, setAbout, setReel, setWords, useDesk } from "./desk";
-import { mmss, spoken, timeline, type PageLine } from "./page";
+import { lasts, mmss, timeline, type PageLine } from "./page";
 import { findLine, findReel, lineAttrs, pageOf, plain, reelAttrs } from "./schema";
 
 export type Tab = "design" | "day" | "month";
@@ -175,7 +176,10 @@ export function Design() {
     if (!text.trim()) return w.nothing;
     if (kind === "say" || kind === "hook") {
       const said = text.match(/[\p{L}\p{M}\p{N}’']+/gu)?.length ?? 0;
-      return w.saidIn(said, w.seconds(Math.round(spoken(text) * 10) / 10));
+      return w.saidIn(
+        said,
+        w.seconds(Math.round(lasts({ id: line, kind, text, about }) * 10) / 10),
+      );
     }
     if (kind === "idea") return w.ideaTip;
     if (kind === "note") return w.noteTip;
@@ -408,5 +412,39 @@ export function Day() {
       })}
       <p className="mt">{w.day.guess}</p>
     </>
+  );
+}
+
+/** Every reel of the month in one look, and a way to each. */
+export function Reels() {
+  const { state, view, month } = useDesk();
+  const w = useWords().write;
+  const known = new Map(month.reels.map((r) => [r.id, r]));
+  const list: ReactNode[] = [];
+  state.doc.forEach((node, pos, i) => {
+    const { id } = reelAttrs(node);
+    const r = known.get(id);
+    const go = () => {
+      const title = pos + 2 + node.child(0).content.size;
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, title)));
+      view.focus();
+      (view.nodeDOM(pos) as HTMLElement | null)?.scrollIntoView({ block: "start" });
+    };
+    list.push(
+      <li key={id}>
+        <button type="button" onClick={go}>
+          <Ring stage={r ? stageOf(r) : "draft"} />
+          <Said>{node.child(0).textContent.trim() || `${w.untitled} ${i + 1}`}</Said>
+        </button>
+      </li>,
+    );
+  });
+  return (
+    <section>
+      <div className="side-h">
+        <h2 className="h2">{w.reels}</h2>
+      </div>
+      <ul className="w-list">{list}</ul>
+    </section>
   );
 }

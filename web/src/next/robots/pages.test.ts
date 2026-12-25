@@ -4,9 +4,10 @@ import { history, undo } from "prosemirror-history";
 import { EditorState, TextSelection, type Command } from "prosemirror-state";
 import { Store } from "../data/store";
 import { labDevice } from "../lab/device";
+import { md5 } from "../write/md5";
 import { between, places } from "../write/order";
-import { back, cycle, double, enter, ids, paste, step, stepReel } from "../write/keys";
-import { mark, readText, timeline } from "../write/page";
+import { back, carry, cycle, double, enter, ids, paste, step, stepReel } from "../write/keys";
+import { lasts, mark, readText, timeline } from "../write/page";
 import { docOf, lineNode, pageOf, reelNode, titleNode } from "../write/schema";
 import { Sync } from "../write/sync";
 import type { GivenLine } from "../data/types";
@@ -221,6 +222,43 @@ it("text from anywhere: titles, hooks, pictures in brackets, and the rest is the
   )!;
   expect(tr.doc.childCount).toBe(2);
   expect(tr.doc.textBetween(0, tr.doc.content.size, "|")).toBe("One|A line|Two|Another");
+});
+
+it("a line is carried into another reel, and becomes an idea where its kind has no place", () => {
+  const made = [
+    reelNode({}, titleNode("One"), [lineNode("idea", "first"), lineNode("hook", "second")]),
+    reelNode({ kind: "photos" }, titleNode("Two"), [lineNode("see", "third")]),
+  ];
+  const state = EditorState.create({ doc: docOf([]).type.create(null, made) });
+  const [first, second, third] = made.flatMap((r) =>
+    pageOf(r)
+      .slice(1)
+      .map((l) => l.id),
+  );
+  const read = (doc: typeof state.doc) => {
+    const out: string[] = [];
+    doc.forEach((r) => pageOf(r).forEach((l) => out.push(`${l.kind}: ${l.text}`)));
+    return out;
+  };
+  expect(read(carry(state, second!, first!, false)!.doc).slice(1, 3)).toEqual([
+    "hook: second",
+    "idea: first",
+  ]);
+  expect(read(carry(state, second!, third!, true)!.doc)).toEqual([
+    "title: One",
+    "idea: first",
+    "title: Two",
+    "see: third",
+    "idea: second",
+  ]);
+  expect(carry(state, first!, first!, true)).toBeNull();
+});
+
+it("read aloud: the real seconds count until the words change", () => {
+  const text = "un deux trois quatre cinq";
+  const line = { id: "a", kind: "say" as const, text, about: { aloud: { sec: 7, of: md5(text) } } };
+  expect(lasts(line)).toBe(7);
+  expect(lasts({ ...line, text: `${text} six` })).toBeCloseTo(6 / 2.5);
 });
 
 it("the reel as time: a picture lasts as long as the words over it, and says when it was given too little", () => {

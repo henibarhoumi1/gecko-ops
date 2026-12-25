@@ -26,7 +26,7 @@ import { findLine, findReel, lineAttrs, newId, pageOf, plain, reelAttrs, reelNod
 import type { LineSlots } from "./views";
 
 export function Head({ node, reel, n }: { node: Node; reel?: FullReel; n: number }) {
-  const { store, view, still, past } = useDesk();
+  const { store, view, still, past, aloud } = useDesk();
   const w = useWords().write;
   const page = pageOf(node);
   const { id, kind } = reelAttrs(node);
@@ -91,6 +91,11 @@ export function Head({ node, reel, n }: { node: Node; reel?: FullReel; n: number
             <Pick about={w.pastLead} onPick={() => past(id)}>
               {w.past}
             </Pick>
+            {kind === "reel" && (
+              <Pick about={w.aloudLead} onPick={() => aloud(id)}>
+                {w.aloud}
+              </Pick>
+            )}
             <Pick onPick={twin}>{w.twin}</Pick>
             <hr />
             <Pick about={w.asideLead} onPick={aside}>
@@ -358,7 +363,7 @@ export function LineAround({
           {about.beat && kind === "see" && <span className="w-beat">{about.beat}</span>}
           {touched && <i className="w-touched" />}
           {timed && <span className="w-at">{block && mmss(block.start)}</span>}
-          <Pop label={name} button={name} plain on={here} off={still}>
+          <Pop label={name} button={name} plain on={here} off={still} drag>
             {KINDS[reel?.kind ?? "reel"].map((k) => (
               <Pick
                 key={k}
@@ -370,8 +375,8 @@ export function LineAround({
               </Pick>
             ))}
             <hr />
-            <Pick onPick={() => (goTo(view, id), run(view, step(-1)))}>↑</Pick>
-            <Pick onPick={() => (goTo(view, id), run(view, step(1)))}>↓</Pick>
+            <Pick onPick={() => (goTo(view, id), run(view, step(-1)))}>{w.up}</Pick>
+            <Pick onPick={() => (goTo(view, id), run(view, step(1)))}>{w.down}</Pick>
             <Pick onPick={() => (goTo(view, id), run(view, double))}>{w.twin}</Pick>
           </Pop>
         </>,

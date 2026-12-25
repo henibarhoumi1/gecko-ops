@@ -119,6 +119,10 @@ export function spoken(text: string): number {
   return words.length / (/[\u0600-\u06ff]/.test(text) ? 2.2 : 2.5);
 }
 
+/** How long a line takes: as it was read aloud, until its words change. Then the guess again. */
+export const lasts = (l: PageLine): number =>
+  l.about.aloud && l.about.aloud.of === md5(l.text) ? l.about.aloud.sec : spoken(l.text);
+
 export interface Block {
   /** The line to go to. */
   id: string;
@@ -147,7 +151,7 @@ export function timeline(lines: readonly PageLine[]): { blocks: Block[]; total: 
   for (const l of lines) {
     let now = blocks.at(-1);
     if (l.kind === "hook") {
-      hook = Math.max(hook, spoken(l.text));
+      hook = Math.max(hook, lasts(l));
       if (!now) (now = open(l.id)).hook = true;
       blocks[0]!.lines.push(l.id);
     } else if (l.kind === "see") {
@@ -162,7 +166,7 @@ export function timeline(lines: readonly PageLine[]): { blocks: Block[]; total: 
     } else if (l.kind === "say" || l.kind === "screen" || l.kind === "sound") {
       now ??= open(l.id);
       now.lines.push(l.id);
-      if (l.kind === "say") now.voice += spoken(l.text);
+      if (l.kind === "say") now.voice += lasts(l);
     }
   }
   let t = 0;

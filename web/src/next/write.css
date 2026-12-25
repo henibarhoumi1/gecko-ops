@@ -838,3 +838,55 @@ dl + .lib-t {
     width: 100%;
   }
 }
+
+.w-line[data-drop]::after {
+  content: "";
+  position: absolute;
+  inset-inline: var(--g) 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+.w-line[data-drop="before"]::after {
+  top: -1px;
+}
+.w-line[data-drop="after"]::after {
+  bottom: -1px;
+}
+.w-kind [draggable="true"] > button {
+  cursor: grab;
+}
+/* ---------- read aloud ---------- */
+.w-aloud {
+  min-height: min(420px, 60dvh);
+  display: grid;
+  align-content: center;
+  gap: 18px;
+  padding: 0 24px;
+}
+.w-aloud > p {
+  font-size: 34px;
+  line-height: 46px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.w-aloud > .ar {
+  line-height: 64px;
+  letter-spacing: 0;
+}
+.w-list button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: calc(100% + 16px);
+  min-height: 32px;
+  padding: 5px 8px;
+  margin-inline: -8px;
+  border-radius: 7px;
+}
+@media (hover: hover) {
+  .w-list button:hover {
+    background: var(--w1);
+  }
+}

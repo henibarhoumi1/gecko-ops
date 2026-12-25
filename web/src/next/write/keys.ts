@@ -185,6 +185,26 @@ export const step =
     tr.insert(tr.mapping.map(by < 0 ? end : first.pos, by < 0 ? 1 : -1), jumps);
     return go?.(tr.scrollIntoView()), true;
   };
+/** Puts a line before or after another one, in its own reel or in another. A kind that has no place there becomes the idea. */
+export function carry(
+  state: EditorState,
+  line: string,
+  to: string,
+  after: boolean,
+): Transaction | null {
+  const from = findLine(state.doc, line);
+  const at = findLine(state.doc, to);
+  if (!from || !at || line === to) return null;
+  const { kind } = reelAttrs(state.doc.resolve(at.pos).node(1));
+  const node = KINDS[kind].includes(lineAttrs(from.node).kind)
+    ? from.node
+    : from.node.type.create({ ...from.node.attrs, kind: "idea" }, from.node.content);
+  const tr = closeHistory(state.tr);
+  tr.delete(from.pos, from.pos + from.node.nodeSize);
+  const pos = tr.mapping.map(at.pos + (after ? at.node.nodeSize : 0));
+  tr.insert(pos, node);
+  return cursor(tr, pos + 1 + node.content.size);
+}
 export const stepReel =
   (by: 1 | -1): Command =>
   (state, go) => {

@@ -250,6 +250,35 @@ describe.each(LANGS)("the writing space, in %s", (lang) => {
     await waitFor(() => expect(within(reel).queryByText(w.write.changed(1))).toBeNull());
   });
 
+  it("the slash opens the kinds, the month lists its reels, and reading aloud measures", async () => {
+    const s = await stage("full");
+    const v = visit(s.server, { lang, as: PEOPLE.founder, path: month(s) });
+    const w = v.w;
+    const reel = await v.reel("Four things");
+    await v.cursor("On a vidé le pot sur la table.", s.reels.sent);
+    await v.write("{Enter}{/}");
+    await v.hand.click(
+      within(reel).getByRole("menuitem", { name: new RegExp(w.write.about.sound) }),
+    );
+    await v.write("A lid.");
+    expect(await v.page()).toContain("sound: A lid.");
+
+    await v.press(w.write.more, reel);
+    await v.hand.click(within(reel).getByRole("menuitem", { name: new RegExp(w.write.aloudLead) }));
+    const box = await v.window(w.write.aloud);
+    await v.sees(w.write.aloudStart);
+    await v.hand.keyboard("   ");
+    await v.press(w.write.aloudKeep, box);
+    await v.settled();
+    expect(await s.count("from g.lines where about ? 'aloud'")).toBe(2);
+
+    await v.hand.click(screen.getByRole("tab", { name: w.write.tabs.month }));
+    const side = screen.getByRole("complementary", { name: w.month.details });
+    await v.press("Quatre ingrédients", side);
+    await v.write(" bis");
+    expect(await v.page()).toContain("title: Quatre ingrédients bis");
+  });
+
   it("somebody who only reads can press nothing, and sees everything given", async () => {
     const s = await stage("full");
     await s.server.db.query("update g.seats set decides = false where person_id = $1", [s.person]);

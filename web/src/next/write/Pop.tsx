@@ -9,6 +9,7 @@ export function Pop({
   quiet,
   on,
   off,
+  drag,
 }: {
   label: string;
   button: ReactNode;
@@ -17,6 +18,7 @@ export function Pop({
   quiet?: boolean;
   on?: boolean;
   off?: boolean;
+  drag?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
@@ -56,14 +58,14 @@ export function Pop({
   }, [open]);
   if (off) return <span className={`w-pop${on ? " on" : ""}`}>{button}</span>;
   return (
-    <span className="w-pop" ref={box}>
+    <span className="w-pop" ref={box} draggable={drag}>
       <button
         type="button"
         className={plain ? `w-plain${on ? " on" : ""}` : `btn${quiet ? " quiet" : ""}`}
         aria-label={typeof button === "string" ? undefined : label}
         aria-haspopup="menu"
         aria-expanded={open}
-        onMouseDown={(e) => e.preventDefault()}
+        onMouseDown={(e) => drag || e.preventDefault()}
         onClick={() => setOpen(!open)}
       >
         {button}

@@ -27,6 +27,7 @@ HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
 // Nor does it know where anything is. The page asks when it scrolls to the cursor.
 Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
 Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+Element.prototype.scrollIntoView ??= () => {};
 HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
   this.removeAttribute("open");
 };
@@ -146,6 +147,14 @@ export function visit(server: LabServer, { lang, as = null, path = "/next/", wir
       const view = await pen();
       for (const bit of text.match(/\{[^}]+\}|[^{]+/g) ?? [])
         act(() => {
+          // What a page answers to letters, before it writes them.
+          const { from, to } = view.state.selection;
+          if (bit === "{/}") {
+            const heard = view.someProp("handleTextInput", (f) =>
+              f(view, from, to, "/", () => view.state.tr),
+            );
+            return expect(heard).toBe(true);
+          }
           if (!bit.startsWith("{"))
             return view.dispatch(view.state.tr.insertText(bit).scrollIntoView());
           const [key, ...held] = bit.slice(1, -1).split(" ").reverse() as [string, ...string[]];
