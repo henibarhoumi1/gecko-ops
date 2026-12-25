@@ -38,6 +38,8 @@ export interface R2Bucket {
 }
 
 export interface Env {
+  /** The database's admin key, a secret of this worker. Only a client's link in the new app needs it (next.ts). */
+  SUPABASE_SERVICE_KEY?: string;
   ASSETS: { fetch(request: Request): Promise<Response> };
   /** The private bucket for finals. Missing until R2 is switched on (DEPLOY.md, "Videos"). */
   FINALS?: R2Bucket;

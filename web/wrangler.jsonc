@@ -1,5 +1,7 @@
 // Cloudflare Workers: worker/index.ts answers /api/* (video links), everything else is the built app
 // from dist/, with every unknown path falling back to index.html so the app's own routes work on reload.
+// The new app's page (docs/next-app.md) answers every address under /next/, so those go through the worker too.
+// A client's link in the new app needs one more secret, SUPABASE_SERVICE_KEY: the database's admin key.
 // Security headers for the app live in public/_headers.
 //
 // Videos are off until Stream and R2 are paid for. To switch them on (DEPLOY.md, "Videos"): create the
@@ -14,7 +16,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"],
+    "run_worker_first": ["/api/*", "/next", "/next/*"],
   },
   "vars": {
     "SUPABASE_URL": "https://ryusfpyxozqmsjoirxgm.supabase.co",
