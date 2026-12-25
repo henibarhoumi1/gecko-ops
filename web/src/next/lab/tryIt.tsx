@@ -5,7 +5,7 @@ import { codeIn } from "../offer/address";
 import { App } from "../pages/App";
 import { labDevice, type Device } from "./device";
 import { joinHub, startAgain } from "./hub";
-import { PEOPLE, doing, emptyMonth, fullMonth, newStudio } from "./people";
+import { PEOPLE, doing, emptyMonth, fullMonth, newStudio, oldCampaign } from "./people";
 import "./tryIt.css";
 
 const WHO = "gecko-next-try-who";
@@ -24,6 +24,7 @@ export async function tryIt(root: Root, leave: () => void): Promise<Store> {
     const { rows } = await server.db.query("select 1 from auth.users limit 1");
     if (rows.length) return;
     await newStudio(server);
+    await oldCampaign(server);
     if (localStorage.getItem(WAY) === "first") return;
     const at = await emptyMonth(server);
     await fullMonth(server, await doing(server).month(at.brand, "2027-02"));

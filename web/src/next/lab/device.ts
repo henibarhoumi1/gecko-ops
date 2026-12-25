@@ -62,7 +62,14 @@ export function labDevice(host: Host, start: Start = {}): Device {
       }),
     openLink: async (secret) => be(await through(() => host.openLink(secret, "this device"))),
     leave: async () => be(null),
-    put: (path, file) => through(() => files.put(path, file)),
+    put: (shelf, path, file) =>
+      through(() => files.put(shelf === "offers" ? path : `${shelf}/${path}`, file)),
+    watch: (file) =>
+      through(async () => {
+        if (!(await host.call(user, "next_may_watch", { p_file: file })))
+          throw new Refused("not_found");
+        return files.read(file);
+      }),
     file: (path) => files.read(path),
     hear(topic, news, joined) {
       let off = () => {};

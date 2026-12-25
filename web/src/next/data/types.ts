@@ -89,6 +89,37 @@ export interface FullReel extends Reel {
   seconds?: number | null;
   job?: string | null;
   code?: string | null;
+  /** The latest version of its video this side may watch. */
+  cut?: Cut | null;
+  /** The clean files. Locked: they are there, and wait for the balance. */
+  final?: { link?: string; locked?: boolean } | null;
+  notes?: CutNote[];
+}
+export interface Cut {
+  v: number;
+  at: string;
+  given: boolean;
+  file: string | null;
+  seconds: number | null;
+  changed: string;
+}
+/** Something said about a video, on a second of it or on the whole. */
+export interface CutNote {
+  id: string;
+  v: number;
+  spot: number | null;
+  text: string;
+  state: "open" | "taken" | "left";
+  who: string;
+  mine: boolean;
+  at: string;
+}
+export interface Payment {
+  id: string;
+  label: string;
+  amount: number;
+  paid_on: string | null;
+  opens: "shoot" | "files" | null;
 }
 export interface MonthRow {
   id: string;
@@ -168,6 +199,8 @@ export interface Month {
   may: boolean;
   more: number;
   shoot?: Shoot | null;
+  /** Only for whoever may see money. */
+  money?: Payment[] | null;
   people: Person[] | null;
   log: LogLine[] | null;
 }

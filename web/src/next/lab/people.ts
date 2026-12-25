@@ -206,3 +206,39 @@ export async function fullMonth(s: LabServer, month: string) {
   });
   return r;
 }
+
+/** A small campaign in the app before this one: two scripts, an idea, and two videos the client is watching. */
+export async function oldCampaign(s: LabServer) {
+  const ws = "10000000-0000-4000-8000-000000000001";
+  const [idea, script, other, one, two] = [id(), id(), id(), id(), id()];
+  const at = [ws, "old"];
+  await s.db.query("insert into public.clients values ($1, $2, 'Atelier Sable')", at);
+  await s.db.query("insert into public.projects values ($1, 'winter', $2, 'Winter')", at);
+  await s.db.query(
+    "insert into public.client_accounts (workspace_id, client_id, email, display_name) values ($1, $2, 'ines@example.test', 'Ines')",
+    at,
+  );
+  await s.db.query("insert into public.client_portals values ($1, $2, 1500, 'paid', 'due')", at);
+  await s.db.query(
+    "insert into public.concepts (id, workspace_id, client_id, project_id, title, body, status) values ($3, $1, $2, 'winter', 'The clay remembers', 'A hand leaves its mark, and the glaze keeps it.', 'review')",
+    [...at, idea],
+  );
+  const words = [
+    "insert into public.scripts (id, workspace_id, client_id, project_id, title, hooks, beats, status, position, approved_at, approved_by) values",
+    `($3, $1, $2, 'winter', 'One bowl, one breath', '[{"see": "Hands on wet clay", "hear": "Breathe in."}]', '[{"see": "The wheel stops", "hear": "That is the whole trick."}]', 'approved', 1, now(), 'Ines'),`,
+    `($4, $1, $2, 'winter', 'The shelf by the window', '[{"hear": "Nobody buys this one."}]', '[{"see": "The crooked cup", "hear": "Then everybody asks for it."}]', 'draft', 2, null, null)`,
+  ];
+  await s.db.query(words.join(" "), [...at, script, other]);
+  await s.db.query(
+    "insert into public.cuts (id, workspace_id, client_id, project_id, title, status, version, position) values ($3, $1, $2, 'winter', 'V01', 'review', 1, 1), ($4, $1, $2, 'winter', 'V02', 'review', 1, 2)",
+    [...at, one, two],
+  );
+  await s.db.query(
+    "insert into public.cut_versions (cut_id, version, path, seconds) values ($1, 1, 'v01.mp4', 6), ($2, 1, 'v02.mp4', 6)",
+    [one, two],
+  );
+  await s.db.query(
+    "insert into public.cut_notes (cut_id, version, at_seconds, author_name, body) values ($1, 1, 3.5, 'Ines', 'I love this part')",
+    [one],
+  );
+}

@@ -1,4 +1,5 @@
 import { leadFr, offerFr } from "./sell";
+import { bringFr, cutFr, moneyFr } from "./film";
 import { readFr, writeFr } from "./write";
 import type { Words } from "./en";
 
@@ -226,6 +227,18 @@ export const fr: Words = {
         ? `Vous avez créé un nouveau lien pour ${name}`
         : `${who} a créé un nouveau lien pour ${name}`,
     opened: (who) => `${who} a ouvert le lien`,
+    bring: (who) =>
+      who === "Vous"
+        ? "Vous avez repris ce mois depuis l’ancienne app"
+        : `${who} a repris ce mois depuis l’ancienne app`,
+    paid: (who) =>
+      who === "Vous" ? "Vous avez noté un paiement reçu" : `${who} a noté un paiement reçu`,
+    unpaid: (who) =>
+      who === "Vous" ? "Vous avez noté un paiement non reçu" : `${who} a noté un paiement non reçu`,
+    deliver: (who) =>
+      who === "Vous" ? "Vous avez livré les fichiers" : `${who} a livré les fichiers`,
+    posted: (who) =>
+      who === "Vous" ? "Vous avez mis un reel en ligne" : `${who} a mis un reel en ligne`,
     offer_paid: (who) => (who === "Vous" ? "Vous avez ouvert ce mois" : `${who} a ouvert ce mois`),
     you: "Vous",
     undone: "annulé",
@@ -243,6 +256,9 @@ export const fr: Words = {
     close: "Fermer",
   },
 
+  cut: cutFr,
+  money: moneyFr,
+  bring: bringFr,
   offer: offerFr,
   lead: leadFr,
   write: writeFr,

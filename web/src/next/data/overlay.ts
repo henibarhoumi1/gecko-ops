@@ -98,7 +98,7 @@ export function overMonth(
       may: true,
     };
   }
-  let { people, log, shoot } = m;
+  let { people, log, shoot, money } = m;
   for (const p of list) {
     const d = p.p_data;
     const line = (what: string, name: unknown) => {
@@ -131,6 +131,10 @@ export function overMonth(
       line("link", linked.name);
       people = people!.map((x) => (x === linked ? { ...x, link: { until: "" } } : x));
     }
+    if (p.p_what === "paid" || p.p_what === "unpaid") {
+      const paid_on = p.p_what === "paid" ? new Date(p.at).toLocaleDateString("en-CA") : null;
+      money = money?.map((x) => (x.id === p.p_on ? { ...x, paid_on } : x));
+    }
     if (p.p_what === "shoot" && p.p_on === id) {
       line("shoot", "");
       shoot = d.day ? (d as unknown as Shoot) : null;
@@ -149,5 +153,5 @@ export function overMonth(
     if (p.door === "next_press") reels = pressed(reels, p.args as unknown as Press, side);
   }
   if (typing.length) reels = typed(reels, id, typing);
-  return { ...m, people, log, shoot, reels };
+  return { ...m, people, log, shoot, money, reels };
 }

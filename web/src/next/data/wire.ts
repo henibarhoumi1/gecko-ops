@@ -12,6 +12,7 @@ export type Door =
   | "next_looked"
   | "next_problem"
   | "next_problems"
+  | "next_old"
   | "lead_offer"
   | "lead_seen"
   | "lead_yes";
@@ -27,9 +28,11 @@ export interface Wire {
   /** A client presses "Open my month": turns the secret of the link into a login on this device. */
   openLink(secret: string): Promise<void>;
   leave(): Promise<void>;
-  /** Puts a file of a proposal on its shelf. */
-  put(path: string, file: Blob): Promise<void>;
-  /** Where that file can be read. With a name, it is kept under that name instead of shown. */
+  /** Puts a file on a shelf: a proposal's pages, or a video. */
+  put(shelf: "offers" | "cuts", path: string, file: Blob): Promise<void>;
+  /** An address for a video ("cuts/..."), good for an hour, if this person may watch it. */
+  watch(file: string): Promise<string>;
+  /** Where a proposal's file can be read. With a name, it is kept under that name instead of shown. */
   file(path: string, name?: string): Promise<string>;
   /** The live line of one side of a brand. `news` gets a number, `joined` runs each time the line is up again. */
   hear(topic: string, news: (n: number) => void, joined: () => void): () => void;

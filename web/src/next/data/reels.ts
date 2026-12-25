@@ -1,4 +1,4 @@
-import type { About, FullReel, GivenLine, Item, Line, Side } from "./types";
+import type { About, Cut, FullReel, GivenLine, Item, Line, Side } from "./types";
 import type { Op } from "./typist";
 import { changes } from "../write/page";
 
@@ -94,6 +94,63 @@ export function pressed(reels: FullReel[], press: Press, side: Side): FullReel[]
   if (what === "drop") return reels.filter((r) => r.id !== on);
   return reels.map((r) => {
     if (r.id !== on) return r;
+    // The copy underneath may have this press in it already: then it says so, and there is nothing to add.
+    if ((what === "yes" || what === "answer") && r.stand !== "sent") return r;
+    const film = r.step === "edit" || r.step === "ready";
+    // From the edit on, a press is about the video. The words were agreed long before, and stay.
+    const after = (step: FullReel["step"], stand: FullReel["stand"], turn: FullReel["turn"]) => ({
+      ...r,
+      step,
+      stand,
+      turn,
+      items: [],
+    });
+    if (film)
+      switch (what) {
+        case "send":
+          if (r.cut?.given && r.cut.file === (d.content as Cut).file) return r;
+          return {
+            ...after("edit", "sent", "client"),
+            cut: {
+              ...(d.content as Pick<Cut, "file" | "seconds" | "changed">),
+              v: r.cut?.given === false ? r.cut.v : (r.cut?.v ?? 0) + 1,
+              at: new Date().toISOString(),
+              given: true,
+            },
+          };
+        case "take_back":
+          return {
+            ...after("edit", "making", "gecko"),
+            cut: r.cut && { ...r.cut, given: false },
+          };
+        case "yes":
+          return after("ready", "making", "gecko");
+        case "deliver":
+          return {
+            ...after("ready", "sent", "client"),
+            final: d.content as { link: string },
+          };
+        case "posted":
+          return after("live", "making", "nobody");
+        case "answer": {
+          const at = new Date().toISOString();
+          const said = (d.items as { id: string; spot: number | null; text: string }[]).map(
+            ({ id, spot, text }) => ({
+              ...{ id, spot, text, at, v: r.cut?.v ?? 0 },
+              ...{ state: "open" as const, who: "", mine: true },
+            }),
+          );
+          return { ...after("edit", "change", "gecko"), notes: [...said, ...(r.notes ?? [])] };
+        }
+        case "handle":
+          return {
+            ...r,
+            notes: r.notes?.map((n) =>
+              n.id === d.item ? { ...n, state: d.how as "taken" | "left" } : n,
+            ),
+          };
+      }
+    if (what === "filmed") return r.step !== "shoot" ? r : after("edit", "making", "gecko");
     const agree = (given: GivenLine[] | null): FullReel => ({
       ...r,
       step: ROAD[r.kind][ROAD[r.kind].indexOf(r.step) + 1] ?? r.step,
@@ -108,7 +165,6 @@ export function pressed(reels: FullReel[], press: Press, side: Side): FullReel[]
     switch (what) {
       case "send":
       case "ask_again": {
-        if (r.step === "edit" && what === "send") return r;
         const all = d.scope === "all";
         return {
           ...r,

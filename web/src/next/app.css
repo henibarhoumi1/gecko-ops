@@ -1190,6 +1190,144 @@ textarea.input {
     display: none;
   }
 }
+/* ---------- a video ---------- */
+.film {
+  display: block;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  max-height: min(72dvh, 760px);
+  object-fit: contain;
+  background: #0b0b0c;
+  border-radius: 12px;
+}
+.film.none {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  color: #fff;
+  text-align: center;
+  padding: 20px;
+}
+.film.none .btn {
+  color: var(--ink);
+}
+.cut {
+  display: grid;
+  grid-template-columns: auto minmax(300px, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+.cut .film {
+  width: min(405px, calc(min(72dvh, 760px) * 9 / 16));
+}
+.cut.bare {
+  grid-template-columns: 1fr;
+}
+.win.wide:has(.cut) {
+  width: min(900px, calc(100vw - 32px));
+}
+.win.wide:has(.cut.bare) {
+  width: min(480px, calc(100vw - 32px));
+}
+.cut-side,
+.cut-new {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.cut-new {
+  width: 100%;
+  margin-top: 8px;
+}
+.cut-new > .dropper,
+.cut-new > .field {
+  width: 100%;
+}
+.cut-notes {
+  width: 100%;
+}
+.cut-notes section + section {
+  margin-top: 20px;
+}
+.cut-notes li,
+.cc-mine li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ln);
+}
+.cut-notes li > div {
+  display: grid;
+  gap: 2px;
+}
+.cut-notes li .w-row {
+  margin-top: 6px;
+}
+.cut-notes li.taken,
+.cut-notes li.left {
+  color: var(--t2);
+}
+.spot {
+  min-width: 46px;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: var(--w2);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+.cc {
+  margin-top: 18px;
+  display: grid;
+  gap: 12px;
+}
+.cc .film {
+  width: min(100%, calc(min(72dvh, 760px) * 9 / 16));
+  margin-inline: auto;
+}
+.cc .cr-f {
+  margin-top: 4px;
+}
+.cc-at {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  font-weight: 600;
+}
+.bring {
+  display: grid;
+  gap: 8px;
+}
+.bring label {
+  display: grid;
+  grid-template-columns: minmax(60px, 110px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.after {
+  margin-top: 28px;
+}
+.after .btn {
+  margin-inline-start: -8px;
+}
+@media (max-width: 760px) {
+  .cut {
+    grid-template-columns: 1fr;
+  }
+  .cut .film {
+    margin-inline: auto;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

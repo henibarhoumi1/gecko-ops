@@ -26,14 +26,21 @@ import { findLine, findReel, lineAttrs, newId, pageOf, plain, reelAttrs, reelNod
 import type { LineSlots } from "./views";
 
 export function Head({ node, reel, n }: { node: Node; reel?: FullReel; n: number }) {
-  const { store, view, still, past, aloud } = useDesk();
-  const w = useWords().write;
+  const { store, view, still, past, aloud, cut } = useDesk();
+  const words = useWords();
+  const w = words.write;
   const page = pageOf(node);
   const { id, kind } = reelAttrs(node);
   const step = reel?.step ?? "idea";
   const early = step === "idea" || step === "script";
   const stage = reel ? stageOf(reel) : "draft";
   const name = page[0]!.text.trim();
+  const todo =
+    reel?.step === "edit" && reel.stand === "change"
+      ? (reel.notes ?? []).filter((n) => n.state === "open" && n.v === reel.table).length
+      : 0;
+  /** Filmed: its video has a window of its own, for an editor too. */
+  const film = !early && !!reel && kind === "reel" && step !== "shoot";
   const status = (() => {
     if (!reel || (early && reel.stand === "making"))
       return step === "script" ? w.status.idea : w.status.mine;
@@ -41,6 +48,8 @@ export function Head({ node, reel, n }: { node: Node; reel?: FullReel; n: number
       const only = reel.scope === "idea" && hasScript(kind, page);
       return only ? w.status.sentIdea : w.status.sent;
     }
+    if (reel.step === "edit" || reel.step === "ready" || reel.step === "live")
+      return words.reel[stage === "agreed" ? reel.step : (stage as "sent" | "back")];
     if (reel.stand === "change") return standing(reel, page).open ? w.status.back : w.status.move;
     return reel.fixed ? w.status.fixed(reel.fixed) : w.status.agreed;
   })();
@@ -66,8 +75,29 @@ export function Head({ node, reel, n }: { node: Node; reel?: FullReel; n: number
         <Ring stage={stage} />
         {status}
       </span>
-      {!still && (
+      {(!still || film) && (
         <span className="w-acts">
+          {film && (
+            <Button look={todo ? "main" : "plain"} onClick={() => cut(id)}>
+              {todo
+                ? words.cut.toDo(todo)
+                : !reel.cut
+                  ? words.cut.add
+                  : reel.step === "ready" && !reel.final
+                    ? words.cut.give
+                    : words.cut.open}
+            </Button>
+          )}
+          {!still && reel?.step === "shoot" && (
+            <Button
+              onClick={() => {
+                store.press("filmed", id);
+                store.say("filmed", undefined, () => void store.press("undo", id));
+              }}
+            >
+              {words.cut.film}
+            </Button>
+          )}
           {early && reel?.stand === "sent" && reel.turn === "client" && (
             <Button look="quiet" onClick={() => store.press("take_back", id)}>
               {w.takeBack}
@@ -87,21 +117,23 @@ export function Head({ node, reel, n }: { node: Node; reel?: FullReel; n: number
             ) : (
               <Button onClick={() => give("idea")}>{w.send}</Button>
             ))}
-          <Pop label={w.more} button={<Dots />} quiet>
-            <Pick about={w.pastLead} onPick={() => past(id)}>
-              {w.past}
-            </Pick>
-            {kind === "reel" && (
-              <Pick about={w.aloudLead} onPick={() => aloud(id)}>
-                {w.aloud}
+          {!still && (
+            <Pop label={w.more} button={<Dots />} quiet>
+              <Pick about={w.pastLead} onPick={() => past(id)}>
+                {w.past}
               </Pick>
-            )}
-            <Pick onPick={twin}>{w.twin}</Pick>
-            <hr />
-            <Pick about={w.asideLead} onPick={aside}>
-              {w.aside}
-            </Pick>
-          </Pop>
+              {kind === "reel" && (
+                <Pick about={w.aloudLead} onPick={() => aloud(id)}>
+                  {w.aloud}
+                </Pick>
+              )}
+              <Pick onPick={twin}>{w.twin}</Pick>
+              <hr />
+              <Pick about={w.asideLead} onPick={aside}>
+                {w.aside}
+              </Pick>
+            </Pop>
+          )}
         </span>
       )}
     </>
@@ -202,7 +234,7 @@ export function Foot({ node, reel }: { node: Node; reel?: FullReel }) {
   const early = reel.step === "idea" || reel.step === "script";
   const lines = [...s.touched].filter((x) => x !== "order").length || 1;
   const all: Scope = reel.kind === "photos" ? "idea" : "all";
-  const lost = reel.items.filter((i) => !page.some((l) => l.id === i.line));
+  const lost = !early ? [] : reel.items.filter((i) => !page.some((l) => l.id === i.line));
   const press = (what: "send" | "ask_again" | "close" | "fix", scope: Scope, text?: string) => {
     if (!pressWords(store, what, reel.id, page, scope, text)) store.say("needs_content");
   };

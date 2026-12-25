@@ -76,7 +76,7 @@ export function NewOffer({
       try {
         pages = await pictures(file, async (n, of, picture) => {
           setBusy(o.page(n, of));
-          await store.wire.put(`${shelf}/${n}`, picture);
+          await store.wire.put("offers", `${shelf}/${n}`, picture);
         });
       } catch (error) {
         if (error instanceof Error && /^(InvalidPDF|Password)/.test(error.name)) {
@@ -85,7 +85,7 @@ export function NewOffer({
         }
         throw error;
       }
-      await store.wire.put(`${shelf}/document.pdf`, file);
+      await store.wire.put("offers", `${shelf}/document.pdf`, file);
       const same = home.brands.find((b) => b.name.toLowerCase() === name.toLowerCase());
       const code = codeFor(name);
       const press = store.press("offer", id, {

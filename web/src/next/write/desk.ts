@@ -31,6 +31,8 @@ export interface Desk {
   still: boolean;
   past: (reel: string) => void;
   aloud: (reel: string) => void;
+  /** Opens the video of a reel. */
+  cut: (reel: string) => void;
 }
 export const DeskContext = createContext<Desk | null>(null);
 export const useDesk = () => useContext(DeskContext)!;

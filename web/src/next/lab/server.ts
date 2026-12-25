@@ -6,6 +6,8 @@ import foundation from "../../../../supabase/migrations/202612260002_next_founda
 import writing from "../../../../supabase/migrations/202612260003_next_writing.sql?raw";
 import client from "../../../../supabase/migrations/202612260004_next_client.sql?raw";
 import offers from "../../../../supabase/migrations/202612260005_next_offers.sql?raw";
+import cuts from "../../../../supabase/migrations/202612260006_next_cuts.sql?raw";
+import bring from "../../../../supabase/migrations/202612260007_next_bring.sql?raw";
 import base from "./base.sql?raw";
 import { fingerprint } from "../data/secret";
 import { Refused, reason } from "../data/wire";
@@ -36,7 +38,8 @@ export class LabServer {
     );
     if (!rows[0]!.here)
       await db.transaction(async (tx) => {
-        for (const sql of [base, rules, foundation, writing, client, offers]) await tx.exec(sql);
+        for (const sql of [base, rules, foundation, writing, client, offers, cuts, bring])
+          await tx.exec(sql);
       });
     return LabServer.#on(db);
   }

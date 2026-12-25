@@ -32,6 +32,8 @@ export function Notes() {
     if (n.what === "restored") return w.write.done.back;
     if (n.what === "needs_content") return w.no.needs_content;
     if (n.what === "shoot") return w.shoot.saved;
+    if (n.what === "brought") return w.bring.brought(n.name ?? "");
+    if (n.what === "filmed") return w.cut.filmed;
     if (n.what === "answered") return w.read.thanks;
     return w.done.undone;
   };

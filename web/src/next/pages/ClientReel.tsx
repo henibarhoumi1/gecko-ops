@@ -5,6 +5,7 @@ import { Button, Said, isArabic } from "../base/pieces";
 import { useWords } from "../words";
 import { Diff } from "../write/Diff";
 import { timeline } from "../write/page";
+import { ClientCut } from "./ClientCut";
 
 /** One reel, as it was given to the client. They read it, change words on the line itself, and say yes. */
 export function ClientReel({
@@ -36,6 +37,7 @@ export function ClientReel({
   // After a yes, and before it is filmed, they may still want something else.
   const later =
     !asks &&
+    !reel.cut &&
     month.may &&
     !!reel.agreed &&
     reel.stand === "making" &&
@@ -165,7 +167,7 @@ export function ClientReel({
       <Button look="quiet" className="cr-b" onClick={onBack}>
         {w.back}
       </Button>
-      {!asks && (
+      {!asks && !reel.cut && (
         <p className="mt">
           {w.agreed}
           {reel.fixed > 0 && `. ${w.fixed}`}
@@ -174,6 +176,8 @@ export function ClientReel({
       <h1 className="h1 big">
         <Said>{title}</Said>
       </h1>
+      {reel.cut && <ClientCut month={month} reel={reel} onNext={onNext} />}
+      {reel.cut && page.length > 1 && <h2 className="h2">{words.cut.script}</h2>}
       {page.filter((l) => l.kind === "idea").map((l) => line(l))}
       {hooks.length > 0 && (
         <h2 className="h2">

@@ -18,6 +18,8 @@ import { Sync } from "../write/sync";
 import { findReel, schema } from "../write/schema";
 import { Invite } from "./Invite";
 import { mayRun } from "./Team";
+import { CutWindow } from "./CutWindow";
+import { MoneyPart } from "./MoneyPart";
 import { ShootPart } from "./ShootPart";
 import { useTitle } from "./title";
 
@@ -36,6 +38,7 @@ export function MonthPage() {
   const [starting, setStarting] = useState<{ still: boolean } | null>(null);
   const [past, setPast] = useState<string | null>(null);
   const [aloud, setAloud] = useState<string | null>(null);
+  const [cut, setCut] = useState<string | null>(null);
 
   const month = store.month(id);
   const row = store.home()?.months.find((m) => m.id === id);
@@ -45,6 +48,7 @@ export function MonthPage() {
   const title = name ? monthName(name, lang) : "";
   useTitle(title, brand);
   const some = !!month?.reels.length;
+  const film = month?.reels.find((r) => r.id === cut);
   const now = tab ?? (some ? "design" : "month");
   const side = (to: boolean) => {
     setTwo(to);
@@ -165,9 +169,11 @@ export function MonthPage() {
               before={<OldCopy copy={state.months[id]} />}
               past={setPast}
               aloud={setAloud}
+              cut={setCut}
               after={
                 <>
                   {past && <Past reel={past} onClose={() => setPast(null)} />}
+                  {film && <CutWindow reel={film} may={month.may} onClose={() => setCut(null)} />}
                   {aloud && <Aloud reel={aloud} onClose={() => setAloud(null)} />}
                 </>
               }
@@ -238,6 +244,7 @@ function About({ month }: { month: Month }) {
   return (
     <>
       <ShootPart month={month} may={mayRun(store.home()?.me)} />
+      <MoneyPart month={month} may={mayRun(store.home()?.me)} />
       {mayRun(store.home()?.me) && month.people && <People month={month} people={month.people} />}
       <section>
         <div className="side-h">

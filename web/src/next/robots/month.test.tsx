@@ -123,7 +123,7 @@ describe.each(LANGS)("a month, in %s", (lang) => {
     ]);
     expect(said).toEqual([
       ["Three minutes", status.agreed],
-      ["نصف وجه، ١٤ يوم", status.agreed],
+      ["نصف وجه، ١٤ يوم", w.reel.edit],
       ["L’étagère de ma mère", status.back],
       ["Four things", status.sent],
       ["عندي ثلاثة دقايق والتاي على النار", status.sentIdea],
