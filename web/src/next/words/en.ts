@@ -1,5 +1,6 @@
 // Every word of the app, in English. French sits beside it with the same keys, and the types refuse a missing one.
 
+import { claudeEn, leadsEn, teamEn } from "./leads";
 import { leadEn, offerEn } from "./sell";
 import { bringEn, cutEn, moneyEn } from "./film";
 import { readEn, writeEn } from "./write";
@@ -242,6 +243,9 @@ export const en = {
   cut: cutEn,
   money: moneyEn,
   bring: bringEn,
+  leads: leadsEn,
+  claude: claudeEn,
+  team: teamEn,
   offer: offerEn,
   lead: leadEn,
   write: writeEn,

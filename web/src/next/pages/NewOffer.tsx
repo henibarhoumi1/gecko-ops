@@ -14,11 +14,14 @@ export function NewOffer({
   onClose,
   still,
   dropped,
+  lead,
 }: {
   onClose: () => void;
   still?: boolean;
   /** Let go anywhere on the page of proposals. */
   dropped?: File;
+  /** Made for somebody on the list: it carries their name, and moves them along by itself. */
+  lead?: { id: string; name: string };
 }) {
   const { store } = useApp();
   const w = useWords();
@@ -27,7 +30,7 @@ export function NewOffer({
   const home = store.home()!;
   const last = home.offers?.[0];
   const [file, setFile] = useState<File | null>(null);
-  const [brand, setBrand] = useState("");
+  const [brand, setBrand] = useState(lead?.name ?? "");
   const [title, setTitle] = useState("");
   const [lang, setLang] = useState<Lang>(last?.lang ?? "fr");
   const [price, setPrice] = useState("");
@@ -99,6 +102,7 @@ export function NewOffer({
         price: cost,
         deposit: down,
         pay: pay.trim(),
+        ...(lead && { lead: lead.id }),
       });
       setBusy(w.saved.saving);
       await press.answer;

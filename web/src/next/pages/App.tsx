@@ -12,6 +12,7 @@ import { ClientMonth } from "./ClientMonth";
 import { Months } from "./Months";
 import { OpenLink } from "./OpenLink";
 import { SignIn } from "./SignIn";
+import { Leads } from "./Leads";
 import { Sell } from "./Sell";
 import { Team } from "./Team";
 import { codeIn } from "../offer/address";
@@ -119,6 +120,7 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
               </Suspense>
             }
           />
+          <Route path="/leads" element={<Leads />} />
           <Route path="/sell" element={<Sell />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -4,7 +4,7 @@ import { SHELF } from "./files";
 import { LabServer } from "./server";
 
 // The number follows the migrations: a studio kept from an older version of the database is left behind.
-const NAME = "gecko-next-try-7";
+const NAME = "gecko-next-try-8";
 
 type Ask = { id: string; what: "call" | "openLink" | "hears"; args: unknown[] };
 type Answer = { id: string; ok?: unknown; no?: { name: string; message: string } };

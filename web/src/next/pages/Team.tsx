@@ -5,6 +5,7 @@ import { useApp } from "../base/context";
 import { Icon, Languages, Logo, Menu } from "../base/pieces";
 import { monthName, useLang, useWords } from "../words";
 import { NewMonth } from "./NewMonth";
+import { People } from "./People";
 import { Problems } from "./Problems";
 
 export const mayRun = (me: Me | null | undefined) =>
@@ -15,7 +16,7 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
   const { store } = useApp();
   const w = useWords();
   const lang = useLang();
-  const [win, setWin] = useState<{ what: "month" | "broke"; still: boolean } | null>(null);
+  const [win, setWin] = useState<{ what: "month" | "broke" | "team"; still: boolean } | null>(null);
   const brand = (id: string) => home.brands.find((b) => b.id === id)?.name ?? "";
   const yeses = home.offers?.filter((o) => o.yes_at && !o.paid_at).length ?? 0;
   const role = me.role ? w.me.role[me.role] : "";
@@ -34,6 +35,18 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
               <Icon name="months" />
               <span>{w.nav.months}</span>
             </NavLink>
+            {mayRun(me) && (
+              <NavLink to="/leads" className="row">
+                <Icon name="lead" />
+                <span>{w.leads.title}</span>
+                {!!home.due && (
+                  <span className="count">
+                    {home.due}
+                    <span className="sr"> {w.leads.today}</span>
+                  </span>
+                )}
+              </NavLink>
+            )}
             {mayRun(me) && (
               <NavLink to="/sell" className="row">
                 <Icon name="page" />
@@ -92,6 +105,16 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
                 type="button"
                 className="pick"
                 data-close
+                onClick={(e) => setWin({ what: "team", still: e.detail === 0 })}
+              >
+                {w.team.title}
+              </button>
+            )}
+            {me.role === "founder" && (
+              <button
+                type="button"
+                className="pick"
+                data-close
                 onClick={(e) => setWin({ what: "broke", still: e.detail === 0 })}
               >
                 {w.me.broke}
@@ -107,6 +130,7 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
       </aside>
       {children}
       {win?.what === "month" && <NewMonth still={win.still} onClose={() => setWin(null)} />}
+      {win?.what === "team" && <People still={win.still} onClose={() => setWin(null)} />}
       {win?.what === "broke" && <Problems still={win.still} onClose={() => setWin(null)} />}
     </div>
   );

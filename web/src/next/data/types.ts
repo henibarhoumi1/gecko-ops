@@ -134,6 +134,10 @@ export interface Home {
   brands: Brand[];
   months: MonthRow[];
   problems: number | null;
+  /** Leads waiting for today. */
+  due?: number;
+  /** Who works here. Only for the founder. */
+  team?: { id: string; name: string; role: Role; in: boolean; link: { until: string } | null }[];
   /** Only for whoever sells: the founder and the producer. */
   offers?: Offer[];
 }

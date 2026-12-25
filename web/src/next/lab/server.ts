@@ -8,6 +8,7 @@ import client from "../../../../supabase/migrations/202612260004_next_client.sql
 import offers from "../../../../supabase/migrations/202612260005_next_offers.sql?raw";
 import cuts from "../../../../supabase/migrations/202612260006_next_cuts.sql?raw";
 import bring from "../../../../supabase/migrations/202612260007_next_bring.sql?raw";
+import leads from "../../../../supabase/migrations/202612260008_next_leads.sql?raw";
 import base from "./base.sql?raw";
 import { fingerprint } from "../data/secret";
 import { Refused, reason } from "../data/wire";
@@ -17,8 +18,10 @@ const CAST: Record<string, string> = {
   p_on: "uuid",
   p_month: "uuid",
   p_reel: "uuid",
+  p_lead: "uuid",
   p_user: "uuid",
   p_data: "jsonb",
+  p_args: "jsonb",
   p_ops: "jsonb",
   p_n: "bigint",
 };
@@ -38,7 +41,7 @@ export class LabServer {
     );
     if (!rows[0]!.here)
       await db.transaction(async (tx) => {
-        for (const sql of [base, rules, foundation, writing, client, offers, cuts, bring])
+        for (const sql of [base, rules, foundation, writing, client, offers, cuts, bring, leads])
           await tx.exec(sql);
       });
     return LabServer.#on(db);
@@ -59,7 +62,7 @@ export class LabServer {
 
   /** One request, as the API makes it: its own transaction, with the rights of whoever asks. */
   async call(user: string | null, door: string, args: Args = {}, role: Role = "authenticated") {
-    if (!/^(next|lead)_[a-z_]+$/.test(door)) throw new Refused("not_ready");
+    if (!/^(next|lead|claude)_[a-z_]+$/.test(door)) throw new Refused("not_ready");
     const names = Object.keys(args);
     const list = names.map((n, i) => `${n} => $${i + 1}::${CAST[n] ?? "text"}`).join(", ");
     const values = names.map((n) => {

@@ -13,6 +13,8 @@ export type Door =
   | "next_problem"
   | "next_problems"
   | "next_old"
+  | "next_leads"
+  | "next_lead"
   | "lead_offer"
   | "lead_seen"
   | "lead_yes";

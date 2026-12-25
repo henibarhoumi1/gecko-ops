@@ -1,3 +1,4 @@
+import { claudeFr, leadsFr, teamFr } from "./leads";
 import { leadFr, offerFr } from "./sell";
 import { bringFr, cutFr, moneyFr } from "./film";
 import { readFr, writeFr } from "./write";
@@ -259,6 +260,9 @@ export const fr: Words = {
   cut: cutFr,
   money: moneyFr,
   bring: bringFr,
+  leads: leadsFr,
+  claude: claudeFr,
+  team: teamFr,
   offer: offerFr,
   lead: leadFr,
   write: writeFr,

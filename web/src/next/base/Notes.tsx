@@ -33,6 +33,11 @@ export function Notes() {
     if (n.what === "needs_content") return w.no.needs_content;
     if (n.what === "shoot") return w.shoot.saved;
     if (n.what === "brought") return w.bring.brought(n.name ?? "");
+    if (n.what === "lead_sent") return w.leads.sentToast(n.name ?? "");
+    if (n.what === "lead_noted") return w.leads.noted(n.name ?? "");
+    if (n.what === "lead_dropped") return w.leads.dropped(n.name ?? "");
+    if (n.what === "claude_off") return w.claude.offNow;
+    if (n.what === "team_out") return w.team.outNow(n.name ?? "");
     if (n.what === "filmed") return w.cut.filmed;
     if (n.what === "answered") return w.read.thanks;
     return w.done.undone;
