@@ -32,10 +32,37 @@ const waits = (n: Node | null) => !!n && !n.content.size && !!lineAttrs(n).about
 const cursor = (tr: Transaction, at: number) =>
   tr.setSelection(TextSelection.create(tr.doc, at)).scrollIntoView();
 
+/**
+ * Takes out a selection that runs over several reels. Each reel keeps its name and its own lines: what was selected goes, and
+ * nothing of one reel lands in another. Without that, the usual deleting would join them.
+ */
+export function clear(state: EditorState): Transaction | null {
+  const { $from, $to } = state.selection;
+  if (!$from.depth || !$to.depth || $from.before(1) === $to.before(1)) return null;
+  const { from, to } = state.selection;
+  const cuts: [from: number, to: number][] = [];
+  state.doc.nodesBetween(from, to, (n, pos) => {
+    if (!n.isTextblock) return true;
+    const end = pos + n.nodeSize;
+    const whole = n.type === N.line && from <= pos + 1 && to >= end - 1 && pos + 1 !== from;
+    cuts.push(whole ? [pos, end] : [Math.max(from, pos + 1), Math.min(to, end - 1)]);
+    return false;
+  });
+  const tr = closeHistory(state.tr);
+  for (const [a, b] of cuts.reverse()) if (b > a) tr.delete(a, b);
+  return cursor(tr, from);
+}
+const clearing: Command = (state, go) => {
+  const tr = clear(state);
+  if (tr) go?.(tr);
+  return !!tr;
+};
+
 /** Next line. On an empty one: on to the next kind, and at the end of the road the next reel. */
 export const enter: Command = (state, go) => {
   const { $from, empty } = state.selection;
   const tr = closeHistory(state.tr); // one undo takes back one line, not a minute
+  if (clearing(state, go)) return true;
   if (!empty) return go?.(tr.deleteSelection().scrollIntoView()), true;
   const here = $from.parent;
   const end = $from.after();
@@ -72,6 +99,7 @@ export const enter: Command = (state, go) => {
 
 /** At the start of a line: joins it to the one before. An empty reel goes. */
 export const back: Command = (state, go) => {
+  if (clearing(state, go)) return true;
   const { $cursor } = state.selection as TextSelection;
   if (!$cursor || $cursor.parentOffset > 0) return false;
   const here = $cursor.parent;
@@ -96,6 +124,7 @@ export const back: Command = (state, go) => {
   return true;
 };
 export const remove: Command = (state, go) => {
+  if (clearing(state, go)) return true;
   const { $cursor } = state.selection as TextSelection;
   if (!$cursor || $cursor.parentOffset < $cursor.parent.content.size) return false;
   const next = after($cursor);

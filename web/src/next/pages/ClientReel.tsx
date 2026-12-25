@@ -176,7 +176,7 @@ export function ClientReel({
         </h2>
       )}
       {rest.map((l) => line(l, l.kind === "slide" ? ++slide : undefined))}
-      {may ? (
+      {may && open?.how ? null : may ? (
         <div className="cr-f">
           {n ? (
             <>

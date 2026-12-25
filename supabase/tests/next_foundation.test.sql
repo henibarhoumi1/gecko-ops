@@ -22,7 +22,7 @@ create function pg_temp.hash(t text) returns text language sql immutable as $$ s
 select extensions.is((select count(*)::int from pg_class c where c.relnamespace = 'g'::regnamespace and c.relkind = 'r' and (has_table_privilege('authenticated', c.oid, 'select, insert, update, delete') or has_table_privilege('anon', c.oid, 'select, insert, update, delete'))), 0, 'no table of g can be reached from a browser');
 select extensions.is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace where (n.nspname = 'g' or p.proname like 'next\_%') and has_function_privilege('anon', p.oid, 'execute')), 0, 'somebody signed out can call nothing');
 select extensions.is((select string_agg(p.proname, ' ' order by p.proname) from pg_proc p where p.pronamespace = 'g'::regnamespace and has_function_privilege('authenticated', p.oid, 'execute')),
-  'begin hears home looked month past press problem problems_seen read_page read_version type', 'a signed-in person can call these doors and no other');
+  'begin hears home month press problem problems_seen read_page read_version type', 'a signed-in person can call these doors and no other');
 select extensions.is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'g' and p.prosecdef and not coalesce('search_path=""' = any (p.proconfig), false)), 0, 'every function that runs as the owner has an empty search path');
 
 set local role authenticated;

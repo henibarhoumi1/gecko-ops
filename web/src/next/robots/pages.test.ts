@@ -7,7 +7,7 @@ import { labDevice } from "../lab/device";
 import { between, places } from "../write/order";
 import { back, cycle, double, enter, ids, paste, step, stepReel } from "../write/keys";
 import { mark, readText, timeline } from "../write/page";
-import { docOf, pageOf, reelNode, titleNode } from "../write/schema";
+import { docOf, lineNode, pageOf, reelNode, titleNode } from "../write/schema";
 import { Sync } from "../write/sync";
 import type { GivenLine } from "../data/types";
 import { PEOPLE, cleanDevice, stage, type Stage } from "./kit";
@@ -170,6 +170,31 @@ it("moving one line gives a new place to that line only", () => {
   const list = ["a", "b", "c", "d", "e"].map((pos) => ({ id: pos, pos }));
   const moved = [list[0]!, list[3]!, list[1]!, list[2]!, list[4]!];
   expect([...places(moved).keys()]).toEqual(["d"]);
+});
+
+it("cutting over several reels takes the words out and leaves every reel its own", () => {
+  const doc = docOf([]).type.create(null, [
+    reelNode({}, titleNode("One"), [lineNode("idea", "first"), lineNode("hook", "second")]),
+    reelNode({ kind: "carousel" }, titleNode("Two"), [
+      lineNode("slide", "third"),
+      lineNode("slide", "fourth"),
+    ]),
+  ]);
+  let from = 0;
+  let to = 0;
+  doc.descendants((n, pos) => {
+    if (n.isTextblock && n.textContent === "second") from = pos + 1 + 3;
+    if (n.isTextblock && n.textContent === "fourth") to = pos + 1 + 2;
+    return true;
+  });
+  let state = EditorState.create({ doc, plugins: [history(), ids] });
+  state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, from, to)));
+  back(state, (tr) => (state = state.apply(tr)));
+  const page: string[] = [];
+  state.doc.forEach((r) => pageOf(r).forEach((l) => page.push(`${l.kind}: ${l.text}`)));
+  expect(page).toEqual(["title: One", "idea: first", "hook: sec", "title: ", "slide: urth"]);
+  undo(state, (tr) => (state = state.apply(tr)));
+  expect(state.doc.eq(doc)).toBe(true);
 });
 
 it("text from anywhere: titles, hooks, pictures in brackets, and the rest is the voice", () => {

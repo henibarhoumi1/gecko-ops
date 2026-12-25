@@ -14699,8 +14699,9 @@ end
 $$;
 
 revoke all on function g.reel_for(g.people, g.reels), g.month(uuid), g.past(uuid), g.looked(bigint) from public, anon, authenticated;
-grant execute on function g.month(uuid), g.past(uuid), g.looked(bigint) to authenticated;
-create function public.next_past(p_reel uuid) returns jsonb language sql stable set search_path = '' as $$ select g.past(p_reel) $$;
-create function public.next_looked(p_n bigint) returns void language sql set search_path = '' as $$ select g.looked(p_n) $$;
+grant execute on function g.month(uuid) to authenticated;
+-- The two new doors run as their owner, so nobody signed in can reach g.past or g.looked by themselves. Both ask who is there first.
+create function public.next_past(p_reel uuid) returns jsonb language sql stable security definer set search_path = '' as $$ select g.past(p_reel) $$;
+create function public.next_looked(p_n bigint) returns void language sql security definer set search_path = '' as $$ select g.looked(p_n) $$;
 revoke all on function public.next_past(uuid), public.next_looked(bigint) from public, anon, authenticated;
 grant execute on function public.next_past(uuid), public.next_looked(bigint) to authenticated;

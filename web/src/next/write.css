@@ -10,6 +10,9 @@
 .write {
   --g: 96px;
 }
+:lang(fr) .write {
+  --g: 114px; /* "Accroche" is longer than "Hook" */
+}
 .w-reel {
   padding-bottom: 54px;
 }
@@ -178,7 +181,7 @@
   white-space: normal;
   display: block;
   width: max-content;
-  max-width: 340px;
+  max-width: 420px;
   z-index: 50;
   font-size: 14px;
   line-height: 20px;
@@ -190,6 +193,12 @@
 }
 .w-acts .menu-list.down {
   inset-inline: auto 0;
+}
+.w-pop .menu-list.over {
+  inset-block: auto calc(100% + 6px);
+}
+.w-pop .pick > span:first-child {
+  white-space: nowrap;
 }
 .w-pop .pick.on {
   background: var(--w2);

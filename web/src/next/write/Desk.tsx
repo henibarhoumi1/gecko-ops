@@ -8,7 +8,19 @@ import { EditorView } from "prosemirror-view";
 import type { Month } from "../data/types";
 import { useApp } from "../base/context";
 import { useWords } from "../words";
-import { back, cycle, double, enter, ids, paste, remove, softBreak, step, stepReel } from "./keys";
+import {
+  back,
+  clear,
+  cycle,
+  double,
+  enter,
+  ids,
+  paste,
+  remove,
+  softBreak,
+  step,
+  stepReel,
+} from "./keys";
 import { DeskContext, editors, type Desk as DeskOf } from "./desk";
 import { docOf, lineAttrs, pageOf, reelAttrs } from "./schema";
 import { Slots } from "./views";
@@ -89,11 +101,32 @@ export function Desk({
         const html = e.clipboardData?.getData("text/html") ?? "";
         const text = e.clipboardData?.getData("text/plain") ?? "";
         if (html.includes("data-pm-slice") || !text) return false;
+        const room = clear(v.state);
+        if (room) v.dispatch(room);
         const tr =
           paste(v.state, text) ??
           v.state.tr.insertText(text.replace(/\s*\n\s*/g, " ").trim()).scrollIntoView();
         v.dispatch(tr);
         return true;
+      },
+      // Typing or cutting over several reels: each keeps its own.
+      handleTextInput(v, _from, _to, text) {
+        const room = clear(v.state);
+        if (room) v.dispatch(room.insertText(text));
+        return !!room;
+      },
+      handleDOMEvents: {
+        cut(v, e) {
+          const room = v.editable && clear(v.state);
+          if (!room || !e.clipboardData) return false;
+          const { dom, text } = v.serializeForClipboard(v.state.selection.content());
+          e.preventDefault();
+          e.clipboardData.clearData();
+          e.clipboardData.setData("text/html", dom.innerHTML);
+          e.clipboardData.setData("text/plain", text);
+          v.dispatch(room);
+          return true;
+        },
       },
       clipboardTextSerializer: (slice) =>
         slice.content.textBetween(0, slice.content.size, "\n", "\n"),
