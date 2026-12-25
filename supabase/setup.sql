@@ -14712,23 +14712,23 @@ grant execute on function public.next_past(uuid), public.next_looked(bigint) to 
 -- The press g.press learns one more word: shoot (on a month, founder or producer). The one that was there keeps all of its own
 -- and does everything else. Only these two names change hands: g.press and g.month are asked first, and ask the ones before.
 
+-- No day: there was one and it was taken away. Nothing here is ever deleted.
 create table g.shoots (
-  month_id uuid primary key references g.months(id), day date not null, at time, place text not null default '' check (length(place) <= 200),
+  month_id uuid primary key references g.months(id), day date, at time, place text not null default '' check (length(place) <= 200),
   ready jsonb not null default '[]' check (jsonb_typeof(ready) = 'array' and length(ready::text) <= 6000)   -- what the client prepares, one thing a line
 );
 alter table g.shoots enable row level security;
 revoke all on table g.shoots from public, authenticated, anon;
 
 create function g.shoot_of(p_month uuid) returns jsonb language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('day', s.day, 'at', to_char(s.at, 'HH24:MI'), 'place', s.place, 'ready', s.ready) from g.shoots s where s.month_id = p_month
+  select jsonb_build_object('day', s.day, 'at', to_char(s.at, 'HH24:MI'), 'place', s.place, 'ready', s.ready) from g.shoots s where s.month_id = p_month and s.day is not null
 $$;
 create function g.put_shoot(p_month uuid, p_shoot jsonb) returns void language plpgsql security definer set search_path = '' as $$
 begin
-  delete from g.shoots where month_id = p_month;
-  if p_shoot->>'day' is not null then
-    insert into g.shoots (month_id, day, at, place, ready) values (p_month, (p_shoot->>'day')::date, nullif(p_shoot->>'at', '')::time, trim(coalesce(p_shoot->>'place', '')),
-      (select coalesce(jsonb_agg(trim(x) order by o), '[]') from jsonb_array_elements_text(coalesce(p_shoot->'ready', '[]')) with ordinality y(x, o) where trim(x) <> ''));
-  end if;
+  if p_shoot->>'day' is null then update g.shoots set day = null where month_id = p_month; return; end if;
+  insert into g.shoots as s (month_id, day, at, place, ready) values (p_month, (p_shoot->>'day')::date, nullif(p_shoot->>'at', '')::time, trim(coalesce(p_shoot->>'place', '')),
+    (select coalesce(jsonb_agg(trim(x) order by o), '[]') from jsonb_array_elements_text(coalesce(p_shoot->'ready', '[]')) with ordinality y(x, o) where trim(x) <> ''))
+  on conflict (month_id) do update set day = excluded.day, at = excluded.at, place = excluded.place, ready = excluded.ready;
 end
 $$;
 
@@ -14769,7 +14769,8 @@ begin
 end
 $$;
 
--- When a reel's words were agreed: the last press that gave it a yes, whoever's hand it was in.
+-- When a reel's words were agreed: the last press that gave it a yes, whoever's hand it was in. While its words are being
+-- talked about again, an older yes has no day to show.
 create function g.agreed_at(p_reel uuid) returns timestamptz language sql stable security definer set search_path = '' as $$
   select max(e.at) from g.events e where e.reel_id = p_reel and not e.undone and e.what in ('yes', 'close', 'handle', 'noted_yes')
     and coalesce(e.was->'ok'->>'script', e.was->'ok'->>'idea') is distinct from coalesce(e.now->'ok'->>'script', e.now->'ok'->>'idea')
@@ -14779,7 +14780,7 @@ create function g.month(p_month uuid) returns jsonb language plpgsql stable secu
 declare x jsonb := g.month_before(p_month);  -- asks who is there, and refuses
 begin
   return x || jsonb_build_object('shoot', g.shoot_of(p_month), 'reels', (select coalesce(jsonb_agg(r || jsonb_build_object('agreed_at',
-      case when r->'agreed' <> 'null' then g.agreed_at((r->>'id')::uuid) end) order by o), '[]') from jsonb_array_elements(x->'reels') with ordinality y(r, o)));
+      case when r->'agreed' <> 'null' and (r->>'stand' = 'making' or r->>'step' not in ('idea', 'script')) then g.agreed_at((r->>'id')::uuid) end) order by o), '[]') from jsonb_array_elements(x->'reels') with ordinality y(r, o)));
 end
 $$;
 
