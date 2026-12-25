@@ -51,8 +51,8 @@ export function Months() {
                   return (
                     <li key={m.id}>
                       <Link className="mo" to={`/months/${m.id}`}>
-                        <b dir="auto" className={isArabic(brand) ? "ar" : undefined}>
-                          {brand}
+                        <b>
+                          <bdi className={isArabic(brand) ? "ar" : undefined}>{brand}</bdi>
                           <span>, {monthName(m.name, lang, true)}</span>
                         </b>
                         <span className="rings" aria-hidden="true">

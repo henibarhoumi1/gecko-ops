@@ -30,6 +30,12 @@ describe.each(LANGS)("a month, in %s", (lang) => {
       await s.count("from g.months where id = $1 and name = $2 and not gone", [here, next]),
     ).toBe(1);
     await v.sees(w.log.month(w.log.you));
+    // The brand runs its own way, and the month still comes after it.
+    const row = screen.getByRole("link", {
+      name: new RegExp(`دار الياسمين\\s*, ${monthName(next, lang, true)}`),
+    });
+    expect(row.querySelector("bdi")).toHaveTextContent("دار الياسمين");
+    expect(row.querySelector("[dir]")).toBeNull();
 
     await v.press(w.done.undo);
     await v.title(w.months.title);

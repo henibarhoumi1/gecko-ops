@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link, NavLink } from "react-router-dom";
 import type { Home, Me } from "../data/types";
 import { useApp } from "../base/context";
-import { Icon, Languages, Logo, Menu, Said } from "../base/pieces";
+import { Icon, Languages, Logo, Menu } from "../base/pieces";
 import { monthName, useLang, useWords } from "../words";
 import { NewMonth } from "./NewMonth";
 import { Problems } from "./Problems";
@@ -36,7 +36,9 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
             {home.months.length > 0 && <h2 className="nav-h">{w.nav.running}</h2>}
             {home.months.map((m) => (
               <NavLink key={m.id} to={`/months/${m.id}`} className="row sub">
-                <Said>{`${brand(m.brand)}, ${monthName(m.name, lang, true)}`}</Said>
+                <span>
+                  <bdi>{brand(m.brand)}</bdi>, {monthName(m.name, lang, true)}
+                </span>
               </NavLink>
             ))}
           </nav>

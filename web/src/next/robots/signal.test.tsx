@@ -113,7 +113,8 @@ describe("the live line", () => {
       brand: s.brand,
       name: later,
     });
-    await v.sees(`Maison Lumière, ${monthName(later, lang, true)}`);
+    const name = new RegExp(`^Maison Lumière\\s*, ${monthName(later, lang, true)}$`);
+    expect(await screen.findByRole("link", { name })).toBeInTheDocument();
     expect(reel).toBeTruthy();
   });
 
