@@ -40,6 +40,7 @@ export function OpenLink() {
       go("/", { replace: true }); // and the secret leaves the address bar with it
     } catch (error) {
       if (error instanceof Refused && error.code in w.open.wrong) setWrong(error.code as Wrong);
+      else if (error instanceof Refused && error.code === "not_ready") setBad(w.open.notYet);
       else setBad(no(error));
       setBusy(false);
     }

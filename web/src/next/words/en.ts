@@ -39,6 +39,7 @@ export const en = {
     stay: "Stay where I am",
     ask: "Ask Gecko for a new link. It takes them a second.",
     toMonth: "Go to my month",
+    notYet: "It can't be opened just yet. Your link still works: try again later, or tell Gecko.",
     wrong: {
       link_unknown: "This link isn't complete",
       link_used: "This link was already opened",

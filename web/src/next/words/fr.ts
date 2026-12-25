@@ -41,6 +41,8 @@ export const fr: Words = {
     stay: "Rester où je suis",
     ask: "Demandez un nouveau lien à Gecko. C’est l’affaire d’une seconde.",
     toMonth: "Aller à mon mois",
+    notYet:
+      "Il ne peut pas encore s’ouvrir. Votre lien reste valable : réessayez plus tard, ou dites-le à Gecko.",
     wrong: {
       link_unknown: "Ce lien est incomplet",
       link_used: "Ce lien a déjà été ouvert",

@@ -133,7 +133,7 @@ describe.each(LANGS)("the way in, in %s", (lang) => {
     const notReady = async () => Promise.reject(new Refused("not_ready"));
     let v = visit(s.server, { lang, path: open(secret), wire: () => ({ openLink: notReady }) });
     await v.press(v.w.open.go);
-    await v.sees(v.w.no.not_ready);
+    await v.sees(v.w.open.notYet);
     v.close();
     v = visit(s.server, { lang, as: PEOPLE.founder, wire: () => ({ call: notReady }) });
     await v.title(v.w.states.notReadyTitle);
