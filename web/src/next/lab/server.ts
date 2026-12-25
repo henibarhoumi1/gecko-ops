@@ -5,6 +5,7 @@ import rules from "../../../../supabase/migrations/202612260001_next_rules.sql?r
 import foundation from "../../../../supabase/migrations/202612260002_next_foundation.sql?raw";
 import writing from "../../../../supabase/migrations/202612260003_next_writing.sql?raw";
 import client from "../../../../supabase/migrations/202612260004_next_client.sql?raw";
+import offers from "../../../../supabase/migrations/202612260005_next_offers.sql?raw";
 import base from "./base.sql?raw";
 import { fingerprint } from "../data/secret";
 import { Refused, reason } from "../data/wire";
@@ -35,7 +36,7 @@ export class LabServer {
     );
     if (!rows[0]!.here)
       await db.transaction(async (tx) => {
-        for (const sql of [base, rules, foundation, writing, client]) await tx.exec(sql);
+        for (const sql of [base, rules, foundation, writing, client, offers]) await tx.exec(sql);
       });
     return LabServer.#on(db);
   }
@@ -55,7 +56,7 @@ export class LabServer {
 
   /** One request, as the API makes it: its own transaction, with the rights of whoever asks. */
   async call(user: string | null, door: string, args: Args = {}, role: Role = "authenticated") {
-    if (!/^next_[a-z_]+$/.test(door)) throw new Refused("not_ready");
+    if (!/^(next|lead)_[a-z_]+$/.test(door)) throw new Refused("not_ready");
     const names = Object.keys(args);
     const list = names.map((n, i) => `${n} => $${i + 1}::${CAST[n] ?? "text"}`).join(", ");
     const values = names.map((n) => {

@@ -256,7 +256,11 @@ export class Store {
     }
   }
   #unsent = (month: string) =>
-    (this.#outbox?.waiting ?? []).some((p) => p.args.p_what === "month" && p.args.p_on === month);
+    (this.#outbox?.waiting ?? []).some(
+      ({ args: { p_what: what, p_on: on, p_data } }) =>
+        (what === "month" && on === month) ||
+        (what === "offer_paid" && (p_data as { month: string }).month === month),
+    );
   /** A copy asked for after a press landed has that press in it. Once every open screen has one, the press can go. */
   #clear(what: string, asked = Infinity) {
     this.#landed = this.#landed.filter((l) => {

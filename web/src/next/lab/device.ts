@@ -1,4 +1,5 @@
 import { Offline, Refused, type Wire } from "../data/wire";
+import * as files from "./files";
 import type { LabServer } from "./server";
 
 /** The parts of the server that a device talks to. In the try-it mode they may live in another tab. */
@@ -61,6 +62,8 @@ export function labDevice(host: Host, start: Start = {}): Device {
       }),
     openLink: async (secret) => be(await through(() => host.openLink(secret, "this device"))),
     leave: async () => be(null),
+    put: (path, file) => through(() => files.put(path, file)),
+    file: (path) => files.read(path),
     hear(topic, news, joined) {
       let off = () => {};
       let may = false;

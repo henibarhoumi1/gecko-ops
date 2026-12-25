@@ -1,3 +1,4 @@
+import { leadFr, offerFr } from "./sell";
 import { readFr, writeFr } from "./write";
 import type { Words } from "./en";
 
@@ -225,6 +226,7 @@ export const fr: Words = {
         ? `Vous avez créé un nouveau lien pour ${name}`
         : `${who} a créé un nouveau lien pour ${name}`,
     opened: (who) => `${who} a ouvert le lien`,
+    offer_paid: (who) => (who === "Vous" ? "Vous avez ouvert ce mois" : `${who} a ouvert ce mois`),
     you: "Vous",
     undone: "annulé",
     send: (who) => (who === "Vous" ? "Vous avez envoyé un reel" : `${who} a envoyé un reel`),
@@ -241,6 +243,8 @@ export const fr: Words = {
     close: "Fermer",
   },
 
+  offer: offerFr,
+  lead: leadFr,
   write: writeFr,
   read: readFr,
 

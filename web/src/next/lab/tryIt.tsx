@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Root } from "react-dom/client";
 import { Store } from "../data/store";
+import { codeIn } from "../offer/address";
 import { App } from "../pages/App";
 import { labDevice, type Device } from "./device";
 import { joinHub, startAgain } from "./hub";
@@ -35,7 +36,7 @@ export async function tryIt(root: Root, leave: () => void): Promise<Store> {
   root.render(
     <>
       <App store={store} />
-      <Bar device={device} leave={leave} />
+      {!codeIn(location.pathname) && <Bar device={device} leave={leave} />}
     </>,
   );
   return store;

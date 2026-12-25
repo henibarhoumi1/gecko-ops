@@ -1,6 +1,6 @@
 // @vitest-environment node
 import worker from "./index";
-import { openLink } from "./next";
+import { nextPage, openLink } from "./next";
 import type { Env } from "./types";
 
 const PERSON = "20000000-0000-4000-8000-000000000001";
@@ -136,22 +136,55 @@ describe("addresses", () => {
     worker.fetch(new Request(`https://app.test${path}`, { method }), assets);
   beforeEach(() => void (seen.length = 0));
 
-  it.each(["/next", "/next/", "/next/open?l=fr", "/next/months/abc"])(
+  it.each(["/next", "/next/", "/next/open?l=fr", "/next/months/abc", "/for/brookie-x7k2m9"])(
     "%s is the new app",
     async (path) => {
       expect((await get(path)).status).toBe(200);
       expect(seen).toEqual(["/next"]);
     },
   );
-  it.each(["/", "/nextdoor", "/client/next/", "/assets/a.js"])("%s is not", async (path) => {
-    await get(path);
-    expect(seen).toEqual([path]);
-  });
+  it.each(["/", "/nextdoor", "/client/next/", "/for", "/for/a/b", "/assets/a.js"])(
+    "%s is not",
+    async (path) => {
+      await get(path);
+      expect(seen).toEqual([path]);
+    },
+  );
   it("the page only answers to being read", async () => {
     expect((await get("/next/", "POST")).status).toBe(405);
   });
   it("the link door is behind /api/", async () => {
     expect((await get("/api/next/open")).status).toBe(405);
     expect((await get("/api/next/other")).status).toBe(404);
+  });
+});
+
+describe("the card under a proposal's link", () => {
+  const assets = {
+    ...env,
+    ASSETS: { fetch: async () => new Response("<head><title>Gecko</title></head>") },
+  } as unknown as Env;
+  const offer = { name: 'Maison "Test"', title: "Our proposal", file: "shelf" };
+  const card = async (agent: string, answer: () => Promise<Response>) => {
+    const ask = vi.fn(answer);
+    const request = new Request("https://client.test/for/maison-test-abc234", {
+      headers: { "user-agent": agent },
+    });
+    const html = await (await nextPage(request, assets, ask as unknown as typeof fetch)).text();
+    return { html, asked: ask.mock.calls.length };
+  };
+  it("says whose it is, to WhatsApp", async () => {
+    const { html } = await card("WhatsApp/2.24", async () => Response.json(offer));
+    expect(html).toContain('og:title" content="Maison &#34;Test&#34; x Gecko"');
+    expect(html).toContain("/offers/shelf/1");
+  });
+  it("a person gets the page at once", async () => {
+    const { html, asked } = await card("Mozilla/5.0", async () => Response.json(offer));
+    expect([html.includes("og:"), asked]).toEqual([false, 0]);
+  });
+  it("a wrong code, or no answer, is still the page", async () => {
+    const wrong = await card("WhatsApp/2", async () => Response.json({}, { status: 400 }));
+    const none = await card("WhatsApp/2", () => Promise.reject(new Error("no")));
+    for (const { html } of [wrong, none]) expect(html).toBe("<head><title>Gecko</title></head>");
   });
 });

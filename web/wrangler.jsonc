@@ -16,7 +16,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/next", "/next/*"],
+    "run_worker_first": ["/api/*", "/next", "/next/*", "/for/*"],
   },
   "vars": {
     "SUPABASE_URL": "https://ryusfpyxozqmsjoirxgm.supabase.co",

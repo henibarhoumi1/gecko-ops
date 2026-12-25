@@ -7,6 +7,7 @@ import type { BackendConfig } from "@/lib/env";
 import { Offline, Refused, reason, type Wire } from "./wire";
 
 const LAST = "gecko-next-who";
+const SHELF = "offers";
 
 /** The real server: Supabase for sign-in, the doors and the live line, and our worker for a client's link. */
 export function supabaseWire(config: BackendConfig): Wire {
@@ -91,6 +92,18 @@ export function supabaseWire(config: BackendConfig): Wire {
     },
     async leave() {
       await db.auth.signOut({ scope: "local" });
+    },
+    async put(path, file) {
+      const { error } = await db.storage
+        .from(SHELF)
+        .upload(path, file, { contentType: file.type, cacheControl: "31536000" });
+      if (!error) return;
+      const status = Number((error as { status?: number }).status ?? 0);
+      throw reason({ status, message: error.message });
+    },
+    async file(path, name) {
+      return db.storage.from(SHELF).getPublicUrl(path, name ? { download: name } : undefined).data
+        .publicUrl;
     },
     hear(topic, news, joined) {
       const line = db

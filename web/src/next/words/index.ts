@@ -70,3 +70,10 @@ export function inviteMessage(lang: Lang, name: string, link: string): string {
     ? `Bonjour ${name}, votre mois avec Gecko est prêt. Tout se passe sur cette page, sans mot de passe :\n${link}`
     : `Hello ${name}, your month with Gecko is ready. Everything happens on this page, no password needed:\n${link}`;
 }
+
+/** The message that carries a proposal. The link stands alone on its line, so it can be pressed. */
+export function offerMessage(lang: Lang, name: string, link: string): string {
+  return lang === "fr"
+    ? `Bonjour, voici notre proposition pour ${name}. Tout est sur cette page, avec la suite si elle vous plaît :\n${link}`
+    : `Hello, here is our proposal for ${name}. It's all on this page, with the next steps if you like it:\n${link}`;
+}

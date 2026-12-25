@@ -4,6 +4,7 @@ import "./app.css";
 import "./write.css";
 import { Store } from "./data/store";
 import { supabaseWire } from "./data/supabaseWire";
+import { codeIn } from "./offer/address";
 import { App } from "./pages/App";
 
 const root = createRoot(document.getElementById("root")!);
@@ -31,7 +32,8 @@ function tryIt() {
 }
 function trying(): boolean {
   const asked = new URLSearchParams(location.search).has("try") || sessionStorage.getItem(TRY);
-  const link = location.pathname === "/next/open" && localStorage.getItem(TRY);
+  const link =
+    (location.pathname === "/next/open" || codeIn(location.pathname)) && localStorage.getItem(TRY);
   if (link && !asked) sessionStorage.setItem(`${TRY}-who`, "");
   if (asked || link) sessionStorage.setItem(TRY, "1");
   return !!(asked || link);

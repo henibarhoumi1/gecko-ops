@@ -17,6 +17,7 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
   const lang = useLang();
   const [win, setWin] = useState<{ what: "month" | "broke"; still: boolean } | null>(null);
   const brand = (id: string) => home.brands.find((b) => b.id === id)?.name ?? "";
+  const yeses = home.offers?.filter((o) => o.yes_at && !o.paid_at).length ?? 0;
   const role = me.role ? w.me.role[me.role] : "";
 
   return (
@@ -33,6 +34,18 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
               <Icon name="months" />
               <span>{w.nav.months}</span>
             </NavLink>
+            {mayRun(me) && (
+              <NavLink to="/sell" className="row">
+                <Icon name="page" />
+                <span>{w.offer.sell}</span>
+                {yeses > 0 && (
+                  <span className="count">
+                    {yeses}
+                    <span className="sr"> {w.offer.yeses}</span>
+                  </span>
+                )}
+              </NavLink>
+            )}
             {home.months.length > 0 && <h2 className="nav-h">{w.nav.running}</h2>}
             {home.months.map((m) => (
               <NavLink key={m.id} to={`/months/${m.id}`} className="row sub">

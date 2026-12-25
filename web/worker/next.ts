@@ -4,13 +4,49 @@ import type { Env } from "./types";
 
 type Ask = typeof fetch;
 
-/** Every address under /next is one page. The app inside reads the rest of the address. */
-export const isNextPage = (path: string) => path === "/next" || path.startsWith("/next/");
+/** Every address under /next, and every proposal (/for/brookie-x7k2m9), is one page. The app inside reads the rest of the address. */
+export const isNextPage = (path: string) =>
+  path === "/next" || path.startsWith("/next/") || /^\/for\/[^/]+\/?$/.test(path);
 
-export function nextPage(request: Request, env: Env): Promise<Response> {
+export async function nextPage(request: Request, env: Env, ask: Ask = fetch): Promise<Response> {
   if (request.method !== "GET" && request.method !== "HEAD")
     throw new HttpError(405, "method_not_allowed");
-  return env.ASSETS.fetch(new Request(new URL("/next", request.url), { headers: request.headers }));
+  const page = await env.ASSETS.fetch(
+    new Request(new URL("/next", request.url), { headers: request.headers }),
+  );
+  const code = /^\/for\/([a-z0-9-]{8,80})\/?$/.exec(new URL(request.url).pathname)?.[1];
+  // Only for the messengers that draw a small card under a link. A person gets the page at once.
+  const draws = /whatsapp|facebookexternalhit|telegram|twitterbot|slackbot|linkedinbot|discord/i;
+  if (!code || !page.ok || !draws.test(request.headers.get("user-agent") ?? "")) return page;
+  return withCard(page, code, env, ask);
+}
+
+/** The card under the link in WhatsApp: whose proposal it is, and its first page. */
+async function withCard(page: Response, code: string, env: Env, ask: Ask): Promise<Response> {
+  const key = env.SUPABASE_ANON_KEY;
+  const offer = (await ask(`${env.SUPABASE_URL}/rest/v1/rpc/lead_offer`, {
+    method: "POST",
+    headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: JSON.stringify({ p_code: code }),
+  })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null)) as { name: string; title?: string; file?: string } | null;
+  if (!offer) return page;
+  const safe = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const tag = (name: string, value?: string) =>
+    value ? `<meta property="og:${name}" content="${safe(value)}" />` : "";
+  const picture =
+    offer.file && `${env.SUPABASE_URL}/storage/v1/object/public/offers/${offer.file}/1`;
+  const card =
+    tag("title", `${offer.name} x Gecko`) +
+    tag("description", offer.title) +
+    tag("site_name", "Gecko Creative Studio") +
+    tag("image", picture);
+  const headers = new Headers(page.headers);
+  for (const old of ["etag", "last-modified", "content-length"]) headers.delete(old);
+  headers.set("cache-control", "no-store");
+  const html = (await page.text()).replace("</head>", () => `${card}</head>`);
+  return new Response(html, { status: 200, headers });
 }
 
 /**

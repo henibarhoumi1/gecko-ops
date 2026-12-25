@@ -103,6 +103,30 @@ export interface Home {
   brands: Brand[];
   months: MonthRow[];
   problems: number | null;
+  /** Only for whoever sells: the founder and the producer. */
+  offers?: Offer[];
+}
+/** A proposal as a link, as Gecko sees it. */
+export interface Offer {
+  id: string;
+  brand: string;
+  name: string;
+  /** The end of its address: "brookie-x7k2m9". */
+  code: string;
+  title: string;
+  lang: "fr" | "en";
+  price: number;
+  deposit: number;
+  /** How they pay. A lead reads it once they said yes. */
+  pay: string;
+  at: string;
+  seen: number;
+  seen_at: string | null;
+  yes_at: string | null;
+  contact: { name: string; phone: string; email: string } | null;
+  paid_at: string | null;
+  month: string | null;
+  closed: boolean;
 }
 export interface Person {
   id: string;
