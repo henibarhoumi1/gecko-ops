@@ -121,7 +121,7 @@ export const fr: Words = {
   },
   person: {
     in: "L’a ouvert",
-    link: (day) => `Lien envoyé, valable jusqu’au ${day}`,
+    link: (day) => `Lien prêt, valable jusqu’au ${day}`,
     noLink: "Le lien a expiré",
     waiting: "Le lien partira au retour du réseau",
     reads: "Lecture seule",
@@ -163,7 +163,7 @@ export const fr: Words = {
     live: "En ligne",
   },
   client: {
-    hello: (name) => `Bonjour ${name}`,
+    hello: (name, brand) => `Bonjour ${name}, voici où en est ${brand}.`,
     emptyTitle: (month) => `${month} commence ici`,
     empty:
       "Gecko prépare vos idées. Vous recevrez un seul message, quand il y aura quelque chose à lire.",
@@ -195,6 +195,11 @@ export const fr: Words = {
     opened: (who) => `${who} a ouvert le lien`,
     you: "Vous",
     undone: "annulé",
+    send: (who) => (who === "Vous" ? "Vous avez envoyé un reel" : `${who} a envoyé un reel`),
+    yes: (who) => (who === "Vous" ? "Vous avez dit oui à un reel" : `${who} a dit oui à un reel`),
+    answer: (who) =>
+      who === "Vous" ? "Vous avez répondu sur un reel" : `${who} a répondu sur un reel`,
+    filmed: (who) => (who === "Vous" ? "Vous avez tourné un reel" : `${who} a tourné un reel`),
     other: (who) => (who === "Vous" ? "Vous avez modifié un reel" : `${who} a modifié un reel`),
   },
   done: {

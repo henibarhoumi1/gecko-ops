@@ -69,7 +69,7 @@ export function overMonth(
             in: false,
             link: { until: "" },
           },
-        ];
+        ].sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
       line("invite", d.name);
     }
     const linked = p.p_what === "link" && people?.find((x) => x.id === p.p_on);

@@ -39,11 +39,13 @@ const SAME = [
 
 describe("days and months", () => {
   const now = new Date(2026, 11, 25, 15, 0);
-  it("a month has its name, with its year when it isn't this one", () => {
+  it("a month has its name, with its year when it could be another one", () => {
     expect(monthName("2026-12", "en", false, now)).toBe("December");
-    expect(monthName("2027-01", "en", false, now)).toBe("January 2027");
-    expect(monthName("2027-02", "fr", false, now)).toBe("Février 2027");
-    expect(monthName("2027-02", "fr", true, now)).toBe("février 2027");
+    expect(monthName("2027-01", "en", false, now)).toBe("January");
+    expect(monthName("2027-02", "fr", false, now)).toBe("Février");
+    expect(monthName("2027-02", "fr", true, now)).toBe("février");
+    expect(monthName("2025-12", "en", false, now)).toBe("December 2025");
+    expect(monthName("2027-12", "fr", true, now)).toBe("décembre 2027");
     expect(monthName("Ramadan", "fr", false, now)).toBe("Ramadan");
   });
   it("the next months cross the year", () => {

@@ -22,7 +22,7 @@ describe.each(LANGS)("a month, in %s", (lang) => {
 
     await v.title(w.month.emptyTitle(monthName(next, lang, true)));
     await v.sees(w.month.empty);
-    await v.sees(w.done.month(`دار الياسمين, ${monthName(next, lang)}`));
+    await v.sees(w.done.month(`دار الياسمين, ${monthName(next, lang, true)}`));
     expect(screen.queryByRole("dialog")).toBeNull();
     await v.settled();
     const here = path().split("/").pop();
@@ -58,7 +58,7 @@ describe.each(LANGS)("a month, in %s", (lang) => {
     await v.store.refresh();
     await v.hand.click(within(box).getByRole("radio", { name: monthName(taken, lang) }));
     await v.press(w.newMonth.go, box);
-    await v.sees(w.newMonth.exists("Maison Lumière", monthName(taken, lang, lang === "fr")));
+    await v.sees(w.newMonth.exists("Maison Lumière", monthName(taken, lang, true)));
     const free = nextMonths(6)[4]!;
     await v.hand.click(within(box).getByRole("radio", { name: monthName(free, lang) }));
     await v.press(w.newMonth.go, box);

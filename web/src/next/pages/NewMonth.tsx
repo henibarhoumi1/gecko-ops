@@ -17,7 +17,10 @@ export function NewMonth({ onClose, still }: { onClose: () => void; still?: bool
   const [brand, setBrand] = useState(home.brands[0]?.id ?? NEW);
   const [name, setName] = useState("");
   // After the middle of a month, people plan the next one.
-  const [month, setMonth] = useState(months[new Date().getDate() > 14 ? 1 : 0]!);
+  const start = new Date().getDate() > 14 ? 1 : 0;
+  const free = months.filter((m) => !home.months.some((x) => x.brand === brand && x.name === m));
+  const [picked, setMonth] = useState("");
+  const month = picked || (free.find((m) => m >= months[start]!) ?? months[start]!);
   const [bad, setBad] = useState("");
 
   function open(e: FormEvent) {
@@ -29,13 +32,13 @@ export function NewMonth({ onClose, still }: { onClose: () => void; still?: bool
     const called = id ? home.brands.find((b) => b.id === id)!.name : typed;
     if (!called) return setBad(w.newMonth.needsBrand);
     if (home.months.some((m) => m.brand === id && m.name === month))
-      return setBad(w.newMonth.exists(called, monthName(month, lang, lang === "fr")));
+      return setBad(w.newMonth.exists(called, monthName(month, lang, true)));
     const at = crypto.randomUUID();
     const to = id ?? crypto.randomUUID();
     const press = store.press("month", at, { brand: to, brand_name: called, name: month });
     onClose();
     void go(`/months/${at}`);
-    store.say("month", `${called}, ${monthName(month, lang)}`, () => {
+    store.say("month", `${called}, ${monthName(month, lang, true)}`, () => {
       store.press("undo", press.id, { month: at, ...(!id && { new_brand: to }) });
       void go("/", { replace: true });
       store.say("undone");

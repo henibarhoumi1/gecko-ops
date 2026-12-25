@@ -148,7 +148,7 @@ function Ready({
               ref={box}
               className="input"
               dir="auto"
-              rows={5}
+              rows={7}
               value={text}
               onChange={(e) => (setText(e.target.value), setCopied(false))}
             />

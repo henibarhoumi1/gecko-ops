@@ -121,7 +121,7 @@ export const en = {
   },
   person: {
     in: "Has opened it",
-    link: (day: string) => `Link sent, works until ${day}`,
+    link: (day: string) => `Link ready, works until ${day}`,
     noLink: "The link expired",
     waiting: "The link goes when the signal is back",
     reads: "Reads only",
@@ -163,7 +163,7 @@ export const en = {
     live: "Online",
   },
   client: {
-    hello: (name: string) => `Hello ${name}`,
+    hello: (name: string, brand: string) => `Hello ${name}, this is where ${brand} stands.`,
     emptyTitle: (month: string) => `${month} starts here`,
     empty: "Gecko is preparing your ideas. You'll get one message when there's something to read.",
     waitingTitle: (n: number) =>
@@ -190,6 +190,10 @@ export const en = {
     opened: (who: string) => `${who} opened the link`,
     you: "You",
     undone: "taken back",
+    send: (who: string) => `${who} sent a reel`,
+    yes: (who: string) => `${who} said yes to a reel`,
+    answer: (who: string) => `${who} answered on a reel`,
+    filmed: (who: string) => `${who} filmed a reel`,
     other: (who: string) => `${who} changed a reel`,
   },
   done: {

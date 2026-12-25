@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Navigate, NavLink, useParams } from "react-router-dom";
+import { Link, Navigate, useParams } from "react-router-dom";
 import type { Month, Reel } from "../data/types";
 import { useApp } from "../base/context";
 import { Button, Icon, Languages, Logo, Menu, Said, Window, isArabic } from "../base/pieces";
@@ -32,14 +32,14 @@ export function ClientMonth() {
         {home.months.length > 1 && (
           <nav aria-label={w.client.months}>
             {home.months.map((m) => (
-              <NavLink
+              <Link
                 key={m.id}
                 to={`/months/${m.id}`}
                 aria-current={m.id === at ? "page" : undefined}
               >
                 {home.brands.length > 1 && <bdi>{brand(m.brand)}, </bdi>}
-                {monthName(m.name, lang)}
-              </NavLink>
+                {monthName(m.name, lang, home.brands.length > 1)}
+              </Link>
             ))}
           </nav>
         )}
@@ -110,7 +110,7 @@ function Inside({ month, name }: { month: Month; name: string }) {
     <>
       <h1 className="h1 big">{waiting ? w.client.waitingTitle(waiting) : w.client.nothingTitle}</h1>
       <p className="lead">
-        <Said>{`${month.brand.name}, ${w.client.hello(name)}`}</Said>
+        <Said>{w.client.hello(name, month.brand.name)}</Said>
       </p>
       <h2 className="h2">{w.client.list(title)}</h2>
       <ul className="list">

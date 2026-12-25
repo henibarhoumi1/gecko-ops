@@ -113,7 +113,7 @@ describe("the live line", () => {
       brand: s.brand,
       name: later,
     });
-    await v.sees(`Maison Lumière, ${monthName(later, lang)}`);
+    await v.sees(`Maison Lumière, ${monthName(later, lang, true)}`);
     expect(reel).toBeTruthy();
   });
 

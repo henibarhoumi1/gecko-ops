@@ -13,12 +13,13 @@ export function useWords(): Words {
 const LOCALE: Record<Lang, string> = { en: "en-GB", fr: "fr-FR" };
 const big = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** "2027-01" is January, with its year when it isn't this one. Any other name stays as somebody wrote it. */
+/** "2027-01" is January, with its year only when it's more than half a year away. Any other name stays as it was written. */
 export function monthName(name: string, lang: Lang, inSentence = false, now = new Date()): string {
   const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(name);
   if (!m) return name;
   const day = new Date(Number(m[1]), Number(m[2]) - 1, 1);
-  const year = day.getFullYear() === now.getFullYear() ? undefined : "numeric";
+  const away = (day.getFullYear() - now.getFullYear()) * 12 + day.getMonth() - now.getMonth();
+  const year = Math.abs(away) > 6 ? "numeric" : undefined;
   const text = new Intl.DateTimeFormat(LOCALE[lang], { month: "long", year }).format(day);
   return inSentence ? text : big(text);
 }

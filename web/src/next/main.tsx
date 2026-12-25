@@ -22,21 +22,27 @@ function start() {
 }
 
 // Previews only (vite.config.ts): the same screens on made-up people, with the whole database inside the page. The live
-// build doesn't contain it.
+// build doesn't contain it. A client's link made in there opens in there too, in whatever tab.
 const TRY = "gecko-next-try";
 function tryIt() {
   sessionStorage.setItem(TRY, "1");
   location.assign("/next/");
 }
-if (
-  __TRY_IT__ &&
-  (sessionStorage.getItem(TRY) || new URLSearchParams(location.search).has("try"))
-) {
-  sessionStorage.setItem(TRY, "1");
+function trying(): boolean {
+  const asked = new URLSearchParams(location.search).has("try") || sessionStorage.getItem(TRY);
+  const link = location.pathname === "/next/open" && localStorage.getItem(TRY);
+  if (link && !asked) sessionStorage.setItem(`${TRY}-who`, "");
+  if (asked || link) sessionStorage.setItem(TRY, "1");
+  return !!(asked || link);
+}
+if (__TRY_IT__ && trying()) {
+  localStorage.setItem(TRY, "1");
+  root.render(<p style={{ padding: 24, font: "14px sans-serif" }}>Opening the made-up studio</p>);
   void import("./lab/tryIt").then(async (lab) => {
     if (new URLSearchParams(location.search).has("again")) await lab.startAgain();
     const store = await lab.tryIt(root, () => {
       sessionStorage.removeItem(TRY);
+      localStorage.removeItem(TRY);
       location.assign("/next/");
     });
     listenForFaults(store);

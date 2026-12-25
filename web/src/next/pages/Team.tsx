@@ -36,7 +36,7 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
             {home.months.length > 0 && <h2 className="nav-h">{w.nav.running}</h2>}
             {home.months.map((m) => (
               <NavLink key={m.id} to={`/months/${m.id}`} className="row sub">
-                <Said>{`${brand(m.brand)}, ${monthName(m.name, lang)}`}</Said>
+                <Said>{`${brand(m.brand)}, ${monthName(m.name, lang, true)}`}</Said>
               </NavLink>
             ))}
           </nav>

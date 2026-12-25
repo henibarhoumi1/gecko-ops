@@ -155,7 +155,9 @@ function People({ month, people }: { month: Month; people: Person[] }) {
   );
 }
 
+/** What stands under a client's name about their link. */
 function PersonRow({ person: p, onLink }: { person: Person; onLink: (still: boolean) => void }) {
+  const { state } = useApp();
   const w = useWords();
   const lang = useLang();
   const live = p.link && (!p.link.until || new Date(p.link.until) > new Date());
@@ -165,7 +167,9 @@ function PersonRow({ person: p, onLink }: { person: Person; onLink: (still: bool
       : w.person.noLink
     : p.link!.until
       ? w.person.link(dayName(p.link!.until, lang))
-      : w.person.waiting;
+      : state.silent
+        ? w.person.waiting
+        : w.saved.saving;
   const limits = [!p.decides && w.person.reads, !p.money && w.person.noMoney].filter(Boolean);
   return (
     <li className="pe">
@@ -191,16 +195,8 @@ function Line({ line }: { line: LogLine }) {
   const lang = useLang();
   const who = line.me ? w.log.you : line.who;
   const name = line.name ?? "";
-  const text =
-    line.what === "month"
-      ? w.log.month(who)
-      : line.what === "invite"
-        ? w.log.invite(who, name)
-        : line.what === "link"
-          ? w.log.link(who, name)
-          : line.what === "opened"
-            ? w.log.opened(who)
-            : w.log.other(who);
+  const said = w.log[line.what as "month"] as ((who: string, name: string) => string) | undefined;
+  const text = (said ?? w.log.other)(who, name);
   return (
     <li className={`ev${line.undone ? " off" : ""}`}>
       <span dir="auto">{text}</span>

@@ -53,7 +53,7 @@ export function Months() {
                       <Link className="mo" to={`/months/${m.id}`}>
                         <b dir="auto" className={isArabic(brand) ? "ar" : undefined}>
                           {brand}
-                          <span>, {monthName(m.name, lang)}</span>
+                          <span>, {monthName(m.name, lang, true)}</span>
                         </b>
                         <span className="rings" aria-hidden="true">
                           {m.reels.map((r) => (
