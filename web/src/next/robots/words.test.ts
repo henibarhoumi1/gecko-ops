@@ -35,6 +35,8 @@ const SAME = [
   "lang.fr",
   "invite.namePlace",
   "invite.message",
+  "leads.stage.won",
+  "claude.open",
 ];
 
 describe("days and months", () => {
