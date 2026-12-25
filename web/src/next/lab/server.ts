@@ -9,6 +9,7 @@ import offers from "../../../../supabase/migrations/202612260005_next_offers.sql
 import cuts from "../../../../supabase/migrations/202612260006_next_cuts.sql?raw";
 import bring from "../../../../supabase/migrations/202612260007_next_bring.sql?raw";
 import leads from "../../../../supabase/migrations/202612260008_next_leads.sql?raw";
+import today from "../../../../supabase/migrations/202612260009_next_today.sql?raw";
 import base from "./base.sql?raw";
 import { fingerprint } from "../data/secret";
 import { Refused, reason } from "../data/wire";
@@ -19,6 +20,8 @@ const CAST: Record<string, string> = {
   p_month: "uuid",
   p_reel: "uuid",
   p_lead: "uuid",
+  p_from: "date",
+  p_to: "date",
   p_user: "uuid",
   p_data: "jsonb",
   p_args: "jsonb",
@@ -41,7 +44,18 @@ export class LabServer {
     );
     if (!rows[0]!.here)
       await db.transaction(async (tx) => {
-        for (const sql of [base, rules, foundation, writing, client, offers, cuts, bring, leads])
+        for (const sql of [
+          base,
+          rules,
+          foundation,
+          writing,
+          client,
+          offers,
+          cuts,
+          bring,
+          leads,
+          today,
+        ])
           await tx.exec(sql);
       });
     return LabServer.#on(db);

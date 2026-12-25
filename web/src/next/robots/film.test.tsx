@@ -156,4 +156,35 @@ describe.each(LANGS)("a video, in %s", (lang) => {
     await again.press(w.bring.open);
     await again.sees(w.bring.none);
   });
+
+  it("a video that came alone finds its script later", async () => {
+    const s = await stage("empty");
+    await oldCampaign(s.server);
+    const v = visit(s.server, { lang, as: PEOPLE.founder });
+    const { w } = v;
+    await v.press(w.bring.open);
+    await v.press(w.bring.go, await v.window(w.bring.title));
+    await waitFor(() => expect(location.pathname).toMatch(/^\/next\/months\//));
+    await v.settled();
+    await s.server.db.query(
+      "update g.reels r set step = 'edit' from g.lines l where l.reel_id = r.id and l.text = 'One bowl, one breath'",
+    );
+    v.close();
+    const again = visit(s.server, { lang, as: PEOPLE.founder, path: location.pathname });
+    const open = await screen.findAllByRole("button", { name: new RegExp(w.cut.open) });
+    await again.hand.click(open[0]!);
+    const win = await again.window("V01");
+    await again.hand.selectOptions(
+      within(win).getByLabelText(w.join.which),
+      "One bowl, one breath",
+    );
+    await again.press(w.join.go, win);
+    await again.sees(w.join.done);
+    await waitFor(async () => expect(await again.page()).not.toContain("title: V01"));
+    expect(
+      await s.count(
+        "from g.versions v join g.lines l on l.reel_id = v.reel_id and l.kind = 'title' where v.what = 'cut' and l.text = 'One bowl, one breath'",
+      ),
+    ).toBe(1);
+  });
 });

@@ -39,7 +39,7 @@ describe.each(LANGS)("a month, in %s", (lang) => {
 
     await v.press(w.done.undo);
     await v.title(w.months.title);
-    expect(path()).toBe("/next");
+    expect(path()).toBe("/next/months");
     await waitFor(() => expect(screen.queryByText(/دار الياسمين/)).toBeNull());
     await v.settled();
     expect(await s.count("from g.months where id = $1 and not gone", [here])).toBe(0);

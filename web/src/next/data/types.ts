@@ -8,6 +8,7 @@ export interface Me {
   name: string;
   side: Side;
   role: Role | null;
+  photo?: string | null;
 }
 export interface Brand {
   id: string;
@@ -137,7 +138,16 @@ export interface Home {
   /** Leads waiting for today. */
   due?: number;
   /** Who works here. Only for the founder. */
-  team?: { id: string; name: string; role: Role; in: boolean; link: { until: string } | null }[];
+  team?: {
+    id: string;
+    name: string;
+    role: Role;
+    in: boolean;
+    link: { until: string } | null;
+    photo?: string | null;
+  }[];
+  /** For a client: who they work with. */
+  host?: { name: string; photo: string | null } | null;
   /** Only for whoever sells: the founder and the producer. */
   offers?: Offer[];
 }

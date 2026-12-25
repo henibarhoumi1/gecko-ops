@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import type { FullReel, Month, Reel, Shoot } from "../data/types";
+import { Face } from "../base/Face";
 import { useApp } from "../base/context";
 import { Button, Icon, Languages, Logo, Menu, Said, Window, isArabic } from "../base/pieces";
 import { writeTo } from "../base/studio";
@@ -77,7 +78,15 @@ export function ClientMonth() {
             <p className="lead">{w.client.none}</p>
           </>
         ) : month ? (
-          <Inside month={month} name={me.name} />
+          <>
+            {home?.host && (
+              <p className="host">
+                <Face name={home.host.name} photo={home.host.photo} />
+                <Said>{w.face.host(home.host.name)}</Said>
+              </p>
+            )}
+            <Inside month={month} name={me.name} />
+          </>
         ) : (
           <NoCopy copy={state.months[at]} />
         )}

@@ -102,9 +102,11 @@ interface Visit {
   wire?: (real: Wire) => Partial<Wire>;
 }
 /** Somebody opens the app in a browser. */
-export function visit(server: LabServer, { lang, as = null, path = "/next/", wire }: Visit) {
+export function visit(server: LabServer, { lang, as = null, path, wire }: Visit) {
   setLang(lang);
-  history.replaceState(null, "", path);
+  // Most tests are about the months. Gecko's first page is the day, and has its own.
+  const team = as && as !== PEOPLE.client && as !== PEOPLE.stranger;
+  history.replaceState(null, "", path ?? (team ? "/next/months" : "/next/"));
   const device = labDevice(server, { user: as });
   const store = new Store(
     { ...device.wire, ...wire?.(device.wire) },

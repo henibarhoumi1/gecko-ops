@@ -5,16 +5,19 @@ import { Bad, Button, Field, Said, Window } from "../base/pieces";
 import { Film, clock, lengthOf, type FilmHandle } from "../base/film";
 import { useLang, useWords, when } from "../words";
 import { useNo } from "./no";
+import { mayRun } from "./Team";
 
 const MOST = 50 * 1024 * 1024;
 
 /** The video of a reel, on Gecko's side: what the client sees, what they said on which second, the next version, the clean files. */
 export function CutWindow({
   reel,
+  all,
   may,
   onClose,
 }: {
   reel: FullReel;
+  all: FullReel[];
   may: boolean;
   onClose: () => void;
 }) {
@@ -86,9 +89,57 @@ export function CutWindow({
             </Button>
           )}
           {may && reel.step === "ready" && <HandOver reel={reel} />}
+          {may && cut && <Join video={reel} all={all} onDone={onClose} />}
         </div>
       </div>
     </Window>
+  );
+}
+
+/** A video that came by itself, without its script. It goes to one that was filmed and has no video yet. */
+function Join({ video, all, onDone }: { video: FullReel; all: FullReel[]; onDone: () => void }) {
+  const { store } = useApp();
+  const w = useWords();
+  const no = useNo();
+  const [to, setTo] = useState("");
+  const [bad, setBad] = useState("");
+  const alone = !video.lines?.some((l) => l.kind !== "title" && l.kind !== "note" && l.text.trim());
+  const free = all.filter(
+    (r) => r.id !== video.id && r.step === "edit" && r.stand === "making" && !r.cut,
+  );
+  if (!alone || !free.length || !mayRun(store.home()?.me)) return null;
+  const join = async () => {
+    const press = store.press("join", to, { video: video.id });
+    try {
+      await press.answer;
+    } catch (e) {
+      return setBad(no(e));
+    }
+    onDone();
+    void store.refresh();
+    store.say("joined", undefined, () => {
+      void store.press("undo", press.id).answer.then(
+        () => store.refresh(),
+        () => {},
+      );
+    });
+  };
+  return (
+    <div className="join">
+      <label className="field">
+        <span>{w.join.which}</span>
+        <select className="input" value={to} onChange={(e) => setTo(e.target.value)}>
+          <option value="">{w.join.none}</option>
+          {free.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.title.trim() || w.month.untitled}
+            </option>
+          ))}
+        </select>
+      </label>
+      {to && <Button onClick={() => void join()}>{w.join.go}</Button>}
+      {bad && <Bad>{bad}</Bad>}
+    </div>
   );
 }
 
