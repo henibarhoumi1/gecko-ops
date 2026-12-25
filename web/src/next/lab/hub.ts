@@ -1,9 +1,10 @@
 import { reason } from "../data/wire";
 import type { Host } from "./device";
+import { SHELF } from "./files";
 import { LabServer } from "./server";
 
 // The number follows the migrations: a studio kept from an older version of the database is left behind.
-const NAME = "gecko-next-try-4";
+const NAME = "gecko-next-try-8";
 
 type Ask = { id: string; what: "call" | "openLink" | "hears"; args: unknown[] };
 type Answer = { id: string; ok?: unknown; no?: { name: string; message: string } };
@@ -82,6 +83,7 @@ export async function joinHub(ready: (server: LabServer) => Promise<void>): Prom
 
 /** Throws the made-up studio away. Only ever this one database, by its own name. */
 export function startAgain(): Promise<void> {
+  void globalThis.caches?.delete(SHELF);
   return new Promise((done) => {
     const gone = indexedDB.deleteDatabase(`/pglite/${NAME}`);
     gone.onsuccess = gone.onerror = gone.onblocked = () => done();

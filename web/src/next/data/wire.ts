@@ -1,7 +1,7 @@
 // How the app talks to the outside. Screens and the outbox only know this shape, so the robots and the try-it mode can stand
 // behind the same screens as the real server.
 
-/** The doors a browser can reach (public.next_* in the database). */
+/** The doors a browser can reach in the database: next_* with a login, lead_* with the code of a proposal. */
 export type Door =
   | "next_home"
   | "next_month"
@@ -11,7 +11,13 @@ export type Door =
   | "next_past"
   | "next_looked"
   | "next_problem"
-  | "next_problems";
+  | "next_problems"
+  | "next_old"
+  | "next_leads"
+  | "next_lead"
+  | "lead_offer"
+  | "lead_seen"
+  | "lead_yes";
 
 export interface Wire {
   /** Asks the database. Throws Refused when the answer is no, Offline when there is no answer. */
@@ -24,6 +30,12 @@ export interface Wire {
   /** A client presses "Open my month": turns the secret of the link into a login on this device. */
   openLink(secret: string): Promise<void>;
   leave(): Promise<void>;
+  /** Puts a file on a shelf: a proposal's pages, or a video. */
+  put(shelf: "offers" | "cuts", path: string, file: Blob): Promise<void>;
+  /** An address for a video ("cuts/..."), good for an hour, if this person may watch it. */
+  watch(file: string): Promise<string>;
+  /** Where a proposal's file can be read. With a name, it is kept under that name instead of shown. */
+  file(path: string, name?: string): Promise<string>;
   /** The live line of one side of a brand. `news` gets a number, `joined` runs each time the line is up again. */
   hear(topic: string, news: (n: number) => void, joined: () => void): () => void;
 }

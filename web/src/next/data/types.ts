@@ -89,6 +89,37 @@ export interface FullReel extends Reel {
   seconds?: number | null;
   job?: string | null;
   code?: string | null;
+  /** The latest version of its video this side may watch. */
+  cut?: Cut | null;
+  /** The clean files. Locked: they are there, and wait for the balance. */
+  final?: { link?: string; locked?: boolean } | null;
+  notes?: CutNote[];
+}
+export interface Cut {
+  v: number;
+  at: string;
+  given: boolean;
+  file: string | null;
+  seconds: number | null;
+  changed: string;
+}
+/** Something said about a video, on a second of it or on the whole. */
+export interface CutNote {
+  id: string;
+  v: number;
+  spot: number | null;
+  text: string;
+  state: "open" | "taken" | "left";
+  who: string;
+  mine: boolean;
+  at: string;
+}
+export interface Payment {
+  id: string;
+  label: string;
+  amount: number;
+  paid_on: string | null;
+  opens: "shoot" | "files" | null;
 }
 export interface MonthRow {
   id: string;
@@ -103,6 +134,34 @@ export interface Home {
   brands: Brand[];
   months: MonthRow[];
   problems: number | null;
+  /** Leads waiting for today. */
+  due?: number;
+  /** Who works here. Only for the founder. */
+  team?: { id: string; name: string; role: Role; in: boolean; link: { until: string } | null }[];
+  /** Only for whoever sells: the founder and the producer. */
+  offers?: Offer[];
+}
+/** A proposal as a link, as Gecko sees it. */
+export interface Offer {
+  id: string;
+  brand: string;
+  name: string;
+  /** The end of its address: "brookie-x7k2m9". */
+  code: string;
+  title: string;
+  lang: "fr" | "en";
+  price: number;
+  deposit: number;
+  /** How they pay. A lead reads it once they said yes. */
+  pay: string;
+  at: string;
+  seen: number;
+  seen_at: string | null;
+  yes_at: string | null;
+  contact: { name: string; phone: string; email: string } | null;
+  paid_at: string | null;
+  month: string | null;
+  closed: boolean;
 }
 export interface Person {
   id: string;
@@ -144,6 +203,8 @@ export interface Month {
   may: boolean;
   more: number;
   shoot?: Shoot | null;
+  /** Only for whoever may see money. */
+  money?: Payment[] | null;
   people: Person[] | null;
   log: LogLine[] | null;
 }

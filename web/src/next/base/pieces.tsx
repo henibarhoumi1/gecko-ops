@@ -35,6 +35,7 @@ export function Logo() {
 const ICONS = {
   months: "M2.75 4.25h10.5v9H2.75zM2.75 7h10.5M5.5 2.5v2.5M10.5 2.5v2.5",
   plus: "M8 3v10M3 8h10",
+  lead: "M2.75 3.5h10.5L9.25 8.5v4.25l-2.5-1.25v-3z",
   x: "M4.25 4.25l7.5 7.5M11.75 4.25l-7.5 7.5",
   page: "M3 4h10M3 8h10M3 12h6.5",
   two: "M2.75 3.5h10.5v9H2.75zM8 3.5v9",

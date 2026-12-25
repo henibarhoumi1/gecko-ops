@@ -12,14 +12,30 @@ import { ClientMonth } from "./ClientMonth";
 import { Months } from "./Months";
 import { OpenLink } from "./OpenLink";
 import { SignIn } from "./SignIn";
+import { Leads } from "./Leads";
+import { Sell } from "./Sell";
 import { Team } from "./Team";
+import { codeIn } from "../offer/address";
 
 // The page to write on is heavy, and a client never needs it. Gecko gets it as soon as the first screen is there.
 const write = () => import("./MonthPage");
 const MonthPage = lazy(() => write().then((m) => ({ default: m.MonthPage })));
+// A lead opens this and nothing else, on a phone. The rest of the app doesn't come with it.
+const OfferPage = lazy(() => import("./OfferPage").then((m) => ({ default: m.OfferPage })));
 
 export function App({ store, tryIt }: { store: Store; tryIt?: () => void }) {
   useEffect(() => store.start(), [store]);
+  const code = codeIn(location.pathname);
+  if (code)
+    return (
+      <StoreContext.Provider value={store}>
+        <Safe store={store}>
+          <Suspense fallback={<Waiting />}>
+            <OfferPage code={code} />
+          </Suspense>
+        </Safe>
+      </StoreContext.Provider>
+    );
   return (
     <StoreContext.Provider value={store}>
       <BrowserRouter basename="/next">
@@ -104,6 +120,8 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
               </Suspense>
             }
           />
+          <Route path="/leads" element={<Leads />} />
+          <Route path="/sell" element={<Sell />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Safe>

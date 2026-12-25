@@ -1,7 +1,7 @@
 // The robots press the real screens. Behind them is the real database code, in the page, and a device that can lose its signal.
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
-import { act, configure, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, configure, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Store } from "../data/store";
 import type { Wire } from "../data/wire";
@@ -62,6 +62,13 @@ export interface Stage extends Empty {
   /** One number out of the database. */
   count(sql: string, args?: unknown[]): Promise<number>;
 }
+// A database is some eighty megabytes. Each one goes when its test is over, after the page that was asking it.
+const used: LabServer[] = [];
+afterEach(async () => {
+  cleanup();
+  await aWhile(0);
+  for (const s of used.splice(0)) await s.db.close().catch(() => {});
+});
 /** A studio of its own for each test. */
 export async function stage(what: "first" | "empty" | "full"): Promise<Stage> {
   const made: { server: LabServer; at: Empty; reels?: Record<string, string> } = await {
@@ -70,6 +77,7 @@ export async function stage(what: "first" | "empty" | "full"): Promise<Stage> {
     full,
   }[what]();
   const server = await made.server.copy();
+  used.push(server);
   return {
     ...made.at,
     reels: made.reels ?? {},

@@ -66,6 +66,7 @@ export function Desk({
   after,
   past,
   aloud,
+  cut,
 }: {
   month: Month;
   two: boolean;
@@ -75,6 +76,7 @@ export function Desk({
   after: ReactNode;
   past: (reel: string) => void;
   aloud: (reel: string) => void;
+  cut: (reel: string) => void;
 }) {
   const { store } = useApp();
   const w = useWords();
@@ -217,8 +219,17 @@ export function Desk({
 
   const value = useMemo<DeskOf | null>(
     () =>
-      desk && { store, month, view: desk.view, state: desk.state, still: !month.may, past, aloud },
-    [store, month, desk, past, aloud],
+      desk && {
+        store,
+        month,
+        view: desk.view,
+        state: desk.state,
+        still: !month.may,
+        past,
+        aloud,
+        cut,
+      },
+    [store, month, desk, past, aloud, cut],
   );
   const around: ReactNode[] = [];
   if (value) {

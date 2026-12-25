@@ -6,6 +6,7 @@ import { Button, Icon, Languages, Logo, Menu, Said, Window, isArabic } from "../
 import { writeTo } from "../base/studio";
 import { NoCopy, OldCopy } from "../base/Trouble";
 import { calendarDay, dayName, monthName, useLang, useWords, type Words } from "../words";
+import { MoneyPart } from "./MoneyPart";
 import { ClientReel } from "./ClientReel";
 import { useTitle } from "./title";
 
@@ -102,8 +103,10 @@ function Inside({ month, name }: { month: Month; name: string }) {
   const title = monthName(month.name, lang);
   const [reading, setReading] = useState<string | null>(null);
   const ready = (r: FullReel) =>
-    r.turn === "client" && r.stand === "sent" && (r.step === "idea" || r.step === "script");
-  const readable = (r: FullReel) => ready(r) || !!r.agreed;
+    r.turn === "client" &&
+    r.stand === "sent" &&
+    (r.step === "idea" || r.step === "script" || (r.step === "edit" && !!r.cut));
+  const readable = (r: FullReel) => ready(r) || !!r.cut || !!r.agreed;
   const go = (id: string | null) => {
     setReading(id);
     document.scrollingElement?.scrollTo?.(0, 0);
@@ -115,7 +118,7 @@ function Inside({ month, name }: { month: Month; name: string }) {
     return (
       <ClientReel
         // A newer version starts a new reading.
-        key={`${reel.id} ${reel.table}`}
+        key={`${reel.id} ${reel.table} ${reel.cut?.v}`}
         month={month}
         reel={reel}
         next={!!next}
@@ -127,6 +130,7 @@ function Inside({ month, name }: { month: Month; name: string }) {
   const around = (
     <>
       {month.shoot && <TheShoot shoot={month.shoot} />}
+      <MoneyPart month={month} />
       <p className="cl-wa">
         <a
           className="btn"

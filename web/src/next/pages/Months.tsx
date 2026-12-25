@@ -4,6 +4,7 @@ import { useApp } from "../base/context";
 import { Button, Ring, Stateful, isArabic, stageOf } from "../base/pieces";
 import { OldCopy, Saved } from "../base/Trouble";
 import { monthName, useLang, useWords } from "../words";
+import { Bring } from "./Bring";
 import { NewMonth } from "./NewMonth";
 import { mayRun } from "./Team";
 import { useTitle } from "./title";
@@ -13,7 +14,7 @@ export function Months() {
   const { store, state } = useApp();
   const w = useWords();
   const lang = useLang();
-  const [win, setWin] = useState<{ still: boolean } | null>(null);
+  const [win, setWin] = useState<{ still: boolean; what?: "bring" } | null>(null);
   const home = store.home()!;
   const may = mayRun(home.me);
   useTitle(w.months.title);
@@ -70,9 +71,20 @@ export function Months() {
               </ul>
             </>
           )}
+          {home.me?.role === "founder" && (
+            <p className="after">
+              <Button
+                look="quiet"
+                onClick={(e) => setWin({ still: e.detail === 0, what: "bring" })}
+              >
+                {w.bring.open}
+              </Button>
+            </p>
+          )}
         </div>
       </main>
-      {win && <NewMonth still={win.still} onClose={() => setWin(null)} />}
+      {win?.what === "bring" && <Bring still={win.still} onClose={() => setWin(null)} />}
+      {win && !win.what && <NewMonth still={win.still} onClose={() => setWin(null)} />}
     </div>
   );
 }
