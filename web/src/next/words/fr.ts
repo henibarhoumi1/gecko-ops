@@ -35,7 +35,7 @@ export const fr: Words = {
     lead: "Vous pourrez y lire, changer et valider les idées, les scripts et les vidéos. Pas de mot de passe, pas de compte à créer.",
     go: "Ouvrir mon mois",
     going: "Ouverture",
-    already: (name) => `Vous êtes connecté ici en tant que ${name}`,
+    already: (name) => `La session de ${name} est ouverte ici`,
     alreadyLead: "Ouvrir ce lien déconnecte cette personne sur cet appareil.",
     anyway: "Ouvrir le lien",
     stay: "Rester où je suis",
