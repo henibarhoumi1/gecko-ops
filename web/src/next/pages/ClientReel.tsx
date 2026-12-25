@@ -33,12 +33,22 @@ export function ClientReel({
   const [picks, setPicks] = useState<string[]>([]);
   const [open, setOpen] = useState<{ id: string; how?: "words" | "note" } | null>(null);
   const [text, setText] = useState("");
-  const may = asks && month.may;
+  // After a yes, and before it is filmed, they may still want something else.
+  const later =
+    !asks &&
+    month.may &&
+    !!reel.agreed &&
+    reel.stand === "making" &&
+    (reel.step === "shoot" || (reel.step === "edit" && reel.kind === "carousel"));
+  const [changing, setChanging] = useState(false);
+  const again = later && changing;
+  const may = (asks && month.may) || again;
 
   const title = page.find((l) => l.kind === "title")?.text ?? reel.title;
   const hooks = page.filter((l) => l.kind === "hook");
   const rest = page.filter((l) => !["title", "idea", "hook"].includes(l.kind));
-  const choose = reel.step === "script" && reel.kind === "reel" && hooks.length > month.hooks;
+  const choose =
+    asks && reel.step === "script" && reel.kind === "reel" && hooks.length > month.hooks;
   const missing = choose ? month.hooks - picks.length : 0;
   const items: Omit<Item, "state">[] = [
     ...Object.entries(edits).map(([line, t]) => ({
@@ -55,8 +65,9 @@ export function ClientReel({
     })),
   ];
   const n = items.length;
-  const say = (what: "yes" | "answer", data: object) => {
-    store.press(what, reel.id, data as Record<string, unknown>, String(reel.table));
+  const say = (what: "yes" | "answer" | "reopen", data: object) => {
+    const seen = what === "reopen" ? undefined : String(reel.table);
+    store.press(what, reel.id, data as Record<string, unknown>, seen);
     store.say("answered");
     onNext();
   };
@@ -180,13 +191,24 @@ export function ClientReel({
         <div className="cr-f">
           {n ? (
             <>
-              <Button look="main" tall onClick={() => say("answer", { items, if_done: true })}>
+              <Button
+                look="main"
+                tall
+                onClick={() => say(again ? "reopen" : "answer", { items, if_done: true })}
+              >
                 {w.yesWith(n)}
               </Button>
-              <Button tall onClick={() => say("answer", { items, if_done: false })}>
+              <Button
+                tall
+                onClick={() => say(again ? "reopen" : "answer", { items, if_done: false })}
+              >
                 {w.again}
               </Button>
             </>
+          ) : again ? (
+            <Button tall onClick={() => setChanging(false)}>
+              {w.keepYes}
+            </Button>
           ) : (
             <Button
               look="main"
@@ -197,12 +219,17 @@ export function ClientReel({
               {reel.kind !== "reel" ? w.yesOther : reel.step === "script" ? w.yesReel : w.yesIdea}
             </Button>
           )}
-          <p className="mt">{!n && missing > 0 ? w.pickMore(missing) : w.tap}</p>
+          <p className="mt">
+            {!n && missing > 0 ? w.pickMore(missing) : again ? w.reopenLead : w.tap}
+          </p>
         </div>
       ) : (
         asks && <p className="mt">{w.only}</p>
       )}
-      {!asks && next && (
+      {later && !changing && (
+        <Button onClick={() => (setChanging(true), setOpen(null))}>{w.reopen}</Button>
+      )}
+      {!asks && !changing && next && (
         <Button look="main" onClick={onNext}>
           {w.next}
         </Button>

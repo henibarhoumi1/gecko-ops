@@ -36,6 +36,18 @@ export function nextMonths(count: number, now = new Date()): string[] {
 export const dayName = (at: string | number, lang: Lang) =>
   new Intl.DateTimeFormat(LOCALE[lang], { day: "numeric", month: "long" }).format(new Date(at));
 
+/** A day from the calendar, "2027-01-20", with its name: it is the same day wherever it is read. */
+export function calendarDay(day: string, lang: Lang): string {
+  const [y, m, d] = day.split("-").map(Number) as [number, number, number];
+  return big(
+    new Intl.DateTimeFormat(LOCALE[lang], {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+    }).format(new Date(y, m - 1, d)),
+  );
+}
+
 /** "at 10:12" today, "yesterday at 18:20", then the day. Written to sit inside a sentence. */
 export function when(at: string | number, lang: Lang, now = new Date()): string {
   const d = new Date(at);

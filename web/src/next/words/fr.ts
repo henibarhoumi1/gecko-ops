@@ -167,6 +167,9 @@ export const fr: Words = {
     live: "En ligne",
   },
   client: {
+    write: "Écrire à Gecko sur WhatsApp",
+    writeText: (brand, month) => `Bonjour Heni, à propos de ${brand}, ${month} : `,
+    yesOn: (day) => `Vous avez dit oui le ${day}`,
     hello: (name, brand) => `Bonjour ${name}, voici où en est ${brand}.`,
     emptyTitle: (month) => `${month} commence ici`,
     empty:
@@ -188,7 +191,32 @@ export const fr: Words = {
     none: "Gecko vous enverra un message dès qu’il le sera.",
   },
 
+  shoot: {
+    title: "Le tournage",
+    none: "Pas encore de date.",
+    set: "Choisir la date",
+    change: "Modifier",
+    day: "Date",
+    at: "Heure",
+    place: "Lieu",
+    placeHint: "L’adresse, ou un nom qu’ils connaissent",
+    ready: "Ce qu’ils préparent",
+    readyHint: "Une chose par ligne. Le client lit cette liste.",
+    save: "Enregistrer",
+    clear: "Retirer la date",
+    needsDay: "Choisissez d’abord une date.",
+    saved: "Le client le voit maintenant.",
+    when: (day, at) => (at ? `${day} à ${at}` : day),
+    forYou: "À préparer",
+  },
+
   log: {
+    shoot: (who) =>
+      who === "Vous" ? "Vous avez changé le tournage" : `${who} a changé le tournage`,
+    reopen: (who) =>
+      who === "Vous"
+        ? "Vous avez demandé un changement après un oui"
+        : `${who} a demandé un changement après un oui`,
     month: (who) => (who === "Vous" ? "Vous avez ouvert ce mois" : `${who} a ouvert ce mois`),
     invite: (who, name) =>
       who === "Vous" ? `Vous avez invité ${name}` : `${who} a invité ${name}`,

@@ -167,6 +167,9 @@ export const en = {
     live: "Online",
   },
   client: {
+    write: "Write to Gecko on WhatsApp",
+    writeText: (brand: string, month: string) => `Hello Heni, about ${brand}, ${month}: `,
+    yesOn: (day: string) => `You said yes on ${day}`,
     hello: (name: string, brand: string) => `Hello ${name}, this is where ${brand} stands.`,
     emptyTitle: (month: string) => `${month} starts here`,
     empty: "Gecko is preparing your ideas. You'll get one message when there's something to read.",
@@ -187,7 +190,28 @@ export const en = {
     none: "Gecko will send you a message when it is.",
   },
 
+  shoot: {
+    title: "The shoot",
+    none: "No day yet.",
+    set: "Choose the day",
+    change: "Change",
+    day: "Day",
+    at: "Time",
+    place: "Place",
+    placeHint: "The address, or a name they know",
+    ready: "What they have ready",
+    readyHint: "One thing on each line. The client reads this list.",
+    save: "Save",
+    clear: "Remove the day",
+    needsDay: "Choose a day first.",
+    saved: "The client sees it now.",
+    when: (day: string, at: string) => (at ? `${day} at ${at}` : day),
+    forYou: "To have ready",
+  },
+
   log: {
+    shoot: (who: string) => `${who} changed the shoot`,
+    reopen: (who: string) => `${who} asked for a change after a yes`,
     month: (who: string) => `${who} opened this month`,
     invite: (who: string, name: string) => `${who} invited ${name}`,
     link: (who: string, name: string) => `${who} made a new link for ${name}`,

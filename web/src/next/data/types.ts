@@ -80,6 +80,8 @@ export interface FullReel extends Reel {
   given: GivenLine[] | null;
   agreed: GivenLine[] | null;
   fixed: number;
+  /** When the yes that covers `agreed` was given. */
+  agreed_at?: string | null;
   items: Item[];
   lines: Line[] | null;
   pos?: string;
@@ -121,6 +123,15 @@ export interface LogLine {
   name: string | null;
   undone: boolean;
 }
+/** When the month is filmed, and what the client has ready for it. */
+export interface Shoot {
+  /** "2027-01-20" */
+  day: string;
+  /** "09:30", or nothing yet. */
+  at: string | null;
+  place: string;
+  ready: string[];
+}
 export interface Month {
   id: string;
   name: string;
@@ -132,6 +143,7 @@ export interface Month {
   /** May this person write, send and say yes here? */
   may: boolean;
   more: number;
+  shoot?: Shoot | null;
   people: Person[] | null;
   log: LogLine[] | null;
 }

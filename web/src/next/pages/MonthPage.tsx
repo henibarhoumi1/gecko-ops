@@ -18,6 +18,7 @@ import { Sync } from "../write/sync";
 import { findReel, schema } from "../write/schema";
 import { Invite } from "./Invite";
 import { mayRun } from "./Team";
+import { ShootPart } from "./ShootPart";
 import { useTitle } from "./title";
 
 const TWO = "gecko-next-two";
@@ -236,6 +237,7 @@ function About({ month }: { month: Month }) {
   const w = useWords();
   return (
     <>
+      <ShootPart month={month} may={mayRun(store.home()?.me)} />
       {mayRun(store.home()?.me) && month.people && <People month={month} people={month.people} />}
       <section>
         <div className="side-h">

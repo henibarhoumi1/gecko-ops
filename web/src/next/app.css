@@ -991,3 +991,49 @@ textarea.input {
     transition: none !important;
   }
 }
+
+/* ---------- the shoot day, on both sides ---------- */
+.sh {
+  display: grid;
+  gap: 2px;
+}
+.sh b {
+  font-weight: 600;
+}
+.sh-when {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.cl-shoot {
+  display: grid;
+  gap: 2px;
+}
+.cl-shoot .day {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: -0.014em;
+}
+.cl-shoot h3 {
+  margin-top: 14px;
+}
+.cl-shoot li {
+  font-size: 15px;
+  line-height: 23px;
+  padding: 5px 0;
+  border-top: 1px solid var(--ln);
+}
+.cl-shoot li:first-child {
+  border: 0;
+}
+.cl-page .re .name .mt {
+  display: block;
+  font-weight: 400;
+}
+.cl-wa {
+  margin-top: 36px;
+}
+.cl-wa .btn {
+  text-decoration: none;
+}

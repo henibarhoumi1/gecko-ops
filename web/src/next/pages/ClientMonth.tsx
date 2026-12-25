@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
-import type { FullReel, Month, Reel } from "../data/types";
+import type { FullReel, Month, Reel, Shoot } from "../data/types";
 import { useApp } from "../base/context";
 import { Button, Icon, Languages, Logo, Menu, Said, Window, isArabic } from "../base/pieces";
+import { writeTo } from "../base/studio";
 import { NoCopy, OldCopy } from "../base/Trouble";
-import { monthName, useLang, useWords, type Words } from "../words";
+import { calendarDay, dayName, monthName, useLang, useWords, type Words } from "../words";
 import { ClientReel } from "./ClientReel";
 import { useTitle } from "./title";
 
@@ -123,11 +124,27 @@ function Inside({ month, name }: { month: Month; name: string }) {
       />
     );
   }
+  const around = (
+    <>
+      {month.shoot && <TheShoot shoot={month.shoot} />}
+      <p className="cl-wa">
+        <a
+          className="btn"
+          href={writeTo(w.client.writeText(month.brand.name, title))}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {w.client.write}
+        </a>
+      </p>
+    </>
+  );
   if (!month.reels.length)
     return (
       <>
         <h1 className="h1 big">{w.client.emptyTitle(title)}</h1>
         <p className="lead">{w.client.empty}</p>
+        {around}
       </>
     );
   return (
@@ -152,6 +169,9 @@ function Inside({ month, name }: { month: Month; name: string }) {
                 className={`name${r.title.trim() ? "" : " none"}${isArabic(r.title) ? " ar" : ""}`}
               >
                 {r.title.trim() || w.month.untitled}
+                {r.agreed && r.agreed_at && (
+                  <span className="mt">{w.client.yesOn(dayName(r.agreed_at, lang))}</span>
+                )}
               </span>
               {readable(r) ? (
                 <button
@@ -175,7 +195,38 @@ function Inside({ month, name }: { month: Month; name: string }) {
           </li>
         )}
       </ul>
+      {around}
     </>
+  );
+}
+
+/** The next date, and what to prepare. Once the day has passed, there is nothing left to prepare. */
+function TheShoot({ shoot }: { shoot: Shoot }) {
+  const w = useWords();
+  const lang = useLang();
+  const now = new Date();
+  const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map((n) => String(n).padStart(2, "0"))
+    .join("-");
+  if (shoot.day < today) return null;
+  return (
+    <section className="cl-shoot">
+      <h2 className="h2">{w.shoot.title}</h2>
+      <p className="day">{w.shoot.when(calendarDay(shoot.day, lang), shoot.at ?? "")}</p>
+      {shoot.place && <Said>{shoot.place}</Said>}
+      {shoot.ready.length > 0 && (
+        <>
+          <h3 className="mt">{w.shoot.forYou}</h3>
+          <ul>
+            {shoot.ready.map((x, i) => (
+              <li key={i}>
+                <Said>{x}</Said>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }
 
