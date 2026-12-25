@@ -42,7 +42,9 @@ export function overMonth(
     const brand = row && home.brands.find((b) => b.id === row.brand);
     if (!row || !brand || !list.some((p) => p.p_what === "month" && p.p_on === id))
       return undefined;
-    m = { id, name: row.name, brand, n: 0, reels: [], more: 0, people: [], log: [] };
+    // A brand the server knows may have people already. This device can't say who, so it says nothing.
+    const people = brand.n > 0 ? null : [];
+    m = { id, name: row.name, brand, n: 0, reels: [], more: 0, people, log: [] };
   }
   let { people, log } = m;
   for (const p of list) {

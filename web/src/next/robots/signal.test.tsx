@@ -25,8 +25,10 @@ describe.each(LANGS)("with and without signal, in %s", (lang) => {
     await newMonth(v, lang);
     await v.sees(v.w.saved.waiting(1));
     expect(await made(s)).toBe(0);
+    expect(screen.queryByText(v.w.month.nobody)).toBeNull(); // Yasmine can, and this device doesn't know it yet
     v.device.signal(true);
     await v.sees(v.w.saved.saved);
+    await v.sees("Yasmine");
     expect(await made(s)).toBe(1);
   });
 
