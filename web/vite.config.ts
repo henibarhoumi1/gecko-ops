@@ -10,9 +10,9 @@ import { defineConfig } from "vitest/config";
 // project instead, which holds fake data only. Both values below are public: the anon key ships to every
 // browser that opens the app.
 const TESTING_BACKEND = {
-  url: "https://arzjqtysedaxktzyoxuf.supabase.co",
+  url: "https://tqfqmywqgzkifjnaszyu.supabase.co",
   anonKey:
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFyempxdHlzZWRheGt0enlveHVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM2NTUxOTksImV4cCI6MjEwOTIzMTE5OX0.pN85_gbvJS7r4IYbjWzVWWy6i2DxlxDaHkEkfBjyhNs",
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRxZnFteXdxZ3praWZqbmFzenl1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgyMjc5ODYsImV4cCI6MjExMzgwMzk4Nn0.5un2D4ywzsYphMI73C6bOwGIlI-7mZdYi7mV0oHoWdY",
 };
 // "release" is the branch the live app builds from (deploy-production moves it after the database is updated).
 const LIVE_BRANCHES = ["main", "release", "production"];

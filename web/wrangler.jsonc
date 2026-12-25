@@ -30,9 +30,9 @@
   // serve (vite.config.ts picks the testing backend for any branch but main). Previews don't run the cron.
   "previews": {
     "vars": {
-      "SUPABASE_URL": "https://arzjqtysedaxktzyoxuf.supabase.co",
+      "SUPABASE_URL": "https://tqfqmywqgzkifjnaszyu.supabase.co",
       "CF_ACCOUNT_ID": "39b689d9db4027a9ec6a5713e2e8bcc0",
-      "SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFyempxdHlzZWRheGt0enlveHVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM2NTUxOTksImV4cCI6MjEwOTIzMTE5OX0.pN85_gbvJS7r4IYbjWzVWWy6i2DxlxDaHkEkfBjyhNs",
+      "SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRxZnFteXdxZ3praWZqbmFzenl1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgyMjc5ODYsImV4cCI6MjExMzgwMzk4Nn0.5un2D4ywzsYphMI73C6bOwGIlI-7mZdYi7mV0oHoWdY",
     },
   },
   // The testing app, gecko-app-testing: built from main with GECKO_BACKEND=testing and deployed with
@@ -42,9 +42,9 @@
     "testing": {
       "name": "gecko-app-testing",
       "vars": {
-        "SUPABASE_URL": "https://arzjqtysedaxktzyoxuf.supabase.co",
+        "SUPABASE_URL": "https://tqfqmywqgzkifjnaszyu.supabase.co",
         "CF_ACCOUNT_ID": "39b689d9db4027a9ec6a5713e2e8bcc0",
-        "SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFyempxdHlzZWRheGt0enlveHVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM2NTUxOTksImV4cCI6MjEwOTIzMTE5OX0.pN85_gbvJS7r4IYbjWzVWWy6i2DxlxDaHkEkfBjyhNs",
+        "SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRxZnFteXdxZ3praWZqbmFzenl1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgyMjc5ODYsImV4cCI6MjExMzgwMzk4Nn0.5un2D4ywzsYphMI73C6bOwGIlI-7mZdYi7mV0oHoWdY",
       },
       "triggers": { "crons": ["29 3 * * *"] },
     },
