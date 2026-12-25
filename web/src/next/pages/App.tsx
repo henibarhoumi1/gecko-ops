@@ -1,19 +1,22 @@
-import { useEffect, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import type { Store } from "../data/store";
 import { StoreContext, useApp } from "../base/context";
-import { Button, Languages, Logo, Stateful } from "../base/pieces";
+import { Button, Languages, Logo, Stateful, Waiting } from "../base/pieces";
 import { NoCopy } from "../base/Trouble";
 import { Notes } from "../base/Notes";
 import { Safe } from "../base/Safe";
 import { useWords } from "../words";
 import { Begin } from "./Begin";
 import { ClientMonth } from "./ClientMonth";
-import { MonthPage } from "./MonthPage";
 import { Months } from "./Months";
 import { OpenLink } from "./OpenLink";
 import { SignIn } from "./SignIn";
 import { Team } from "./Team";
+
+// The page to write on is heavy, and a client never needs it. Gecko gets it as soon as the first screen is there.
+const write = () => import("./MonthPage");
+const MonthPage = lazy(() => write().then((m) => ({ default: m.MonthPage })));
 
 export function App({ store, tryIt }: { store: Store; tryIt?: () => void }) {
   useEffect(() => store.start(), [store]);
@@ -50,6 +53,10 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
   const w = useWords();
   const { pathname } = useLocation();
   const home = store.home();
+  const gecko = home?.me?.side === "gecko";
+  useEffect(() => {
+    if (gecko) void write().catch(() => {});
+  }, [gecko]);
 
   if (state.phase === "starting") return null;
   if (state.phase === "out") return <SignIn tryIt={tryIt} />;
@@ -89,7 +96,14 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
       <Safe store={store} at={pathname}>
         <Routes>
           <Route path="/" element={<Months />} />
-          <Route path="/months/:id" element={<MonthPage />} />
+          <Route
+            path="/months/:id"
+            element={
+              <Suspense fallback={<Waiting />}>
+                <MonthPage />
+              </Suspense>
+            }
+          />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Safe>

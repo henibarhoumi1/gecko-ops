@@ -8,6 +8,8 @@ export type Door =
   | "next_press"
   | "next_type"
   | "next_begin"
+  | "next_past"
+  | "next_looked"
   | "next_problem"
   | "next_problems";
 

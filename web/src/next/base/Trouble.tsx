@@ -56,7 +56,7 @@ export function OldCopy({ copy }: { copy: Copy<unknown> | undefined }) {
 
 /** Saved, saving, or waiting for the signal. */
 export function Saved() {
-  const { state } = useApp();
+  const { state, store } = useApp();
   const w = useWords();
   const off = state.silent || state.home.trouble === "offline";
   const text =
@@ -64,7 +64,7 @@ export function Saved() {
       ? w.saved.waiting(state.waiting)
       : off
         ? w.saved.offline
-        : state.waiting
+        : state.waiting || store.typist.pending.length
           ? w.saved.saving
           : w.saved.saved;
   return (

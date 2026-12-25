@@ -1,15 +1,26 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { TextSelection } from "prosemirror-state";
+import type { Node } from "prosemirror-model";
+import type { EditorView } from "prosemirror-view";
 import type { LogLine, Month, Person, Reel } from "../data/types";
 import { useApp } from "../base/context";
-import { Button, Ring, Stateful, isArabic, stageOf } from "../base/pieces";
+import { Button, Icon, IconButton, Stateful, stageOf } from "../base/pieces";
 import { NoCopy, OldCopy, Saved } from "../base/Trouble";
 import { dayName, monthName, useLang, useWords, whenBig, type Words } from "../words";
+import { Desk, redo, undo } from "../write/Desk";
+import { cursorReel } from "../write/desk";
+import { Day, Design, type Tab } from "../write/Panel";
+import { Past } from "../write/Past";
+import { Start } from "../write/Start";
+import { Sync } from "../write/sync";
+import { findReel, schema } from "../write/schema";
 import { Invite } from "./Invite";
 import { mayRun } from "./Team";
 import { useTitle } from "./title";
 
-/** One month of one brand, as Gecko sees it. */
+const TWO = "gecko-next-two";
+/** One month of one brand, as Gecko sees it: the page everybody writes on, and what surrounds it. */
 export function MonthPage() {
   const { id = "" } = useParams();
   const { store, state } = useApp();
@@ -17,6 +28,11 @@ export function MonthPage() {
   const lang = useLang();
   const go = useNavigate();
   useEffect(() => store.look(id), [store, id]);
+  const [view, setView] = useState<EditorView | null>(null);
+  const [two, setTwo] = useState(() => localStorage.getItem(TWO) === "1");
+  const [tab, setTab] = useState<Tab | null>(null);
+  const [starting, setStarting] = useState<{ still: boolean } | null>(null);
+  const [past, setPast] = useState<string | null>(null);
 
   const month = store.month(id);
   const row = store.home()?.months.find((m) => m.id === id);
@@ -25,6 +41,53 @@ export function MonthPage() {
     month?.brand.name ?? store.home()?.brands.find((b) => b.id === row?.brand)?.name ?? "";
   const title = name ? monthName(name, lang) : "";
   useTitle(title, brand);
+  const some = !!month?.reels.length;
+  const now = tab ?? (some ? "design" : "month");
+  const side = (to: boolean) => {
+    setTwo(to);
+    localStorage.setItem(TWO, to ? "1" : "0");
+  };
+
+  // The first reel of a month opens the page itself. The cursor waits for it, and lands in its name.
+  const first = useRef(false);
+  useEffect(() => {
+    if (!view || !first.current) return;
+    first.current = false;
+    const end = 2 + view.state.doc.child(0).child(0).content.size;
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, end)));
+    setTimeout(() => view.focus());
+  }, [view]);
+  const start = useCallback(
+    (reel: Node) => {
+      setStarting(null);
+      setTab("design");
+      if (view) {
+        const at = findReel(view.state.doc, cursorReel(view.state));
+        const pos = at ? at.pos + at.node.nodeSize : view.state.doc.content.size;
+        const tr = view.state.tr.insert(pos, reel);
+        const end = pos + 2 + reel.child(0).content.size;
+        view.dispatch(tr.setSelection(TextSelection.create(tr.doc, end)).scrollIntoView());
+        // The window gives the cursor back to where it was, and then it comes here.
+        setTimeout(() => view.focus());
+        return;
+      }
+      const sync = new Sync(id, {
+        type: (op) => store.typist.type(op),
+        drop: () => {},
+        restore: () => {},
+      });
+      first.current = true;
+      sync.push(schema.nodes.doc.create(null, reel));
+      store.typist.flush();
+    },
+    [view, store, id],
+  );
+  const add = (
+    <Button onClick={(e) => setStarting({ still: e.detail === 0 })}>
+      <Icon name="plus" />
+      {w.months.add}
+    </Button>
+  );
 
   return (
     <div className="mid">
@@ -42,64 +105,140 @@ export function MonthPage() {
         </span>
         <Saved />
         <span className="sp" />
+        {some && view && (
+          <>
+            <span className="w-two" role="group" aria-label={w.write.toolbar}>
+              <button
+                type="button"
+                aria-pressed={!two}
+                aria-label={w.write.asPage}
+                title={w.write.asPage}
+                onClick={() => side(false)}
+              >
+                <Icon name="page" />
+              </button>
+              <button
+                type="button"
+                aria-pressed={two}
+                aria-label={w.write.asTwo}
+                title={w.write.asTwo}
+                onClick={() => side(true)}
+              >
+                <Icon name="two" />
+              </button>
+            </span>
+            {month.may && (
+              <>
+                <IconButton
+                  icon="undo"
+                  label={w.write.undo}
+                  onClick={() => (undo(view.state, view.dispatch), view.focus())}
+                />
+                <IconButton
+                  icon="redo"
+                  label={w.write.redo}
+                  onClick={() => (redo(view.state, view.dispatch), view.focus())}
+                />
+              </>
+            )}
+          </>
+        )}
+        {month?.may && add}
       </header>
-      {month ? (
-        <Full month={month} title={title} />
-      ) : (
+      {!month ? (
         <main className="page">
           <div className="page-in">
             <NoCopy copy={state.months[id]} back={() => void go("/")} />
           </div>
         </main>
+      ) : (
+        <div className="split">
+          {some ? (
+            <Desk
+              key={id}
+              month={month}
+              two={two}
+              onReady={setView}
+              before={<OldCopy copy={state.months[id]} />}
+              past={setPast}
+              after={past && <Past reel={past} onClose={() => setPast(null)} />}
+              panel={
+                <aside className="side" aria-label={w.month.details}>
+                  <Tabs now={now} set={setTab} />
+                  {now === "design" && <Design />}
+                  {now === "day" && <Day />}
+                  {now === "month" && <About month={month} />}
+                </aside>
+              }
+            />
+          ) : (
+            <>
+              <main className="page">
+                <div className="page-in">
+                  <OldCopy copy={state.months[id]} />
+                  <Stateful
+                    title={w.month.emptyTitle(monthName(month.name, lang, true))}
+                    act={month.may && add}
+                  >
+                    {w.month.empty}
+                  </Stateful>
+                </div>
+              </main>
+              <aside className="side" aria-label={w.month.details}>
+                <About month={month} />
+              </aside>
+            </>
+          )}
+        </div>
+      )}
+      {starting && (
+        <Start still={starting.still} onClose={() => setStarting(null)} onStart={start} />
       )}
     </div>
   );
 }
 
-function Full({ month, title }: { month: Month; title: string }) {
-  const { store, state } = useApp();
-  const w = useWords();
-  const lang = useLang();
-  const may = mayRun(store.home()?.me);
+function Tabs({ now, set }: { now: Tab; set: (t: Tab) => void }) {
+  const w = useWords().write.tabs;
   return (
-    <div className="split">
-      <main className="page">
-        <div className="page-in">
-          <OldCopy copy={state.months[month.id]} />
-          {month.reels.length === 0 ? (
-            <Stateful title={w.month.emptyTitle(monthName(month.name, lang, true))}>
-              {w.month.empty}
-            </Stateful>
-          ) : (
-            <>
-              <h1 className="h1">{title}</h1>
-              <ol className="list" style={{ marginTop: 12 }}>
-                {month.reels.map((r, i) => (
-                  <ReelRow key={r.id} reel={r} n={i + 1} />
-                ))}
-              </ol>
-            </>
-          )}
-        </div>
-      </main>
-      <aside className="side" aria-label={w.month.details}>
-        {may && month.people && <People month={month} people={month.people} />}
-        <section>
-          <div className="side-h">
-            <h2 className="h2">{w.month.log}</h2>
-          </div>
-          {month.log?.length ? (
-            <ul>
-              {month.log.map((l) => (
-                <Line key={l.id} line={l} />
-              ))}
-            </ul>
-          ) : (
-            <p className="mt">{w.month.logEmpty}</p>
-          )}
-        </section>
-      </aside>
+    <div className="w-tabs" role="tablist">
+      {(["design", "day", "month"] as const).map((t) => (
+        <button
+          key={t}
+          type="button"
+          role="tab"
+          aria-selected={t === now}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => set(t)}
+        >
+          {w[t]}
+        </button>
+      ))}
     </div>
+  );
+}
+
+function About({ month }: { month: Month }) {
+  const { store } = useApp();
+  const w = useWords();
+  return (
+    <>
+      {mayRun(store.home()?.me) && month.people && <People month={month} people={month.people} />}
+      <section>
+        <div className="side-h">
+          <h2 className="h2">{w.month.log}</h2>
+        </div>
+        {month.log?.length ? (
+          <ul>
+            {month.log.map((l) => (
+              <Line key={l.id} line={l} />
+            ))}
+          </ul>
+        ) : (
+          <p className="mt">{w.month.logEmpty}</p>
+        )}
+      </section>
+    </>
   );
 }
 
@@ -109,24 +248,6 @@ export const reelWord = (r: Reel, w: Words) => {
     ? w.reel[r.step]
     : w.reel[stage as "draft" | "idea" | "sent" | "back"];
 };
-
-function ReelRow({ reel, n }: { reel: Reel; n: number }) {
-  const w = useWords();
-  const stage = stageOf(reel);
-  const title = reel.title.trim();
-  return (
-    <li className="re">
-      <span className="no">{n}</span>
-      <span dir="auto" className={`name${title ? "" : " none"}${isArabic(title) ? " ar" : ""}`}>
-        {title || w.month.untitled}
-      </span>
-      <span className={`where${stage === "back" ? " now" : ""}`}>
-        {reelWord(reel, w)}
-        <Ring stage={stage} />
-      </span>
-    </li>
-  );
-}
 
 function People({ month, people }: { month: Month; people: Person[] }) {
   const w = useWords();

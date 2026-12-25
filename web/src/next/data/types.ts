@@ -25,6 +25,67 @@ export interface Reel {
   scope: "idea" | "all" | null;
   since: string;
 }
+export type Kind =
+  | "title"
+  | "idea"
+  | "hook"
+  | "see"
+  | "say"
+  | "sound"
+  | "screen"
+  | "slide"
+  | "caption"
+  | "note";
+/** What was given to the other side: words and nothing around them. */
+export interface GivenLine {
+  id: string;
+  kind: Kind;
+  text: string;
+}
+/** What stands beside a line: the shot, who, where, what to bring. Gecko's alone. */
+export interface About {
+  beat?: string;
+  dir?: string;
+  size?: string;
+  lens?: number;
+  cam?: string;
+  light?: string;
+  sec?: number;
+  nice?: boolean;
+  where?: string;
+  who?: string[];
+  bring?: string[];
+  alts?: string[];
+}
+export interface Line extends GivenLine {
+  about: About;
+  pos: string;
+  rev: number;
+  /** Somebody else's words on this line, typed at the same time. Kept until looked at. */
+  also?: { n: number; text: string }[] | null;
+}
+export interface Item {
+  id: string;
+  line: string | null;
+  kind: "words" | "note";
+  text: string;
+  state: "open" | "taken" | "left";
+}
+/** A reel on its month's page. `lines` only for the side that holds the pen. */
+export interface FullReel extends Reel {
+  table: number | null;
+  if_done: boolean;
+  given: GivenLine[] | null;
+  agreed: GivenLine[] | null;
+  fixed: number;
+  items: Item[];
+  lines: Line[] | null;
+  pos?: string;
+  format?: string | null;
+  seconds?: number | null;
+  job?: string | null;
+  code?: string | null;
+}
 export interface MonthRow {
   id: string;
   brand: string;
@@ -63,7 +124,11 @@ export interface Month {
   name: string;
   brand: { id: string; name: string };
   n: number;
-  reels: Reel[];
+  reels: FullReel[];
+  /** How many hooks of each reel get filmed. */
+  hooks: number;
+  /** May this person write, send and say yes here? */
+  may: boolean;
   more: number;
   people: Person[] | null;
   log: LogLine[] | null;

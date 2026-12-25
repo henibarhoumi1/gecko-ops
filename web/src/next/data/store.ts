@@ -59,7 +59,11 @@ export class Store {
   #trail: { what: string; at: number }[] = [];
   #offs: (() => void)[] = [];
   #turn: Promise<void> = Promise.resolve();
-  readonly typist = new Typist((ops) => this.#hand(ops));
+  readonly typist = new Typist(
+    (ops) => this.#hand(ops),
+    600,
+    () => this.#set({}), // "Saved" stops being true with the first letter
+  );
 
   constructor(
     readonly wire: Wire,
@@ -95,7 +99,7 @@ export class Store {
   }
   month(id: string): Month | undefined {
     const h = this.home();
-    return h && overMonth(this.#state.months[id]?.value, h, id, this.#onTop());
+    return h && overMonth(this.#state.months[id]?.value, h, id, this.#onTop(), this.typist.pending);
   }
 
   // ---------- starting and leaving ----------
@@ -117,6 +121,7 @@ export class Store {
     );
     void this.wire.who().then((id) => this.#become(id));
     return () => {
+      this.typist.flush();
       this.#offs.splice(0).forEach((f) => f());
       this.#close();
     };
@@ -335,6 +340,18 @@ export class Store {
   }
   async begin(name: string): Promise<void> {
     await this.wire.call("next_begin", { p_name: name });
+    await this.refresh();
+  }
+
+  /**
+   * A page broke, and somebody tries again. If what broke it was a copy kept here, trying again with the same copy would break
+   * it again: the copies go, and come fresh. Without signal they stay, because they are all there is. What waits always stays.
+   */
+  async fresh(): Promise<void> {
+    if (this.#state.silent || this.#state.home.trouble === "offline") return;
+    this.typist.flush();
+    await this.#shelf?.forget().catch(() => {});
+    this.#set({ months: {} });
     await this.refresh();
   }
 

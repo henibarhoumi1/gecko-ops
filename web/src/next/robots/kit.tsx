@@ -1,14 +1,17 @@
 // The robots press the real screens. Behind them is the real database code, in the page, and a device that can lose its signal.
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
-import { configure, render, screen, waitFor, within } from "@testing-library/react";
+import { act, configure, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Store } from "../data/store";
 import type { Wire } from "../data/wire";
 import { labDevice } from "../lab/device";
 import { PEOPLE, doing, emptyMonth, fullMonth, newStudio, type Doing } from "../lab/people";
 import { LabServer } from "../lab/server";
+import { TextSelection } from "prosemirror-state";
+import { editors } from "../write/desk";
 import { App } from "../pages/App";
+import "../pages/MonthPage"; // it comes by itself in a browser; here it is ready, so no test waits for a download
 import { WORDS, setLang, type Lang } from "../words";
 
 export { PEOPLE };
@@ -21,6 +24,9 @@ export const LANGS: Lang[] = ["en", "fr"];
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
   this.setAttribute("open", "");
 };
+// Nor does it know where anything is. The page asks when it scrolls to the cursor.
+Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();
 HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
   this.removeAttribute("open");
 };
@@ -48,6 +54,8 @@ function once<T>(make: () => Promise<T>) {
 }
 
 export interface Stage extends Empty {
+  /** The reels of a full month. */
+  reels: Record<string, string>;
   server: LabServer;
   doing: Doing;
   /** One number out of the database. */
@@ -55,10 +63,15 @@ export interface Stage extends Empty {
 }
 /** A studio of its own for each test. */
 export async function stage(what: "first" | "empty" | "full"): Promise<Stage> {
-  const made = await { first, empty, full }[what]();
+  const made: { server: LabServer; at: Empty; reels?: Record<string, string> } = await {
+    first,
+    empty,
+    full,
+  }[what]();
   const server = await made.server.copy();
   return {
     ...made.at,
+    reels: made.reels ?? {},
     server,
     doing: doing(server),
     async count(sql, args = []) {
@@ -109,11 +122,66 @@ export function visit(server: LabServer, { lang, as = null, path = "/next/", wir
       expect(await screen.findByText(text)).toBeInTheDocument(),
     title: async (text: string | RegExp) =>
       expect(await screen.findByRole("heading", { name: text })).toBeInTheDocument(),
+    /** A reel on the page, by its name. */
+    reel: async (name: string | RegExp) => {
+      const title = await screen.findByRole("heading", { level: 3, name });
+      return title.closest<HTMLElement>("[data-reel]")!;
+    },
+    /** Puts the cursor at the end of a line, or of a title. */
+    async cursor(text: string, reel?: string) {
+      const view = await pen();
+      let at = -1;
+      view.state.doc.descendants((n, pos) => {
+        if (n.type.name === "reel") return !reel || n.attrs.id === reel;
+        if (n.isTextblock && n.textContent === text) at = pos + 1 + n.content.size;
+        return true;
+      });
+      expect(at, text).toBeGreaterThan(0);
+      act(() =>
+        view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at))),
+      );
+    },
+    /** Writes where the cursor is. Words, and keys in braces: {Enter}, {Tab}, {Ctrl z}. */
+    async write(text: string) {
+      const view = await pen();
+      for (const bit of text.match(/\{[^}]+\}|[^{]+/g) ?? [])
+        act(() => {
+          if (!bit.startsWith("{"))
+            return view.dispatch(view.state.tr.insertText(bit).scrollIntoView());
+          const [key, ...held] = bit.slice(1, -1).split(" ").reverse() as [string, ...string[]];
+          const e = new KeyboardEvent("keydown", {
+            key,
+            ctrlKey: held.includes("Ctrl"),
+            shiftKey: held.includes("Shift"),
+            altKey: held.includes("Alt"),
+          });
+          const done = view.someProp("handleKeyDown", (f) => f(view, e));
+          expect(done, bit).toBe(true);
+        });
+    },
+    /** The page as it stands: every line with its kind. */
+    async page() {
+      const view = await pen();
+      const out: string[] = [];
+      view.state.doc.descendants((n) => {
+        if (n.isTextblock) out.push(`${(n.attrs.kind as string) ?? "title"}: ${n.textContent}`);
+        return !n.isTextblock;
+      });
+      return out;
+    },
     window: (name: string | RegExp) => screen.findByRole("dialog", { name }),
     /** Everything on this device has reached the server. */
-    settled: () => waitFor(() => expect(store.get()).toMatchObject({ waiting: 0, silent: false })),
+    settled: () =>
+      waitFor(() => {
+        expect(store.typist.pending).toEqual([]);
+        expect(store.get()).toMatchObject({ waiting: 0, silent: false });
+      }),
   };
 }
+const pen = async () => {
+  const page = await screen.findByRole("textbox", { name: /The page|La page/ });
+  return editors.get(page)!;
+};
 export const path = () => location.pathname + location.search + location.hash;
 /** Gives everything that was going to happen the time to happen, to be sure that nothing did. */
 export const aWhile = (ms = 80) => new Promise((go) => setTimeout(go, ms));

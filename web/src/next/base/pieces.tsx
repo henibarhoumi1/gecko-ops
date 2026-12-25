@@ -36,6 +36,10 @@ const ICONS = {
   months: "M2.75 4.25h10.5v9H2.75zM2.75 7h10.5M5.5 2.5v2.5M10.5 2.5v2.5",
   plus: "M8 3v10M3 8h10",
   x: "M4.25 4.25l7.5 7.5M11.75 4.25l-7.5 7.5",
+  page: "M3 4h10M3 8h10M3 12h6.5",
+  two: "M2.75 3.5h10.5v9H2.75zM8 3.5v9",
+  undo: "M5.75 3.5 2.75 6.5l3 3M2.75 6.5h6.75a3.25 3.25 0 0 1 0 6.5H7.5",
+  redo: "M10.25 3.5l3 3-3 3M13.25 6.5H6.5a3.25 3.25 0 0 0 0 6.5h2",
   check: "M3.5 8.4l3 3 6-6.8",
   out: "M9.5 2.75h-6v10.5h6M7 8h6.5M11 5.5 13.5 8 11 10.5",
   broke: "M8 2.75 14 13H2zM8 6.75v2.75M8 11.4v.1",
@@ -218,12 +222,14 @@ export function Window({
   onClose,
   children,
   still,
+  wide,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   /** Opened from the keyboard: nothing moves. */
   still?: boolean;
+  wide?: boolean;
 }) {
   const box = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -245,7 +251,7 @@ export function Window({
   return (
     <dialog
       ref={box}
-      className={`win${still ? " still" : ""}`}
+      className={`win${still ? " still" : ""}${wide ? " wide" : ""}`}
       aria-labelledby={id}
       onCancel={(e) => {
         e.preventDefault();

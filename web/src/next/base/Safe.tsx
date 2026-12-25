@@ -20,7 +20,11 @@ export class Safe extends Component<
   }
   render() {
     if (!this.state.broke) return this.props.children;
-    return <Broke again={() => this.setState({ broke: false })} />;
+    return (
+      <Broke
+        again={() => void this.props.store.fresh().then(() => this.setState({ broke: false }))}
+      />
+    );
   }
 }
 

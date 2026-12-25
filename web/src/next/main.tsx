@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { readBackendConfig } from "@/lib/env";
 import "./app.css";
+import "./write.css";
 import { Store } from "./data/store";
 import { supabaseWire } from "./data/supabaseWire";
 import { App } from "./pages/App";

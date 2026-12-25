@@ -1,5 +1,7 @@
 // Every word of the app, in English. French sits beside it with the same keys, and the types refuse a missing one.
 
+import { readEn, writeEn } from "./write";
+
 const reels = (n: number) => `${n} ${n === 1 ? "reel" : "reels"}`;
 
 export const en = {
@@ -91,6 +93,7 @@ export const en = {
   },
 
   months: {
+    add: "New reel",
     title: "Months",
     new: "New month",
     emptyTitle: "No month yet",
@@ -203,6 +206,9 @@ export const en = {
     undone: "Taken back.",
     close: "Close",
   },
+
+  write: writeEn,
+  read: readEn,
 
   problems: {
     title: "What broke",

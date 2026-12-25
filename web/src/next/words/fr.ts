@@ -1,3 +1,4 @@
+import { readFr, writeFr } from "./write";
 import type { Words } from "./en";
 
 const reels = (n: number) => `${n} ${n <= 1 ? "reel" : "reels"}`;
@@ -92,6 +93,7 @@ export const fr: Words = {
   },
 
   months: {
+    add: "Nouveau reel",
     title: "Mois",
     new: "Nouveau mois",
     emptyTitle: "Aucun mois pour l’instant",
@@ -210,6 +212,9 @@ export const fr: Words = {
     undone: "C’est annulé.",
     close: "Fermer",
   },
+
+  write: writeFr,
+  read: readFr,
 
   problems: {
     title: "Ce qui a cassé",

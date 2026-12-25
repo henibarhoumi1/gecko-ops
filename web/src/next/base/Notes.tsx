@@ -28,6 +28,10 @@ export function Notes() {
   const words = (n: Note) => {
     if (n.kind === "refused") return w.no[n.what as keyof typeof w.no] ?? w.no.broken;
     if (n.what === "month") return w.done.month(n.name ?? "");
+    if (n.what === "aside") return w.write.done.aside(n.name ?? "");
+    if (n.what === "restored") return w.write.done.back;
+    if (n.what === "needs_content") return w.no.needs_content;
+    if (n.what === "answered") return w.read.thanks;
     return w.done.undone;
   };
   const drop = (id: string) => setNotes((all) => all.filter((n) => n.id !== id));

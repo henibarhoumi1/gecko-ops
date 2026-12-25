@@ -22,10 +22,12 @@ export class Typist {
   constructor(
     private hand: (ops: Op[]) => void,
     private wait = 600,
+    private began: () => void = () => {},
   ) {}
 
   type(op: Op): void {
     const key = op.line ?? `reel ${op.reel}`;
+    const first = !this.#ops.size;
     const before = this.#ops.get(key);
     const about = before?.about || op.about ? { ...before?.about, ...op.about } : undefined;
     this.#ops.delete(key); // the last line touched goes last
@@ -37,16 +39,23 @@ export class Typist {
     });
     clearTimeout(this.#timer);
     this.#timer = setTimeout(() => this.flush(), this.wait);
+    if (first) this.began();
+  }
+
+  /** Typed, and not handed over yet. A new line needs its reel to be there first. */
+  get pending(): Op[] {
+    return [...this.#ops.values()].sort(
+      (a, b) => Number(a.line !== undefined) - Number(b.line !== undefined),
+    );
   }
 
   /** Now: before a press, and when the page goes away. */
   flush(): void {
     clearTimeout(this.#timer);
     if (!this.#ops.size) return;
-    const ops = [...this.#ops.values()];
+    const ops = this.pending;
     this.#ops.clear();
-    // A new line needs its reel to be there first. One write holds 500 changes at most.
-    ops.sort((a, b) => Number(a.line !== undefined) - Number(b.line !== undefined));
+    // One write holds 500 changes at most.
     for (let i = 0; i < ops.length; i += 500) this.hand(ops.slice(i, i + 500));
   }
 }

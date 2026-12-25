@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
-import type { Month, Reel } from "../data/types";
+import type { FullReel, Month, Reel } from "../data/types";
 import { useApp } from "../base/context";
 import { Button, Icon, Languages, Logo, Menu, Said, Window, isArabic } from "../base/pieces";
 import { NoCopy, OldCopy } from "../base/Trouble";
 import { monthName, useLang, useWords, type Words } from "../words";
+import { ClientReel } from "./ClientReel";
 import { useTitle } from "./title";
 
 /** A client's month: what needs their yes first, then the month as a list, in plain words. */
@@ -98,7 +99,30 @@ function Inside({ month, name }: { month: Month; name: string }) {
   const w = useWords();
   const lang = useLang();
   const title = monthName(month.name, lang);
+  const [reading, setReading] = useState<string | null>(null);
+  const ready = (r: FullReel) =>
+    r.turn === "client" && r.stand === "sent" && (r.step === "idea" || r.step === "script");
+  const readable = (r: FullReel) => ready(r) || !!r.agreed;
+  const go = (id: string | null) => {
+    setReading(id);
+    document.scrollingElement?.scrollTo?.(0, 0);
+  };
   const waiting = month.reels.filter((r) => r.turn === "client").length;
+  const reel = month.reels.find((r) => r.id === reading && readable(r));
+  if (reel) {
+    const next = month.reels.find((r) => r.id !== reel.id && ready(r));
+    return (
+      <ClientReel
+        // A newer version starts a new reading.
+        key={`${reel.id} ${reel.table}`}
+        month={month}
+        reel={reel}
+        next={!!next}
+        onBack={() => go(null)}
+        onNext={() => go(next?.id ?? null)}
+      />
+    );
+  }
   if (!month.reels.length)
     return (
       <>
@@ -112,6 +136,11 @@ function Inside({ month, name }: { month: Month; name: string }) {
       <p className="lead">
         <Said>{w.client.hello(name, month.brand.name)}</Said>
       </p>
+      {month.reels.some(ready) && (
+        <Button look="main" tall className="cl-go" onClick={() => go(month.reels.find(ready)!.id)}>
+          {w.read.open}
+        </Button>
+      )}
       <h2 className="h2">{w.client.list(title)}</h2>
       <ul className="list">
         {month.reels.map((r) => {
@@ -124,7 +153,18 @@ function Inside({ month, name }: { month: Month; name: string }) {
               >
                 {r.title.trim() || w.month.untitled}
               </span>
-              <span className={`where${mine ? " now" : ""}`}>{clientWord(r, w)}</span>
+              {readable(r) ? (
+                <button
+                  type="button"
+                  className={`where${mine ? " now" : ""}`}
+                  aria-label={`${clientWord(r, w)}, ${r.title}`}
+                  onClick={() => go(r.id)}
+                >
+                  {clientWord(r, w)}
+                </button>
+              ) : (
+                <span className={`where${mine ? " now" : ""}`}>{clientWord(r, w)}</span>
+              )}
             </li>
           );
         })}
