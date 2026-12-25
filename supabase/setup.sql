@@ -13823,3 +13823,802 @@ as $$
         or length(e.value #>> '{}') > 600
     )
 $$;
+
+-- ==== 202612260001_next_rules.sql ====
+-- The new Gecko app, part 1 of 2: the rules.
+-- A new schema, g, beside everything the live app uses. It only adds. Nothing in public changes.
+-- The same rules are written a second time in supabase/tests/next/test_rules.py, and the two must agree on every press.
+
+-- GECKO, the rules of the new system, second version. 22 December 2026.
+-- Written as a specification that runs, and applied as it is.
+--
+-- 1. A reel is one row from idea to result. Its idea and its script are lines on the same page.
+-- 2. A line has its own id. Notes, changes, shots and history hang on that id, never on a line number.
+-- 3. Typing (g.write) never moves a reel. Only a press (g.act) does, and it leaves one line in the log.
+-- 4. The other side sees what was given to them, exactly as it was given, and nothing else.
+-- 5. It is always exactly one side's move. Nobody types whose: it follows from the row.
+-- 6. A month is a box of reels with its own price, payments and gates.
+-- 7. The same press, or the same typing, sent twice changes nothing the second time.
+
+create schema g;
+
+-- ---------- who ----------
+create table g.people (
+  id uuid primary key default gen_random_uuid(), user_id uuid unique,
+  name text not null check (length(trim(name)) between 1 and 120),
+  side text not null check (side in ('gecko', 'client')),
+  role text check (role in ('founder', 'producer', 'editor')),
+  check ((side = 'gecko') = (role is not null))
+);
+create table g.brands (id uuid primary key default gen_random_uuid(), name text not null check (length(trim(name)) between 1 and 160));
+-- A client's chair at a brand: may they decide, may they see money. An editor's chair gives them the brand to cut.
+create table g.seats (person_id uuid not null references g.people(id), brand_id uuid not null references g.brands(id),
+  decides boolean not null default true, money boolean not null default true, primary key (person_id, brand_id));
+
+-- ---------- the month, its money, its gates ----------
+create table g.months (
+  id uuid primary key default gen_random_uuid(), brand_id uuid not null references g.brands(id), name text not null,
+  price numeric(12, 3) not null default 0 check (price >= 0),
+  hooks int not null default 2 check (hooks between 1 and 3),    -- how many hooks of each reel get filmed
+  rounds int not null default 1 check (rounds between 0 and 9),
+  writer text not null default 'gecko' check (writer in ('gecko', 'client'))  -- some clients write their own scripts
+);
+create table g.money (
+  id uuid primary key default gen_random_uuid(), month_id uuid not null references g.months(id),
+  dir text not null check (dir in ('in', 'out')), label text not null, amount numeric(12, 3) not null check (amount >= 0),
+  opens text check (opens in ('shoot', 'files')),   -- what this payment opens, for this month only
+  paid_on date, opened_anyway text, check (opens is null or dir = 'in')
+);
+create function g.gate_open(p_month uuid, p_gate text) returns boolean language sql stable set search_path = '' as $$
+  select not exists (select 1 from g.money m where m.month_id = p_month and m.opens = p_gate and m.paid_on is null and m.opened_anyway is null)
+$$;
+
+-- ---------- the reel ----------
+create table g.road (kind text, pos int, step text, primary key (kind, pos), unique (kind, step));
+insert into g.road values
+  ('reel', 1, 'idea'), ('reel', 2, 'script'), ('reel', 3, 'shoot'), ('reel', 4, 'edit'), ('reel', 5, 'ready'), ('reel', 6, 'live'),
+  ('carousel', 1, 'idea'), ('carousel', 2, 'script'), ('carousel', 3, 'edit'), ('carousel', 4, 'ready'), ('carousel', 5, 'live'),
+  ('photos', 1, 'idea'), ('photos', 2, 'shoot'), ('photos', 3, 'edit'), ('photos', 4, 'ready'), ('photos', 5, 'live');
+create table g.reels (
+  id uuid primary key, month_id uuid not null references g.months(id), brand_id uuid not null references g.brands(id),
+  kind text not null default 'reel' check (kind in ('reel', 'carousel', 'photos')),
+  pos text collate "C" not null default 'm',                -- its place in the month
+  format text, seconds int check (seconds between 1 and 600), job text, code text,  -- the format it started from (or none), its length, what it's for, its WhatsApp word
+  step text not null default 'idea', stand text not null default 'making' check (stand in ('making', 'sent', 'change')),
+  maker text not null default 'gecko' check (maker in ('gecko', 'client')),
+  on_table int,                                             -- the version the other side is reading, or has answered
+  scope text check (scope in ('idea', 'all')),              -- only the idea, or the idea with its script
+  if_done boolean not null default false,                   -- they said "yes, with my changes"
+  ok jsonb not null default '{}',                           -- the version each yes covers
+  rounds_used int not null default 0,
+  editor_id uuid references g.people(id), with_id uuid references g.people(id),  -- inside Gecko: whose hands it's in
+  gone boolean not null default false, since timestamptz not null default now(),
+  foreign key (kind, step) references g.road(kind, step)
+);
+-- The page. Plain text, one row a line. What surrounds the words sits beside them, never inside: the beat, the shot
+-- (size, lens, camera, light, seconds, nice to have, a still), who, where, what to bring. That part is Gecko's alone. Changing it is never a change of words.
+create table g.lines (
+  id uuid primary key, reel_id uuid not null references g.reels(id),
+  kind text not null check (kind in ('title', 'idea', 'hook', 'see', 'say', 'sound', 'screen', 'slide', 'caption', 'note')),
+  text text not null default '' check (length(text) <= 20000), about jsonb not null default '{}' check (jsonb_typeof(about) = 'object' and length(about::text) <= 6000),
+  pos text collate "C" not null default 'm', gone boolean not null default false,
+  rev int not null default 1, text_rev int not null default 1,  -- text_rev: when the words last changed
+  by_id uuid not null references g.people(id), at timestamptz not null default clock_timestamp()
+);
+create unique index on g.lines (reel_id) where kind = 'title';
+create index on g.lines (reel_id, pos);
+-- Words that were replaced. clash: two people changed the same line at once, and this is the other one's, waiting to be looked at.
+create table g.line_log (n bigint generated always as identity primary key, line_id uuid not null references g.lines(id), text text not null,
+  by_id uuid not null references g.people(id), at timestamptz not null, clash boolean not null default false, looked boolean not null default false);
+create index on g.line_log (line_id, n);
+create table g.writes (id uuid primary key, person_id uuid not null references g.people(id), at timestamptz not null default clock_timestamp());
+
+-- What was given to the other side. words: the page. cut: a video. final: the files.
+create table g.versions (
+  reel_id uuid not null references g.reels(id), what text not null check (what in ('words', 'cut', 'final')), v int not null,
+  scope text, content jsonb not null, side text not null, by_id uuid not null references g.people(id), at timestamptz not null default clock_timestamp(),
+  given boolean not null default false,   -- the other side may open it. Taking it back makes this false again
+  kept_yes boolean not null default false,-- changed after a yes, and somebody at Gecko kept that yes. The client sees it
+  primary key (reel_id, what, v)
+);
+-- One thing asked: other words for a line, or a note on a line, on a second of a cut, or on the whole.
+create table g.items (
+  id uuid primary key, reel_id uuid not null references g.reels(id), what text not null, v int not null,
+  line_id uuid, spot numeric, kind text not null check (kind in ('words', 'note')), text text not null check (length(trim(text)) > 0),
+  by_id uuid not null references g.people(id), at timestamptz not null default clock_timestamp(),
+  state text not null default 'open' check (state in ('open', 'taken', 'left', 'withdrawn')), reply text
+);
+create index on g.items (reel_id, what, v);
+
+create function g.turn(r g.reels) returns text language sql immutable set search_path = '' as $$
+  select case when r.gone or r.step = 'live' then 'nobody'
+              when r.stand = 'sent' then case r.maker when 'gecko' then 'client' else 'gecko' end else r.maker end
+$$;
+create function g.what(p_step text) returns text language sql immutable set search_path = '' as $$
+  select case when p_step in ('idea', 'script') then 'words' when p_step = 'edit' then 'cut' when p_step = 'ready' then 'final' end
+$$;
+-- Who holds the pen: the side that writes, until there's a yes. Then Gecko.
+create function g.pen(r g.reels) returns text language sql immutable set search_path = '' as $$
+  select case when r.step in ('idea', 'script') then r.maker else 'gecko' end
+$$;
+create function g.has_step(p_kind text, p_step text) returns boolean language sql stable set search_path = '' as $$
+  select exists (select 1 from g.road where kind = p_kind and step = p_step)
+$$;
+
+-- The page as the other side would get it now: never our notes, never an empty line.
+create function g.page(p_reel uuid, p_scope text) returns jsonb language sql stable set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'kind', l.kind, 'text', l.text) order by l.kind <> 'title', l.pos, l.id), '[]')
+  from g.lines l where l.reel_id = p_reel and not l.gone and l.kind <> 'note' and trim(l.text) <> ''
+    and (p_scope = 'all' or l.kind in ('title', 'idea', 'hook'))
+$$;
+-- A fingerprint of a page. The device sends the one it is looking at, so nobody ever sends words they didn't see.
+create function g.mark(p jsonb) returns text language sql immutable set search_path = '' as $$
+  select md5(coalesce(string_agg((e->>'kind') || ':' || (e->>'text'), E'\n' order by o), '')) from jsonb_array_elements(p) with ordinality q(e, o)
+$$;
+-- How many lines differ between two pages, by line id, leaving out the ones somebody asked about. Moving counts once.
+create function g.differs(a jsonb, b jsonb, p_asked uuid[]) returns int language sql immutable set search_path = '' as $$
+  with x as (select (e->>'id')::uuid id, e->>'kind' k, e->>'text' t, o from jsonb_array_elements(a) with ordinality q(e, o)),
+       y as (select (e->>'id')::uuid id, e->>'kind' k, e->>'text' t, o from jsonb_array_elements(b) with ordinality q(e, o))
+  select ((select count(*) from x full join y using (id) where (x.t is null or y.t is null or x.t <> y.t or x.k <> y.k) and not (id = any (p_asked)))
+    + case when (select array_agg(id order by o) from x where id in (select id from y)) is distinct from
+                (select array_agg(id order by o) from y where id in (select id from x)) then 1 else 0 end)::int
+$$;
+
+-- ---------- the log ----------
+create table g.events (
+  id uuid primary key, n bigint generated always as identity, at timestamptz not null default clock_timestamp(),
+  person_id uuid not null references g.people(id), brand_id uuid not null, month_id uuid, reel_id uuid,
+  what text not null, data jsonb not null default '{}', was jsonb, now jsonb, undone boolean not null default false
+);
+create index on g.events (reel_id, n);
+
+-- ---------- the rules, as a table a person can read ----------
+-- who: maker (the side that made it), other (the side it was made for), boss (founder or producer), team (an editor too), founder, client, anyone.
+-- goes: same, next, a named step, scope (idea or script, by what is being sent), words (back to the last step that has words).
+create table g.rules (what text, step text, stand text, who text not null, needs text[] not null default '{}', goes text not null, then_stand text not null, then_maker text not null,
+  primary key (what, step, stand));
+insert into g.rules (what, step, stand, who, needs, goes, then_stand, then_maker)
+select r.what, s.step, t.stand, r.who, r.needs::text[], r.goes, coalesce(r.then_stand, t.stand), r.then_maker from (values
+  ('send',      '{idea,script}',            '{making,change,sent}', 'maker',   '{page,new_or_reply}',      'scope', 'sent',   'same'),
+  ('send',      '{edit}',                   '{making,change,sent}', 'maker',   '{files,new_or_reply}',     'same',  'sent',   'same'),
+  ('take_back', '{idea,script,edit}',       '{sent}',               'maker',   '{}',                       'same',  'making', 'same'),
+  ('yes',       '{idea,script,edit}',       '{sent}',               'other',   '{saw_latest,picks}',       'next',  'making', 'default'),
+  ('answer',    '{idea,script,edit}',       '{sent}',               'other',   '{saw_latest,items}',       'same',  'change', 'same'),
+  ('handle',    '{idea,script,edit}',       '{change}',             'team',    '{item}',                   'same',  'change', 'same'),
+  ('close',     '{idea,script}',            '{change}',             'maker',   '{all_in,page}',            'next',  'making', 'default'),
+  ('close',     '{edit}',                   '{change}',             'maker',   '{all_in,files}',           'next',  'making', 'default'),
+  ('noted_yes', '{idea,script,edit}',       '{sent}',               'founder', '{their_turn,words,picks}', 'next',  'making', 'default'),
+  ('fix',       '{shoot,edit,ready}',       '{making,change,sent}', 'boss',    '{page,new}',               'same',  null,     'same'),
+  ('ask_again', '{shoot,edit}',             '{making}',             'boss',    '{before_film,page,new_or_reply}', 'scope', 'sent', 'gecko'),
+  ('reopen',    '{shoot,edit}',             '{making}',             'client',  '{before_film,items}',      'words', 'change', 'gecko'),
+  ('filmed',    '{shoot}',                  '{making}',             'boss',    '{shoot_open}',             'next',  'making', 'gecko'),
+  ('refilm',    '{edit}',                   '{making,change}',      'boss',    '{has_shoot}',              'shoot', 'making', 'gecko'),
+  ('deliver',   '{ready}',                  '{making}',             'boss',    '{files}',                  'same',  'sent',   'gecko'),
+  ('posted',    '{ready}',                  '{sent}',               'anyone',  '{files_open}',             'next',  'making', 'gecko'),
+  ('hand',      '{idea,script,shoot,edit,ready}', '{making,change}', 'team',   '{our_turn,person}',        'same',  null,     'same')
+) as r(what, steps, stands, who, needs, goes, then_stand, then_maker)
+cross join lateral unnest(r.steps::text[]) as s(step) cross join lateral unnest(r.stands::text[]) as t(stand);
+
+-- ---------- who sees what ----------
+create function g.me() returns g.people language sql stable security definer set search_path = '' as $$ select p from g.people p where p.user_id = auth.uid() $$;
+create function g.sees(p g.people, p_brand uuid) returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce(p.role in ('founder', 'producer'), false) or exists (select 1 from g.seats s where s.person_id = p.id and s.brand_id = p_brand)
+$$;
+create function g.decides(p g.people, p_brand uuid) returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce(p.role in ('founder', 'producer'), false) or (p.side = 'client' and exists (select 1 from g.seats s where s.person_id = p.id and s.brand_id = p_brand and s.decides))
+$$;
+create function g.core(r g.reels) returns jsonb language sql stable set search_path = '' as $$
+  select jsonb_build_object('step', r.step, 'stand', r.stand, 'maker', r.maker, 'table', r.on_table, 'scope', r.scope, 'if_done', r.if_done, 'ok', r.ok,
+    'rounds', r.rounds_used, 'gone', r.gone, 'with', r.with_id, 'turn', g.turn(r))
+$$;
+
+-- ---------- typing ----------
+-- p_ops: [{line, reel, base, text?, kind?, pos?, about?, gone?}, or {reel, month, kind, pos, format, seconds, job, code} for a new reel or what surrounds it].
+-- about is merged key by key, so one person can set the light while another sets the lens. A key sent as null goes away.
+-- base is the revision the device had when the person started on that line. Two people, two lines: both land.
+-- Two people, the same line: the last to arrive stays on the page, the other one is kept under it. Nothing typed is ever lost.
+create function g.write(p_id uuid, p_ops jsonb) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare me g.people := g.me(); o jsonb; r g.reels; l g.lines; m g.months; base int; txt text; revs jsonb := '{}'; clashes int := 0; br uuid;
+begin
+  if me.id is null then raise exception 'sign_in'; end if;
+  if p_id is null or jsonb_typeof(p_ops) is distinct from 'array' or jsonb_array_length(p_ops) not between 1 and 500 then raise exception 'bad_call'; end if;
+  insert into g.writes (id, person_id) values (p_id, me.id) on conflict do nothing;
+  if not found then
+    if (select person_id from g.writes where id = p_id) <> me.id then raise exception 'bad_call'; end if;
+    return jsonb_build_object('again', true);
+  end if;
+  -- One writer at a time per brand (it takes about a millisecond), then the reels it touches: nobody can wait for each other in a circle.
+  select coalesce((select x.brand_id from g.reels x where x.id = (p_ops->0->>'reel')::uuid), (select x.brand_id from g.months x where x.id = (p_ops->0->>'month')::uuid)) into br;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(coalesce(br::text, ''), 1));
+  perform 1 from g.reels x where x.id in (select (e->>'reel')::uuid from jsonb_array_elements(p_ops) e union select y.reel_id from g.lines y where y.id in (select (e->>'line')::uuid from jsonb_array_elements(p_ops) e)) order by x.id for update;
+  for o in select e from jsonb_array_elements(p_ops) e loop
+    select * into r from g.reels where id = (o->>'reel')::uuid;
+    if o->>'line' is null then
+      if r.id is null then
+        select * into m from g.months where id = (o->>'month')::uuid;
+        if m.id is null or not g.sees(me, m.brand_id) then raise exception 'not_found'; end if;
+        if not g.decides(me, m.brand_id) then raise exception 'not_you'; end if;
+        insert into g.reels (id, month_id, brand_id, kind, pos, maker, format, seconds, job, code) values ((o->>'reel')::uuid, m.id, m.brand_id, coalesce(o->>'kind', 'reel'), coalesce(o->>'pos', 'm'), me.side,
+          o->>'format', (o->>'seconds')::int, o->>'job', o->>'code') on conflict do nothing;
+      else
+        if not g.sees(me, r.brand_id) then raise exception 'not_found'; end if;
+        if not g.decides(me, r.brand_id) or me.side <> 'gecko' then raise exception 'not_you'; end if;
+        update g.reels set pos = coalesce(o->>'pos', pos), format = case when o ? 'format' then o->>'format' else format end, seconds = case when o ? 'seconds' then (o->>'seconds')::int else seconds end,
+          job = case when o ? 'job' then o->>'job' else job end, code = case when o ? 'code' then o->>'code' else code end where id = r.id;
+      end if;
+      continue;
+    end if;
+    select * into l from g.lines where id = (o->>'line')::uuid;
+    -- Somebody moved this line to another reel while I was typing on it: my words follow the line.
+    if l.id is not null and l.reel_id <> (o->>'reel')::uuid and (o->>'moves')::boolean is not true then select * into r from g.reels where id = l.reel_id; end if;
+    if r.id is null or r.brand_id is distinct from br or not g.sees(me, r.brand_id) then raise exception 'not_found'; end if;
+    if not g.decides(me, r.brand_id) or me.side <> g.pen(r) then raise exception 'not_you'; end if;
+    if o ? 'about' and (me.side <> 'gecko' or jsonb_typeof(o->'about') <> 'object') then raise exception 'not_you'; end if;
+    base := coalesce((o->>'base')::int, 0); txt := o->>'text';
+    if l.id is null then
+      insert into g.lines (id, reel_id, kind, text, about, pos, by_id) values ((o->>'line')::uuid, r.id, coalesce(o->>'kind', 'say'), coalesce(txt, ''),
+        jsonb_strip_nulls(coalesce(o->'about', '{}')), coalesce(o->>'pos', 'm'), me.id);
+      revs := revs || jsonb_build_object(o->>'line', 1); continue;
+    end if;
+    -- A line can move to another reel, if the same hands may write on both.
+    if l.reel_id <> r.id then
+      if not exists (select 1 from g.reels x where x.id = l.reel_id and x.brand_id = r.brand_id and g.pen(x) = me.side) or l.kind = 'title' then raise exception 'not_found'; end if;
+    end if;
+    if txt is not null and txt <> l.text then
+      if l.text_rev > base and l.by_id <> me.id then
+        insert into g.line_log (line_id, text, by_id, at, clash) values (l.id, l.text, l.by_id, l.at, true); clashes := clashes + 1;
+      elsif trim(l.text) <> '' then
+        -- One person's own typing, minute after minute, is one entry. Everything else is kept.
+        if l.by_id <> me.id or l.at < clock_timestamp() - interval '2 minutes' or l.text_rev > base then
+          insert into g.line_log (line_id, text, by_id, at) values (l.id, l.text, l.by_id, l.at);
+        end if;
+      end if;
+      update g.lines set text = txt, text_rev = rev + 1, by_id = me.id, at = clock_timestamp(), gone = false where id = l.id;
+    end if;
+    update g.lines set kind = case when kind = 'title' then kind else coalesce(nullif(o->>'kind', 'title'), kind) end, pos = coalesce(o->>'pos', pos), reel_id = r.id,
+      about = case when o ? 'about' then jsonb_strip_nulls(about || (o->'about')) else about end,
+      -- Somebody wrote on it since: writing wins over deleting.
+      gone = case when kind = 'title' then false when (o->>'gone')::boolean and text_rev <= base then true when (o->>'gone')::boolean is false then false else gone end, rev = rev + 1
+    where id = l.id;
+    -- What this device may now say it has seen. Changing a lens is not reading the words: if somebody else's words came in between, it stays where it was.
+    revs := revs || jsonb_build_object(l.id, case when txt is not null or l.text_rev <= base then (select x.rev from g.lines x where x.id = l.id) else base end);
+  end loop;
+  return jsonb_build_object('clashes', clashes, 'lines', revs);
+end
+$$;
+
+-- ---------- the one door for presses ----------
+create function g.put(p_reel uuid, p_what text, p_scope text, p_content jsonb, me g.people, p_kept boolean) returns int language plpgsql set search_path = '' as $$
+declare x g.versions;
+begin
+  select * into x from g.versions where reel_id = p_reel and what = p_what order by v desc limit 1;
+  if x.v is not null and x.content = p_content and x.scope is not distinct from p_scope and not x.given then
+    update g.versions set given = true, kept_yes = p_kept, by_id = me.id, at = clock_timestamp() where reel_id = p_reel and what = p_what and v = x.v; return x.v;
+  end if;
+  insert into g.versions (reel_id, what, v, scope, content, side, by_id, given, kept_yes) values (p_reel, p_what, coalesce(x.v, 0) + 1, p_scope, p_content, me.side, me.id, true, p_kept);
+  return coalesce(x.v, 0) + 1;
+end
+$$;
+create function g.act(p_id uuid, p_what text, p_on uuid, p_seen text default null, p_data jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  me g.people := g.me(); r g.reels; e g.events; k g.rules; m g.months; last g.events; c g.money; tv g.versions; it g.items; ln g.lines;
+  was jsonb; touch jsonb := '{}'; may boolean; target text; need text; pg jsonb; sc text; w text; v2 int; asked uuid[]; hooks uuid[]; picks uuid[]; closing boolean := false; kept boolean; it2 jsonb;
+begin
+  if me.id is null then raise exception 'sign_in'; end if;
+  if p_id is null or p_what is null then raise exception 'bad_call'; end if;
+  -- The same press twice (a double tap, a lost connection that tries again) is answered, not repeated.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_id::text, 0));
+  select * into e from g.events where id = p_id;
+  if found then if e.person_id <> me.id then raise exception 'bad_call'; end if; return e.now; end if;
+
+  if p_what in ('paid', 'unpaid', 'open_anyway') then
+    select * into c from g.money where id = p_on for update;
+    if not found or me.side <> 'gecko' or me.role = 'editor' then raise exception 'not_found'; end if;
+    if p_what = 'open_anyway' and me.role <> 'founder' then raise exception 'not_you'; end if;
+    if p_what = 'open_anyway' and length(trim(coalesce(p_data->>'text', ''))) = 0 then raise exception 'needs_words'; end if;
+    if (p_what = 'paid') = (c.paid_on is not null) and p_what <> 'open_anyway' then raise exception 'not_now'; end if;
+    update g.money set paid_on = case p_what when 'paid' then current_date when 'unpaid' then null else paid_on end,
+      opened_anyway = case p_what when 'open_anyway' then p_data->>'text' else opened_anyway end where id = c.id;
+    insert into g.events (id, person_id, brand_id, month_id, what, data, was, now)
+    select p_id, me.id, mo.brand_id, mo.id, p_what, p_data || jsonb_build_object('money', c.id), jsonb_build_object('paid', c.paid_on is not null, 'opened_anyway', c.opened_anyway),
+      jsonb_build_object('shoot', g.gate_open(mo.id, 'shoot'), 'files', g.gate_open(mo.id, 'files')) from g.months mo where mo.id = c.month_id;
+    return (select x.now from g.events x where x.id = p_id);
+  end if;
+
+  select * into r from g.reels where id = p_on for update;
+  -- "Not yours" and "doesn't exist" get the same answer.
+  if not found or not g.sees(me, r.brand_id) then raise exception 'not_found'; end if;
+  select * into m from g.months where id = r.month_id;
+  was := g.core(r); may := g.decides(me, r.brand_id); w := g.what(r.step);
+
+  if p_what in ('drop', 'restore') then
+    if me.role is distinct from 'founder' and me.role is distinct from 'producer' then raise exception 'not_you'; end if;
+    if r.gone = (p_what = 'drop') then raise exception 'not_now'; end if;
+    r.gone := p_what = 'drop';
+  elsif p_what = 'undo' then
+    -- Only your own last press, within ten minutes, and only if nobody pressed anything since.
+    select * into last from g.events x where x.reel_id = r.id and not x.undone order by x.n desc limit 1;
+    if last.id is null or last.person_id <> me.id or last.what = 'undo' or last.at < clock_timestamp() - interval '10 minutes' then raise exception 'nothing_to_undo'; end if;
+    update g.events set undone = true where id = last.id;
+    r.step := last.was->>'step'; r.stand := last.was->>'stand'; r.maker := last.was->>'maker'; r.on_table := (last.was->>'table')::int; r.scope := last.was->>'scope';
+    r.if_done := (last.was->>'if_done')::boolean; r.ok := last.was->'ok'; r.rounds_used := (last.was->>'rounds')::int; r.gone := (last.was->>'gone')::boolean; r.with_id := (last.was->>'with')::uuid;
+    for it2 in select x from jsonb_array_elements(coalesce(last.was->'touch'->'given', '[]')) x loop
+      update g.versions set given = (it2->>'was')::boolean where reel_id = r.id and what = it2->>'what' and v = (it2->>'v')::int; end loop;
+    update g.items set state = 'withdrawn' where id in (select (x#>>'{}')::uuid from jsonb_array_elements(coalesce(last.was->'touch'->'new_items', '[]')) x);
+    if last.was->'touch' ? 'item' then update g.items set state = last.was->'touch'->'item'->>'state' where id = (last.was->'touch'->'item'->>'id')::uuid; end if;
+    if last.was->'touch' ? 'line' then  -- her words that were taken: put mine back, unless somebody has written on the line since
+      update g.lines set text = last.was->'touch'->'line'->>'text', gone = (last.was->'touch'->'line'->>'gone')::boolean, rev = rev + 1, text_rev = rev + 1, by_id = me.id, at = clock_timestamp()
+      where id = (last.was->'touch'->'line'->>'id')::uuid and text_rev = (last.was->'touch'->'line'->>'rev')::int;
+    end if;
+  else
+    if r.gone then raise exception 'not_now'; end if;
+    select * into k from g.rules where what = p_what and step = r.step and stand = r.stand;
+    if not found then raise exception 'not_now'; end if;
+    -- An editor cuts, marks notes as done and hands over. Nothing reaches a client except through the founder or the producer.
+    -- Anything unknown counts as no.
+    if not coalesce((case k.who when 'team' then (me.side = r.maker and may) or (me.role = 'editor' and r.step = 'edit' and me.id in (r.editor_id, r.with_id))
+                      when 'maker' then may and me.side = r.maker when 'other' then may and me.side <> r.maker
+                      when 'boss' then may and me.side = 'gecko' when 'client' then may and me.side = 'client'
+                      when 'founder' then coalesce(me.role = 'founder', false) else may end), false) then raise exception 'not_you'; end if;
+    if p_what = 'hand' and me.side <> 'gecko' then raise exception 'not_you'; end if;
+
+    if r.on_table is not null then select * into tv from g.versions where reel_id = r.id and what = w and v = r.on_table; end if;
+    foreach need in array k.needs loop
+      if need = 'page' then
+        sc := case when p_what in ('close') then r.scope when p_what = 'fix' then case when g.has_step(r.kind, 'script') then 'all' else 'idea' end else coalesce(p_data->>'scope', 'idea') end;
+        if sc not in ('idea', 'all') then raise exception 'bad_call'; end if;
+        pg := g.page(r.id, sc);
+        if not exists (select 1 from jsonb_array_elements(pg) x where x->>'kind' = 'title') or jsonb_array_length(pg) < 2
+          or (sc = 'all' and (not g.has_step(r.kind, 'script') or not exists (select 1 from jsonb_array_elements(pg) x where x->>'kind' in ('see', 'say', 'screen', 'slide')))) then raise exception 'needs_content'; end if;
+        if p_seen is distinct from g.mark(pg) then raise exception 'changed_since'; end if;
+      elsif need = 'files' then
+        if coalesce(p_data->'content', 'null') in ('null', '{}', '""') then raise exception 'needs_content'; end if; pg := p_data->'content'; sc := null;
+      elsif need = 'new_or_reply' then
+        if length(trim(coalesce(p_data->>'text', ''))) = 0 and exists (select 1 from (select y.* from g.versions y where y.reel_id = r.id and y.what = case when p_what = 'ask_again' then 'words' else w end
+          and y.scope is not distinct from sc and y.given order by y.v desc limit 1) z where z.content = pg) then raise exception 'nothing_new'; end if;
+      elsif need = 'new' then
+        if (select y.content = pg from g.versions y where y.reel_id = r.id and y.what = 'words' and y.v = coalesce(r.ok->>'script', r.ok->>'idea')::int) then raise exception 'nothing_new'; end if;
+      elsif need = 'saw_latest' then if p_seen is distinct from r.on_table::text then raise exception 'changed_since'; end if;
+      elsif need = 'picks' then
+        if r.step = 'script' and r.kind = 'reel' then
+          hooks := array(select (x->>'id')::uuid from jsonb_array_elements(tv.content) x where x->>'kind' = 'hook');
+          picks := array(select distinct (x#>>'{}')::uuid from jsonb_array_elements(coalesce(p_data->'picks', '[]')) x);
+          if cardinality(hooks) > m.hooks and (cardinality(picks) <> m.hooks or not picks <@ hooks) then raise exception 'needs_picks'; end if;
+          if cardinality(hooks) <= m.hooks then picks := hooks; end if;
+        end if;
+      elsif need = 'items' then
+        if jsonb_typeof(p_data->'items') is distinct from 'array' or jsonb_array_length(p_data->'items') not between 1 and 200 then raise exception 'needs_items'; end if;
+        if p_what = 'reopen' then select * into tv from g.versions y where y.reel_id = r.id and y.what = 'words' and y.v = coalesce(r.ok->>'script', r.ok->>'idea')::int; end if;
+        for it2 in select x from jsonb_array_elements(p_data->'items') x loop
+          if coalesce(it2->>'kind', '') not in ('words', 'note') or length(trim(coalesce(it2->>'text', ''))) = 0 then raise exception 'needs_items'; end if;
+          if tv.what = 'words' and it2->>'line' is not null and not exists (select 1 from jsonb_array_elements(tv.content) y where y->>'id' = it2->>'line') then raise exception 'needs_items'; end if;
+          if it2->>'kind' = 'words' and (tv.what <> 'words' or it2->>'line' is null) then raise exception 'needs_items'; end if;
+        end loop;
+      elsif need = 'item' then
+        select * into it from g.items where id = (p_data->>'item')::uuid and reel_id = r.id and what = w and v = r.on_table and state <> 'withdrawn';
+        if it.id is null or coalesce(p_data->>'how', '') not in ('taken', 'left', 'open') then raise exception 'not_found'; end if;
+        if it.state = p_data->>'how' then raise exception 'not_now'; end if;
+      elsif need = 'all_in' then
+        if not r.if_done or exists (select 1 from g.items x where x.reel_id = r.id and x.what = w and x.v = r.on_table and x.state in ('open', 'left')) then raise exception 'not_now'; end if;
+      elsif need = 'words' then if length(trim(coalesce(p_data->>'text', ''))) = 0 then raise exception 'needs_words'; end if;
+      elsif need = 'their_turn' then if g.turn(r) <> 'client' then raise exception 'not_now'; end if;
+      elsif need = 'our_turn' then if g.turn(r) <> 'gecko' then raise exception 'not_now'; end if;
+      elsif need = 'before_film' then if r.step = 'edit' and (g.has_step(r.kind, 'shoot') or exists (select 1 from g.versions y where y.reel_id = r.id and y.what = 'cut' and y.given)) then raise exception 'not_now'; end if;
+      elsif need = 'has_shoot' then if not g.has_step(r.kind, 'shoot') then raise exception 'not_now'; end if;
+      elsif need = 'person' then if not exists (select 1 from g.people p where p.id = (p_data->>'to')::uuid and p.side = 'gecko' and g.sees(p, r.brand_id)) then raise exception 'not_found'; end if;
+      elsif need = 'shoot_open' then if not g.gate_open(r.month_id, 'shoot') then raise exception 'deposit_first'; end if;
+      elsif need = 'files_open' then if not g.gate_open(r.month_id, 'files') then raise exception 'balance_first'; end if;
+      end if;
+    end loop;
+
+    -- What it writes down.
+    if p_what in ('send', 'ask_again', 'close', 'fix', 'deliver') then
+      w := case when p_what in ('ask_again', 'fix') then 'words' else w end;
+      -- Something else changed besides what they asked for: it can still go, but it is marked, and they see it.
+      kept := p_what = 'fix';
+      if p_what = 'close' and w = 'words' then
+        asked := array(select x.line_id from g.items x where x.reel_id = r.id and x.what = 'words' and x.v = r.on_table and x.state = 'taken');
+        kept := not exists (select 1 from unnest(asked) x where x is null) and g.differs(tv.content, pg, asked) > 0;
+      end if;
+      v2 := g.put(r.id, w, sc, pg, me, kept);
+      touch := jsonb_build_object('given', jsonb_build_array(jsonb_build_object('what', w, 'v', v2, 'was', false)));
+      if p_what in ('send', 'ask_again', 'deliver') then r.on_table := v2; r.scope := sc; r.if_done := false; end if;
+      if p_what = 'fix' then r.ok := r.ok || jsonb_build_object(case when r.ok ? 'script' then 'script' else 'idea' end, v2); end if;
+      if p_what = 'close' then r.on_table := v2; closing := true; end if;
+    elsif p_what = 'take_back' then
+      update g.versions set given = false where reel_id = r.id and what = w and v = r.on_table; touch := jsonb_build_object('given', jsonb_build_array(jsonb_build_object('what', w, 'v', r.on_table, 'was', true)));
+      r.on_table := null; r.scope := null;
+    elsif p_what in ('answer', 'reopen') then
+      if p_what = 'reopen' then r.on_table := tv.v; r.scope := tv.scope; w := 'words'; r.ok := r.ok - 'script' - 'hooks' - case when tv.scope = 'idea' then 'idea' else '' end; end if;
+      if p_what = 'answer' and r.step = 'edit' then r.rounds_used := r.rounds_used + 1; end if;
+      r.if_done := coalesce((p_data->>'if_done')::boolean, false);
+      with x as (insert into g.items (id, reel_id, what, v, line_id, spot, kind, text, by_id) select coalesce((y->>'id')::uuid, gen_random_uuid()), r.id, w, r.on_table, (y->>'line')::uuid, (y->>'spot')::numeric, y->>'kind', y->>'text', me.id
+        from jsonb_array_elements(p_data->'items') y returning id) select jsonb_build_object('new_items', jsonb_agg(id)) into touch from x;
+    elsif p_what = 'handle' then
+      touch := jsonb_build_object('item', jsonb_build_object('id', it.id, 'state', it.state));
+      update g.items set state = p_data->>'how', reply = coalesce(p_data->>'text', reply) where id = it.id;
+      if it.kind = 'words' and p_data->>'how' = 'taken' then
+        select * into ln from g.lines where id = it.line_id;
+        if ln.text <> it.text or ln.gone then
+          if trim(ln.text) <> '' and ln.text <> it.text then insert into g.line_log (line_id, text, by_id, at) values (ln.id, ln.text, ln.by_id, ln.at); end if;
+          update g.lines set text = it.text, gone = false, rev = rev + 1, text_rev = rev + 1, by_id = me.id, at = clock_timestamp() where id = ln.id;
+          touch := touch || jsonb_build_object('line', jsonb_build_object('id', ln.id, 'text', ln.text, 'gone', ln.gone, 'rev', ln.rev + 1));
+        end if;
+      end if;
+      -- They said yes if it's done. It's done, and nothing else changed: agreed, with nobody pressing twice.
+      if w = 'words' and me.side = r.maker and may and r.if_done and not exists (select 1 from g.items x where x.reel_id = r.id and x.what = 'words' and x.v = r.on_table and x.state in ('open', 'left')) then
+        pg := g.page(r.id, r.scope); asked := array(select x.line_id from g.items x where x.reel_id = r.id and x.what = 'words' and x.v = r.on_table and x.state = 'taken');
+        if (exists (select 1 from unnest(asked) x where x is null) or g.differs(tv.content, pg, asked) = 0) and exists (select 1 from jsonb_array_elements(pg) x where x->>'kind' = 'title') and jsonb_array_length(pg) > 1
+          and (r.scope = 'idea' or exists (select 1 from jsonb_array_elements(pg) x where x->>'kind' in ('see', 'say', 'screen', 'slide'))) then
+          v2 := g.put(r.id, 'words', r.scope, pg, me, false); touch := touch || jsonb_build_object('given', jsonb_build_array(jsonb_build_object('what', 'words', 'v', v2, 'was', false)));
+          r.on_table := v2; closing := true;
+        end if;
+      end if;
+    elsif p_what = 'hand' then r.with_id := (p_data->>'to')::uuid;
+    end if;
+
+    if p_what in ('yes', 'noted_yes') or closing then
+      r.ok := r.ok || jsonb_build_object(r.step, r.on_table) || case when r.step = 'script' then jsonb_build_object('idea', r.on_table) else '{}' end || case when picks is not null then jsonb_build_object('hooks', to_jsonb(picks)) else '{}' end;
+      if closing and r.step = 'script' and r.kind = 'reel' then r.ok := r.ok || jsonb_build_object('hooks', coalesce(p_data->'picks', (select coalesce(jsonb_agg(x->'id'), '[]') from jsonb_array_elements(pg) x where x->>'kind' = 'hook'))); end if;
+    end if;
+
+    -- Where it goes.
+    target := case when closing or k.goes = 'next' then (select b.step from g.road a join g.road b on b.kind = a.kind and b.pos = a.pos + 1 where a.kind = r.kind and a.step = r.step)
+      when k.goes = 'same' then r.step when k.goes = 'scope' then case sc when 'all' then 'script' else 'idea' end when k.goes = 'words' then case when g.has_step(r.kind, 'script') then 'script' else 'idea' end else k.goes end;
+    if p_what in ('send', 'ask_again') and w = 'words' then r.ok := r.ok - 'script' - 'hooks' - case when sc = 'idea' then 'idea' else '' end; end if;
+    r.stand := case when closing then 'making' else k.then_stand end;
+    r.maker := case when closing or k.then_maker = 'default' then case when target = 'script' then m.writer else 'gecko' end when k.then_maker = 'gecko' then 'gecko' else r.maker end;
+    if target <> r.step then
+      if p_what not in ('send', 'ask_again', 'reopen') then r.on_table := null; r.scope := null; r.if_done := false; end if;
+      r.step := target; r.with_id := case when target = 'edit' then r.editor_id end;
+    elsif p_what <> 'hand' and r.stand <> 'making' and r.stand <> 'change' then r.with_id := null; end if;
+  end if;
+
+  update g.reels set step = r.step, stand = r.stand, maker = r.maker, on_table = r.on_table, scope = r.scope, if_done = r.if_done, ok = r.ok, rounds_used = r.rounds_used, gone = r.gone, with_id = r.with_id,
+    since = case when g.turn(r) = was->>'turn' then since else now() end where id = r.id;
+  insert into g.events (id, person_id, brand_id, month_id, reel_id, what, data, was, now) values (p_id, me.id, r.brand_id, r.month_id, r.id, p_what, p_data - 'content', was || jsonb_build_object('touch', touch), g.core(r));
+  return g.core(r);
+end
+$$;
+
+-- ---------- reading ----------
+-- The live page belongs to whoever holds the pen. The other side only opens what was given.
+create function g.read_page(p_reel uuid) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare me g.people := g.me(); r g.reels;
+begin
+  select * into r from g.reels where id = p_reel;
+  if me.id is null or not found or not g.sees(me, r.brand_id) or me.side <> g.pen(r) then raise exception 'not_found'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'kind', l.kind, 'text', l.text, 'rev', l.rev, 'pos', l.pos, 'about', case when me.side = 'gecko' then l.about else '{}' end,
+    'also', (select jsonb_agg(jsonb_build_object('n', x.n, 'text', x.text)) from g.line_log x where x.line_id = l.id and x.clash and not x.looked)) order by l.kind <> 'title', l.pos, l.id), '[]') from g.lines l where l.reel_id = p_reel and not l.gone);
+end
+$$;
+create function g.read_version(p_reel uuid, p_what text, p_v int) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare me g.people := g.me(); r g.reels; x g.versions;
+begin
+  select * into r from g.reels where id = p_reel;
+  if me.id is null or not found or not g.sees(me, r.brand_id) then raise exception 'not_found'; end if;
+  select * into x from g.versions where reel_id = p_reel and what = p_what and v = p_v;
+  if x.v is null or (x.side <> me.side and not x.given) then raise exception 'not_found'; end if;
+  if p_what = 'final' and me.side = 'client' and not g.gate_open(r.month_id, 'files') then raise exception 'balance_first'; end if;
+  return x.content;
+end
+$$;
+
+-- No table is reachable from a browser. Only the functions are.
+revoke all on schema g from public; grant usage on schema g to authenticated;
+revoke all on all tables in schema g from public, authenticated, anon; revoke all on all functions in schema g from public, authenticated, anon;
+grant execute on function g.act(uuid, text, uuid, text, jsonb), g.write(uuid, jsonb), g.read_version(uuid, text, int), g.read_page(uuid) to authenticated;
+
+-- ==== 202612260002_next_foundation.sql ====
+-- The new Gecko app, part 2 of 2: the way in, the doors, the live line.
+-- Schema g holds the rules (part 1). Here: how the founder starts, how a client gets in with one link, how a month is
+-- opened, the log a person can read, the number that tells every open screen something is new, and error reports.
+--
+-- 1. A browser reaches no table. It reaches the public.next_* functions at the end of this file, and nothing else.
+-- 2. Everything that changes something goes through g.press: one id, one line in the log, one undo.
+-- 3. A client's link is kept as a fingerprint only, works once, and stops after 14 days.
+-- 4. A live message carries a number and nothing else. The screen then asks for what is new, with its own rights.
+
+alter table g.people add column by_link boolean not null default false, add column gone boolean not null default false;
+alter table g.brands add column gone boolean not null default false;
+alter table g.months add column gone boolean not null default false, add column at timestamptz not null default clock_timestamp();
+create index on g.months (brand_id);
+create index on g.events (brand_id, n);
+
+-- ---------- the live line ----------
+-- One number for each side of a brand. It goes up when there is something new for that side. A client's number never moves
+-- because somebody at Gecko is typing.
+create table g.pulse (brand_id uuid not null references g.brands(id), side text not null check (side in ('gecko', 'client')),
+  n bigint not null default 0, primary key (brand_id, side));
+create function g.ping(p_brand uuid, p_sides text[]) returns void language plpgsql security definer set search_path = '' as $$
+declare s text; x bigint;
+begin
+  foreach s in array p_sides loop
+    insert into g.pulse as p (brand_id, side, n) values (p_brand, s, 1)
+      on conflict (brand_id, side) do update set n = p.n + 1 returning n into x;
+    -- Supabase Realtime. A plain PostgreSQL (the tests) may not have it, and a live message that fails never stops a press.
+    if to_regprocedure('realtime.send(jsonb, text, text, boolean)') is not null then
+      begin
+        execute 'select realtime.send($1, $2, $3, true)' using jsonb_build_object('n', x), 'new', 'g:' || p_brand || ':' || s;
+      exception when others then raise warning 'live message not sent: %', sqlerrm;
+      end;
+    end if;
+  end loop;
+end
+$$;
+create function g.on_event() returns trigger language plpgsql security definer set search_path = '' as $$
+begin perform g.ping(new.brand_id, array['gecko', 'client']); return null; end
+$$;
+create trigger says_so after insert on g.events for each row execute function g.on_event();
+
+-- May this person listen to that line? Gecko's people to Gecko's side of their brands, a client to the client's side.
+create function g.hears(p_topic text) returns boolean language plpgsql stable security definer set search_path = '' as $$
+declare me g.people := g.me(); part text[] := string_to_array(p_topic, ':');
+begin
+  if me.id is null or cardinality(part) is distinct from 3 or part[1] <> 'g' or part[3] <> me.side then return false; end if;
+  if part[2] !~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' then return false; end if;
+  return g.sees(me, part[2]::uuid);
+end
+$$;
+do $$
+begin
+  if to_regclass('realtime.messages') is not null then
+    execute $p$create policy "next app: people hear their own brands" on realtime.messages for select to authenticated
+      using (extension = 'broadcast' and (select g.hears((select realtime.topic()))))$p$;
+  end if;
+end
+$$;
+
+-- ---------- links ----------
+create table g.invites (
+  id uuid primary key, person_id uuid not null references g.people(id), hash text not null unique check (hash ~ '^[0-9a-f]{64}$'),
+  by_id uuid not null references g.people(id), at timestamptz not null default clock_timestamp(),
+  until timestamptz not null default clock_timestamp() + interval '14 days',
+  opened_at timestamptz, opener text,       -- opener: a fingerprint of the device that opened it, so a lost answer can be asked for again
+  gone boolean not null default false
+);
+create index on g.invites (person_id);
+
+-- What the worker calls, with the server's own key, when somebody presses "Open my month". Claims the link for that device.
+create function g.open_link(p_hash text, p_opener text) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare i g.invites; p g.people;
+begin
+  if coalesce(p_opener, '') !~ '^[0-9a-f]{64}$' then raise exception 'bad_call'; end if;
+  select * into i from g.invites where hash = p_hash for update;
+  if not found then raise exception 'link_unknown'; end if;
+  select * into p from g.people where id = i.person_id;
+  if i.gone or p.gone then raise exception 'link_replaced'; end if;
+  -- The same device may ask again for a quarter of an hour: the first answer can get lost on the way.
+  if i.opened_at is not null and (i.opener is distinct from p_opener or i.opened_at < clock_timestamp() - interval '15 minutes') then raise exception 'link_used'; end if;
+  if i.opened_at is null and i.until < clock_timestamp() then raise exception 'link_old'; end if;
+  update g.invites set opened_at = coalesce(opened_at, clock_timestamp()), opener = p_opener where id = i.id;
+  return jsonb_build_object('person', p.id, 'name', p.name, 'user', p.user_id);
+end
+$$;
+-- The worker made the login. Joins it to the person, once, and writes it in the log.
+create function g.opened(p_hash text, p_opener text, p_user uuid) returns void language plpgsql security definer set search_path = '' as $$
+declare i g.invites; p g.people; b uuid;
+begin
+  select * into i from g.invites where hash = p_hash and opener = p_opener and opened_at is not null and not gone for update;
+  if not found or p_user is null then raise exception 'link_unknown'; end if;
+  select * into p from g.people where id = i.person_id for update;
+  if not p.by_link or (p.user_id is not null and p.user_id <> p_user) then raise exception 'bad_call'; end if;
+  update g.people set user_id = p_user where id = p.id and user_id is null;
+  for b in select brand_id from g.seats where person_id = p.id order by brand_id limit 1 loop
+    insert into g.events (id, person_id, brand_id, what) values (i.id, p.id, b, 'opened') on conflict (id) do nothing;
+  end loop;
+end
+$$;
+
+-- ---------- the founder's first time ----------
+-- Whoever is the founder in the live app is the founder here. Once.
+create function g.may_begin() returns boolean language plpgsql stable security definer set search_path = '' as $$
+begin
+  if auth.uid() is null or to_regclass('public.workspace_members') is null then return false; end if;
+  return not exists (select 1 from g.people where role = 'founder')
+    and exists (select 1 from public.workspace_members m where m.user_id = auth.uid() and m.role = 'founder');
+end
+$$;
+create function g.begin(p_name text) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('g.begin', 2));
+  if (select role from g.people where user_id = auth.uid()) = 'founder' then return; end if;  -- pressed twice
+  if not g.may_begin() then raise exception 'not_you'; end if;
+  if length(trim(coalesce(p_name, ''))) not between 1 and 120 then raise exception 'needs_words'; end if;
+  insert into g.people (user_id, name, side, role) values (auth.uid(), trim(p_name), 'gecko', 'founder');
+end
+$$;
+
+-- ---------- the one door ----------
+-- month: opens a month, with its brand if the brand is new. invite: a client's seat and a link. link: a new link for somebody
+-- who has a seat, which closes the ones before it. undo: with the id of one of these presses. Everything else is a reel's
+-- press, and g.act knows those.
+create function g.press(p_id uuid, p_what text, p_on uuid, p_seen text default null, p_data jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me g.people := g.me(); e g.events; old g.events; b g.brands; m g.months; p g.people; d jsonb := coalesce(p_data, '{}'); was jsonb := '{}'; nw jsonb; brand uuid; month uuid; nm text; shut jsonb;
+begin
+  if me.id is null then raise exception 'sign_in'; end if;
+  if p_id is null or p_what is null or p_on is null or jsonb_typeof(d) <> 'object' then raise exception 'bad_call'; end if;
+  if p_what = 'undo' then select * into old from g.events where id = p_on and reel_id is null; end if;
+  if p_what not in ('month', 'invite', 'link') and old.id is null then return g.act(p_id, p_what, p_on, p_seen, d); end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_id::text, 0));
+  select * into e from g.events where id = p_id;
+  if found then if e.person_id <> me.id then raise exception 'bad_call'; end if; return e.now; end if;
+  -- What isn't yours and what doesn't exist get the same answer.
+  if old.id is not null and not g.sees(me, old.brand_id) then raise exception 'not_found'; end if;
+  if coalesce(me.role, '') not in ('founder', 'producer') then raise exception 'not_you'; end if;
+
+  if p_what = 'month' then
+    nm := trim(coalesce(d->>'name', '')); brand := (d->>'brand')::uuid;
+    if brand is null then raise exception 'bad_call'; end if;
+    if length(nm) not between 1 and 80 then raise exception 'needs_words'; end if;
+    perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(brand::text, 3));
+    select * into b from g.brands where id = brand;
+    if b.id is null then
+      if length(trim(coalesce(d->>'brand_name', ''))) not between 1 and 160 then raise exception 'needs_words'; end if;
+      insert into g.brands (id, name) values (brand, trim(d->>'brand_name')) returning * into b; was := '{"new_brand": true}';
+    elsif b.gone then raise exception 'not_found';
+    end if;
+    if exists (select 1 from g.months x where x.id = p_on) then raise exception 'bad_call'; end if;
+    if exists (select 1 from g.months x where x.brand_id = brand and x.name = nm and not x.gone) then raise exception 'month_exists'; end if;
+    insert into g.months (id, brand_id, name) values (p_on, brand, nm); month := p_on;
+    nw := jsonb_build_object('month', p_on, 'brand', brand); d := jsonb_build_object('name', nm, 'brand_name', b.name);
+
+  elsif p_what in ('invite', 'link') then
+    if coalesce(d->>'hash', '') !~ '^[0-9a-f]{64}$' or (d->>'invite')::uuid is null then raise exception 'bad_call'; end if;
+    if p_what = 'invite' then
+      brand := p_on; nm := trim(coalesce(d->>'name', ''));
+      if not exists (select 1 from g.brands x where x.id = brand and not x.gone) then raise exception 'not_found'; end if;
+      if (d->>'person')::uuid is null then raise exception 'bad_call'; end if;
+      if length(nm) not between 1 and 120 then raise exception 'needs_words'; end if;
+      insert into g.people (id, name, side, by_link) values ((d->>'person')::uuid, nm, 'client', true) returning * into p;
+      insert into g.seats (person_id, brand_id, decides, money) values (p.id, brand, coalesce((d->>'decides')::boolean, true), coalesce((d->>'money')::boolean, true));
+    else
+      select * into p from g.people where id = p_on and by_link and not gone for update;
+      select s.brand_id into brand from g.seats s where s.person_id = p.id order by s.brand_id limit 1;
+      if p.id is null or brand is null then raise exception 'not_found'; end if;
+      with x as (update g.invites set gone = true where person_id = p.id and opened_at is null and not gone returning id) select coalesce(jsonb_agg(id), '[]') into shut from x;
+      was := jsonb_build_object('shut', shut);
+    end if;
+    insert into g.invites (id, person_id, hash, by_id) values ((d->>'invite')::uuid, p.id, d->>'hash', me.id);
+    nw := jsonb_build_object('person', p.id, 'invite', d->>'invite', 'until', (select x.until from g.invites x where x.id = (d->>'invite')::uuid));
+    d := jsonb_build_object('person', p.id, 'name', p.name, 'invite', d->>'invite');  -- never the fingerprint
+
+  else  -- undo: your own press, within ten minutes, if nothing has been built on it
+    if old.person_id <> me.id or old.undone or old.what not in ('month', 'invite', 'link') or old.at < clock_timestamp() - interval '10 minutes' then raise exception 'nothing_to_undo'; end if;
+    brand := old.brand_id; month := old.month_id;
+    if old.what = 'month' then
+      if exists (select 1 from g.reels r where r.month_id = month) or exists (select 1 from g.events x where x.n > old.n and not x.undone and x.what <> 'undo' and (x.month_id = month or (old.was ? 'new_brand' and x.brand_id = brand))) then raise exception 'nothing_to_undo'; end if;
+      update g.months set gone = true where id = month;
+      if old.was ? 'new_brand' then update g.brands set gone = true where id = brand; end if;
+    else
+      -- Somebody has already opened it: the link did its work, and taking it back would change nothing.
+      update g.invites set gone = true where id = (old.data->>'invite')::uuid and opened_at is null and not gone;
+      if not found then raise exception 'nothing_to_undo'; end if;
+      if old.what = 'invite' then update g.people set gone = true where id = (old.data->>'person')::uuid;
+      else update g.invites set gone = false where id in (select (x#>>'{}')::uuid from jsonb_array_elements(coalesce(old.was->'shut', '[]')) x) and opened_at is null; end if;
+    end if;
+    update g.events set undone = true where id = old.id;
+    d := jsonb_build_object('of', old.id, 'what', old.what); nw := jsonb_build_object('undone', old.id);
+  end if;
+
+  insert into g.events (id, person_id, brand_id, month_id, what, data, was, now) values (p_id, me.id, brand, month, p_what, d, was, nw);
+  return nw;
+end
+$$;
+
+-- Typing, and then the live line: Gecko's screens always, the client's only when a client typed.
+create function g.type(p_id uuid, p_ops jsonb) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare got jsonb := g.write(p_id, p_ops); br uuid; me g.people := g.me();
+begin
+  if not got ? 'again' then
+    select r.brand_id into br from g.reels r where r.id = (p_ops->0->>'reel')::uuid;
+    if br is not null then perform g.ping(br, case me.side when 'client' then array['gecko', 'client'] else array['gecko'] end); end if;
+  end if;
+  return got;
+end
+$$;
+
+-- ---------- reading ----------
+-- The reels of a month, as this person may see them. A client sees a reel once something was given to them, by the name it had then.
+create function g.reels_for(me g.people, p_month uuid) returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'kind', r.kind, 'since', r.since, 'step', r.step, 'stand', r.stand, 'turn', g.turn(r), 'scope', r.scope,
+      'title', coalesce(case when me.side = g.pen(r) then (select l.text from g.lines l where l.reel_id = r.id and l.kind = 'title') else x.title end, ''))
+    order by r.pos, r.id), '[]')
+  from g.reels r
+  left join lateral (select (select e->>'text' from jsonb_array_elements(v.content) e where e->>'kind' = 'title' limit 1) title
+    from g.versions v where v.reel_id = r.id and v.what = 'words' and v.given order by v.v desc limit 1) x on true
+  where r.month_id = p_month and not r.gone and (me.side = 'gecko' or x.title is not null or g.pen(r) = me.side)
+$$;
+create function g.pulse_for(me g.people, p_brand uuid) returns bigint language sql stable security definer set search_path = '' as $$
+  select coalesce((select n from g.pulse where brand_id = p_brand and side = me.side), 0)
+$$;
+-- Everything the first screen needs, in one answer.
+create function g.home() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare me g.people := g.me();
+begin
+  if auth.uid() is null then raise exception 'sign_in'; end if;
+  if me.id is null or me.gone then return jsonb_build_object('me', null, 'may_begin', g.may_begin()); end if;
+  return jsonb_build_object(
+    'me', jsonb_build_object('id', me.id, 'name', me.name, 'side', me.side, 'role', me.role),
+    'brands', (select coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'name', b.name, 'n', g.pulse_for(me, b.id)) order by lower(b.name), b.id), '[]') from g.brands b where not b.gone and g.sees(me, b.id)),
+    'months', (select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'brand', m.brand_id, 'name', m.name, 'reels', g.reels_for(me, m.id)) order by m.at desc, m.id), '[]')
+      from g.months m join g.brands b on b.id = m.brand_id where not m.gone and not b.gone and g.sees(me, m.brand_id)),
+    'problems', case when me.role = 'founder' then (select count(*) from g.problems where at > now() - interval '7 days') end);
+end
+$$;
+create function g.month(p_month uuid) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare me g.people := g.me(); m g.months; b g.brands; boss boolean; mine jsonb;
+begin
+  if auth.uid() is null then raise exception 'sign_in'; end if;
+  select * into m from g.months where id = p_month; select * into b from g.brands where id = m.brand_id;
+  if me.id is null or me.gone or m.id is null or m.gone or b.gone or not g.sees(me, m.brand_id) then raise exception 'not_found'; end if;
+  boss := coalesce(me.role in ('founder', 'producer'), false); mine := g.reels_for(me, m.id);
+  return jsonb_build_object('id', m.id, 'name', m.name, 'brand', jsonb_build_object('id', b.id, 'name', b.name), 'n', g.pulse_for(me, b.id), 'reels', mine,
+    -- How many more there are: a client may know that Gecko is writing, never what.
+    'more', case when me.side = 'client' then (select count(*) from g.reels r where r.month_id = m.id and not r.gone) - jsonb_array_length(mine) else 0 end,
+    'people', case when boss then (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'decides', s.decides, 'money', s.money,
+        'in', p.user_id is not null, 'link', (select jsonb_build_object('until', i.until) from g.invites i where i.person_id = p.id and not i.gone and i.opened_at is null order by i.at desc limit 1)) order by lower(p.name), p.id), '[]')
+      from g.seats s join g.people p on p.id = s.person_id where s.brand_id = b.id and p.side = 'client' and not p.gone) end,
+    -- The log, newest first: this month's lines and the brand's own.
+    'log', case when me.side = 'gecko' then (select coalesce(jsonb_agg(x.j order by x.n desc), '[]') from (
+        select e.n, jsonb_build_object('id', e.id, 'at', e.at, 'what', e.what, 'who', p.name, 'me', p.id = me.id, 'name', e.data->>'name', 'undone', e.undone) j
+        from g.events e join g.people p on p.id = e.person_id
+        where e.brand_id = b.id and (e.month_id = m.id or e.month_id is null) and e.what <> 'undo' and (boss or e.reel_id is not null) order by e.n desc limit 40) x) end);
+end
+$$;
+
+-- ---------- when something breaks ----------
+-- What broke, on which page, and the presses before it. Never the words on the page.
+create table g.problems (id uuid primary key, person_id uuid references g.people(id), at timestamptz not null default clock_timestamp(),
+  page text not null, what text not null, presses jsonb not null default '[]', device text);
+create index on g.problems (at);
+create function g.problem(p_id uuid, p_data jsonb) returns void language plpgsql security definer set search_path = '' as $$
+declare me g.people := g.me();
+begin
+  if me.id is null then raise exception 'sign_in'; end if;
+  if p_id is null or jsonb_typeof(p_data) is distinct from 'object' then raise exception 'bad_call'; end if;
+  if (select count(*) from g.problems where person_id = me.id and at > now() - interval '1 hour') >= 30 then return; end if;
+  insert into g.problems (id, person_id, page, what, presses, device) values (p_id, me.id, left(coalesce(p_data->>'page', ''), 200), left(coalesce(p_data->>'what', ''), 1000),
+    case when jsonb_typeof(p_data->'presses') = 'array' and length((p_data->'presses')::text) <= 8000 then p_data->'presses' else '[]' end, left(p_data->>'device', 300)) on conflict (id) do nothing;
+end
+$$;
+create function g.problems_seen() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare me g.people := g.me();
+begin
+  if me.role is distinct from 'founder' then raise exception 'not_you'; end if;
+  return (select coalesce(jsonb_agg(x.j order by x.at desc), '[]') from (select z.at, jsonb_build_object('id', z.id, 'at', z.at, 'who', p.name, 'page', z.page, 'what', z.what, 'presses', z.presses) j
+    from g.problems z left join g.people p on p.id = z.person_id order by z.at desc limit 50) x);
+end
+$$;
+
+-- Somebody whose seat was taken back is nobody here, whatever their login says.
+create or replace function g.me() returns g.people language sql stable security definer set search_path = '' as $$ select p from g.people p where p.user_id = auth.uid() and not p.gone $$;
+
+-- ---------- what a browser can reach ----------
+revoke all on all tables in schema g from public, authenticated, anon;
+revoke all on all functions in schema g from public, authenticated, anon;
+grant usage on schema g to authenticated, service_role;
+grant execute on function g.press(uuid, text, uuid, text, jsonb), g.type(uuid, jsonb), g.read_version(uuid, text, int), g.read_page(uuid),
+  g.home(), g.month(uuid), g.begin(text), g.hears(text), g.problem(uuid, jsonb), g.problems_seen() to authenticated;
+grant execute on function g.open_link(text, text), g.opened(text, text, uuid) to service_role;
+
+-- Supabase's API only shows schema public, so each door has a one-line front there. They add no rights: they run as whoever calls.
+create function public.next_press(p_id uuid, p_what text, p_on uuid, p_seen text default null, p_data jsonb default '{}') returns jsonb language sql set search_path = '' as $$ select g.press(p_id, p_what, p_on, p_seen, p_data) $$;
+create function public.next_type(p_id uuid, p_ops jsonb) returns jsonb language sql set search_path = '' as $$ select g.type(p_id, p_ops) $$;
+create function public.next_page(p_reel uuid) returns jsonb language sql stable set search_path = '' as $$ select g.read_page(p_reel) $$;
+create function public.next_version(p_reel uuid, p_what text, p_v int) returns jsonb language sql stable set search_path = '' as $$ select g.read_version(p_reel, p_what, p_v) $$;
+create function public.next_home() returns jsonb language sql stable set search_path = '' as $$ select g.home() $$;
+create function public.next_month(p_month uuid) returns jsonb language sql stable set search_path = '' as $$ select g.month(p_month) $$;
+create function public.next_begin(p_name text) returns void language sql set search_path = '' as $$ select g.begin(p_name) $$;
+create function public.next_problem(p_id uuid, p_data jsonb) returns void language sql set search_path = '' as $$ select g.problem(p_id, p_data) $$;
+create function public.next_problems() returns jsonb language sql stable set search_path = '' as $$ select g.problems_seen() $$;
+create function public.next_open_link(p_hash text, p_opener text) returns jsonb language sql set search_path = '' as $$ select g.open_link(p_hash, p_opener) $$;
+create function public.next_opened(p_hash text, p_opener text, p_user uuid) returns void language sql set search_path = '' as $$ select g.opened(p_hash, p_opener, p_user) $$;
+revoke all on function public.next_press(uuid, text, uuid, text, jsonb), public.next_type(uuid, jsonb), public.next_page(uuid), public.next_version(uuid, text, int), public.next_home(), public.next_month(uuid),
+  public.next_begin(text), public.next_problem(uuid, jsonb), public.next_problems(), public.next_open_link(text, text), public.next_opened(text, text, uuid) from public, anon, authenticated;
+grant execute on function public.next_press(uuid, text, uuid, text, jsonb), public.next_type(uuid, jsonb), public.next_page(uuid), public.next_version(uuid, text, int), public.next_home(), public.next_month(uuid),
+  public.next_begin(text), public.next_problem(uuid, jsonb), public.next_problems() to authenticated;
+grant execute on function public.next_open_link(text, text), public.next_opened(text, text, uuid) to service_role;
