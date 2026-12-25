@@ -39,7 +39,10 @@ if (__TRY_IT__ && trying()) {
   localStorage.setItem(TRY, "1");
   root.render(<p style={{ padding: 24, font: "14px sans-serif" }}>Opening the made-up studio</p>);
   void import("./lab/tryIt").then(async (lab) => {
-    if (new URLSearchParams(location.search).has("again")) await lab.startAgain();
+    if (new URLSearchParams(location.search).has("again")) {
+      await lab.startAgain();
+      history.replaceState(null, "", "/next/"); // a refresh doesn't start again
+    }
     const store = await lab.tryIt(root, () => {
       sessionStorage.removeItem(TRY);
       localStorage.removeItem(TRY);
