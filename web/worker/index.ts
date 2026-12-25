@@ -14,6 +14,7 @@ import {
   verifyLink,
   type VideoAction,
 } from "./lib";
+import { isNextPage, nextPage, openLink } from "./next";
 import type { Access, Env, R2Bucket, R2UploadedPart } from "./types";
 
 const PART_SIZE = 50 * 1024 * 1024; // must match web/src/features/videos/media.ts
@@ -24,8 +25,10 @@ const WATERMARK_NAME = "Gecko preview";
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
+    if (!url.pathname.startsWith("/api/") && !isNextPage(url.pathname))
+      return env.ASSETS.fetch(request);
     try {
+      if (isNextPage(url.pathname)) return await nextPage(request, env);
       return await api(request, env, url);
     } catch (error) {
       if (error instanceof HttpError) return json({ error: error.message }, error.status);
@@ -45,6 +48,7 @@ export default {
 
 async function api(request: Request, env: Env, url: URL): Promise<Response> {
   if (url.pathname === "/api/download" && request.method === "GET") return download(env, url);
+  if (url.pathname === "/api/next/open") return openLink(request, env);
   const route = matchVideoRoute(url.pathname);
   if (!route) throw new HttpError(404, "not_found");
   const expected = route.action === "final/part" ? "PUT" : "POST";

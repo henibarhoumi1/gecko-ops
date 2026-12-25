@@ -1,0 +1,372 @@
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+} from "react";
+import logo from "./logo.svg?raw";
+import { useWords, setLang, useLang, type Lang } from "../words";
+import type { Reel } from "../data/types";
+
+export const isArabic = (text: string) => /[\u0600-\u06ff]/.test(text);
+
+/** Anything somebody wrote. It runs in its own direction, and Arabic gets its own height. */
+export function Said({ children, className = "" }: { children: string; className?: string }) {
+  return (
+    <span
+      dir="auto"
+      className={`${className}${isArabic(children) ? " ar" : ""}`.trim() || undefined}
+    >
+      {children}
+    </span>
+  );
+}
+
+export function Logo() {
+  const drawing = logo
+    .replace(/ role="img" aria-label="[^"]*"/, ' role="img" aria-label="Gecko" class="logo"')
+    .replace('viewBox="0 0 2345 1300"', 'viewBox="60 230 2225 980"');
+  return <span style={{ display: "flex" }} dangerouslySetInnerHTML={{ __html: drawing }} />;
+}
+
+const ICONS = {
+  months: "M2.75 4.25h10.5v9H2.75zM2.75 7h10.5M5.5 2.5v2.5M10.5 2.5v2.5",
+  plus: "M8 3v10M3 8h10",
+  x: "M4.25 4.25l7.5 7.5M11.75 4.25l-7.5 7.5",
+  check: "M3.5 8.4l3 3 6-6.8",
+  out: "M9.5 2.75h-6v10.5h6M7 8h6.5M11 5.5 13.5 8 11 10.5",
+  broke: "M8 2.75 14 13H2zM8 6.75v2.75M8 11.4v.1",
+};
+export function Icon({ name }: { name: keyof typeof ICONS }) {
+  return (
+    <svg className="ic" viewBox="0 0 16 16" aria-hidden="true">
+      <path d={ICONS[name]} />
+    </svg>
+  );
+}
+
+export type Stage = "draft" | "idea" | "sent" | "back" | "agreed";
+/** Where a reel stands, worked out from the row. Nobody types it. */
+export function stageOf(r: Pick<Reel, "step" | "stand">): Stage {
+  if (r.stand === "sent" && r.step !== "ready") return "sent";
+  if (r.stand === "change") return "back";
+  if (r.step === "idea") return "draft";
+  if (r.step === "script") return "idea";
+  return "agreed";
+}
+/** A small ring that fills up. */
+export function Ring({ stage, label }: { stage: Stage; label?: string }) {
+  return (
+    <svg
+      className={`ring r-${stage}`}
+      viewBox="0 0 16 16"
+      {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
+    >
+      {label && <title>{label}</title>}
+      {stage === "draft" && <circle cx="8" cy="8" r="5.25" strokeDasharray="2.1 2.02" />}
+      {stage === "idea" && (
+        <>
+          <circle cx="8" cy="8" r="5.25" />
+          <path className="f" d="M8 5v3h3a3 3 0 0 0-3-3z" />
+        </>
+      )}
+      {stage === "sent" && (
+        <>
+          <circle cx="8" cy="8" r="5.25" />
+          <path className="f" d="M8 5a3 3 0 0 1 0 6z" />
+        </>
+      )}
+      {stage === "back" && (
+        <>
+          <circle className="l" cx="8" cy="8" r="5.25" />
+          <circle className="f" cx="8" cy="8" r="2" />
+        </>
+      )}
+      {stage === "agreed" && (
+        <>
+          <circle className="f" cx="8" cy="8" r="6" />
+          <path className="w" d="M5.4 8.2l1.8 1.8 3.5-3.9" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  look?: "main" | "plain" | "quiet";
+  tall?: boolean;
+};
+export function Button({ look = "plain", tall, className = "", ...rest }: ButtonProps) {
+  const names = ["btn", look !== "plain" && look, tall && "tall", className].filter(Boolean);
+  return <button type="button" className={names.join(" ")} {...rest} />;
+}
+export function IconButton({
+  icon,
+  label,
+  ...rest
+}: { icon: keyof typeof ICONS; label: string } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button type="button" className="ib" aria-label={label} title={label} {...rest}>
+      <Icon name={icon} />
+    </button>
+  );
+}
+
+export function Field({
+  label,
+  tall,
+  bad,
+  ...rest
+}: { label: string; tall?: boolean; bad?: string } & InputHTMLAttributes<HTMLInputElement>) {
+  const id = useId();
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <input
+        className={`input${tall ? " tall" : ""}`}
+        dir="auto"
+        aria-invalid={bad ? true : undefined}
+        aria-describedby={bad ? id : undefined}
+        {...rest}
+      />
+      {bad && <Bad id={id}>{bad}</Bad>}
+    </label>
+  );
+}
+export function Bad({ children, id }: { children: ReactNode; id?: string }) {
+  return (
+    <p className="bad" role="alert" id={id}>
+      {children}
+    </p>
+  );
+}
+
+/** One of a few. Arrows move, like any set of radio buttons. */
+export function Choice<T extends string>({
+  label,
+  value,
+  options,
+  onPick,
+}: {
+  label: string;
+  value: T;
+  options: { value: T; label: string }[];
+  onPick: (value: T) => void;
+}) {
+  const id = useId();
+  const box = useRef<HTMLDivElement>(null);
+  const move = (by: number) => {
+    const i = options.findIndex((o) => o.value === value);
+    const at = (i + by + options.length) % options.length;
+    onPick(options[at]!.value);
+    (box.current?.children[at] as HTMLElement | undefined)?.focus();
+  };
+  return (
+    <div className="field">
+      <span id={id}>{label}</span>
+      <div
+        className="seg"
+        role="radiogroup"
+        aria-labelledby={id}
+        ref={box}
+        onKeyDown={(e) => {
+          const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+          if (!by) return;
+          e.preventDefault();
+          move(by);
+        }}
+      >
+        {options.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={o.value === value}
+            tabIndex={o.value === value ? 0 : -1}
+            onClick={() => onPick(o.value)}
+          >
+            <bdi>{o.label}</bdi>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+export function Tick({
+  label,
+  on,
+  onSet,
+}: {
+  label: string;
+  on: boolean;
+  onSet: (on: boolean) => void;
+}) {
+  return (
+    <label className="tick">
+      <input type="checkbox" checked={on} onChange={(e) => onSet(e.target.checked)} />
+      <span>{label}</span>
+    </label>
+  );
+}
+
+/** A window over the page. Escape and a press outside close it, the cursor goes back where it was. */
+export function Window({
+  title,
+  onClose,
+  children,
+  still,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  /** Opened from the keyboard: nothing moves. */
+  still?: boolean;
+}) {
+  const box = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  const w = useWords();
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+  useEffect(() => {
+    const d = box.current!;
+    const before = document.activeElement as HTMLElement | null;
+    if (!d.open) d.showModal();
+    (d.querySelector<HTMLElement>("[data-first]") ?? d).focus();
+    return () => {
+      d.close();
+      if (before?.isConnected) before.focus();
+    };
+  }, []);
+  return (
+    <dialog
+      ref={box}
+      className={`win${still ? " still" : ""}`}
+      aria-labelledby={id}
+      onCancel={(e) => {
+        e.preventDefault();
+        close.current();
+      }}
+      onPointerDown={(e) => e.target === box.current && close.current()}
+    >
+      <div className="win-in">
+        <div className="win-top">
+          <h2 className="h1" id={id}>
+            <bdi>{title}</bdi>
+          </h2>
+          <IconButton icon="x" label={w.done.close} onClick={() => close.current()} />
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+/** A button that opens a short list. */
+export function Menu({
+  button,
+  label,
+  side,
+  children,
+}: {
+  button: ReactNode;
+  label: string;
+  side: "up" | "down";
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: Event) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", away, true);
+    return () => document.removeEventListener("pointerdown", away, true);
+  }, [open]);
+  return (
+    <div
+      className="menu"
+      ref={box}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !open) return;
+        e.stopPropagation();
+        setOpen(false);
+        trigger.current?.focus();
+      }}
+      onBlur={(e) => {
+        if (e.relatedTarget && !box.current?.contains(e.relatedTarget)) setOpen(false);
+      }}
+    >
+      <button
+        type="button"
+        className="me"
+        aria-label={label}
+        aria-expanded={open}
+        ref={trigger}
+        onClick={() => setOpen(!open)}
+      >
+        {button}
+      </button>
+      {open && (
+        <div
+          className={`menu-list ${side}`}
+          onClick={(e) => (e.target as Element).closest("[data-close]") && setOpen(false)}
+        >
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Languages() {
+  const lang = useLang();
+  const w = useWords();
+  return (
+    <div className="langs" role="group" aria-label={w.lang.label}>
+      {(["fr", "en"] as Lang[]).map((l) => (
+        <button key={l} type="button" lang={l} aria-pressed={l === lang} onClick={() => setLang(l)}>
+          {w.lang[l]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Nothing here, nothing yet, nothing for you: always a title, a sentence, and a way on when there is one. */
+export function Stateful({
+  title,
+  children,
+  act,
+}: {
+  title: string;
+  children: ReactNode;
+  act?: ReactNode;
+}) {
+  return (
+    <section className="state">
+      <h2 className="h1">
+        <bdi>{title}</bdi>
+      </h2>
+      <p className="lead">{children}</p>
+      {act}
+    </section>
+  );
+}
+/** The shape of a page before its words arrive. */
+export function Waiting() {
+  const w = useWords();
+  return (
+    <div className="wait" role="status" aria-label={w.states.loading}>
+      {[38, 82, 74, 88, 61].map((width) => (
+        <i key={width} style={{ width: `${width}%` }} />
+      ))}
+    </div>
+  );
+}

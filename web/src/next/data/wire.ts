@@ -1,0 +1,81 @@
+// How the app talks to the outside. Screens and the outbox only know this shape, so the robots and the try-it mode can stand
+// behind the same screens as the real server.
+
+/** The doors a browser can reach (public.next_* in the database). */
+export type Door =
+  | "next_home"
+  | "next_month"
+  | "next_press"
+  | "next_type"
+  | "next_begin"
+  | "next_problem"
+  | "next_problems";
+
+export interface Wire {
+  /** Asks the database. Throws Refused when the answer is no, Offline when there is no answer. */
+  call<T>(door: Door, args?: Record<string, unknown>): Promise<T>;
+  /** Whose login this device holds, or null. */
+  who(): Promise<string | null>;
+  onWho(tell: (id: string | null) => void): () => void;
+  /** Sends the team a sign-in link by email. */
+  askLink(email: string): Promise<void>;
+  /** A client presses "Open my month": turns the secret of the link into a login on this device. */
+  openLink(secret: string): Promise<void>;
+  leave(): Promise<void>;
+  /** The live line of one side of a brand. `news` gets a number, `joined` runs each time the line is up again. */
+  hear(topic: string, news: (n: number) => void, joined: () => void): () => void;
+}
+
+/** The server said no, and why. Asking again gives the same answer. */
+export class Refused extends Error {
+  constructor(readonly code: string) {
+    super(code);
+    this.name = "Refused";
+  }
+}
+
+/** Nobody answered. The same request can go again, with the same id. */
+export class Offline extends Error {
+  constructor() {
+    super("offline");
+    this.name = "Offline";
+  }
+}
+
+/** Every no the database can say. Anything else is a fault of ours, and reports itself. */
+const KNOWN = new Set([
+  "sign_in",
+  "not_found",
+  "not_you",
+  "not_now",
+  "needs_words",
+  "needs_content",
+  "needs_items",
+  "needs_picks",
+  "nothing_new",
+  "nothing_to_undo",
+  "changed_since",
+  "deposit_first",
+  "balance_first",
+  "month_exists",
+  "link_unknown",
+  "link_used",
+  "link_old",
+  "link_replaced",
+  "not_ready",
+  "email_unknown",
+  "slow_down",
+]);
+
+export const isKnown = (code: string) => KNOWN.has(code);
+
+/** Turns whatever went wrong into one of the two. */
+export function reason(problem: { status?: number; code?: string; message?: string }): Error {
+  const { status = 0, code = "", message = "" } = problem;
+  if (code === "P0001" && message) return new Refused(message);
+  if (code === "PGRST202" || code === "PGRST205" || code === "42883")
+    return new Refused("not_ready");
+  if (status === 401 || code === "PGRST301" || code === "PGRST303") return new Refused("sign_in");
+  if (status === 0 || status === 408 || status === 429 || status >= 500) return new Offline();
+  return new Refused(message || code || "broken");
+}

@@ -1,0 +1,62 @@
+import { useEffect, useRef, useState } from "react";
+import type { Note } from "../data/store";
+import { useApp } from "./context";
+import { IconButton } from "./pieces";
+import { useWords } from "../words";
+
+const STAY = 6500;
+
+/** What just happened, in one line, with its undo. It waits while a hand is on it. */
+export function Notes() {
+  const { store } = useApp();
+  const w = useWords();
+  const [notes, setNotes] = useState<Note[]>([]);
+  const held = useRef(false);
+
+  useEffect(() => store.onNote((n) => setNotes((all) => [...all.slice(-1), n])), [store]);
+  const first = notes[0]?.id;
+  useEffect(() => {
+    if (!first) return;
+    const drop = () => setNotes((all) => all.filter((n) => n.id !== first));
+    let timer = setTimeout(function look() {
+      if (held.current) timer = setTimeout(look, 1000);
+      else drop();
+    }, STAY);
+    return () => clearTimeout(timer);
+  }, [first]);
+
+  const words = (n: Note) => {
+    if (n.kind === "refused") return w.no[n.what as keyof typeof w.no] ?? w.no.broken;
+    if (n.what === "month") return w.done.month(n.name ?? "");
+    return w.done.undone;
+  };
+  const drop = (id: string) => setNotes((all) => all.filter((n) => n.id !== id));
+  return (
+    <div
+      className="notes"
+      aria-live="polite"
+      onPointerEnter={() => (held.current = true)}
+      onPointerLeave={() => (held.current = false)}
+      onFocus={() => (held.current = true)}
+      onBlur={() => (held.current = false)}
+    >
+      {notes.map((n) => (
+        <div className="note" key={n.id}>
+          <span>{words(n)}</span>
+          {n.undo && (
+            <button
+              type="button"
+              onClick={() => {
+                n.undo?.();
+                drop(n.id);
+              }}
+            >
+              {w.done.undo}
+            </button>
+          )}
+          <IconButton icon="x" label={w.done.close} onClick={() => drop(n.id)} />
+        </div>
+      ))}
+    </div>
+  );
+}

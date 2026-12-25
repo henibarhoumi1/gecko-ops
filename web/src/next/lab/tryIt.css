@@ -1,0 +1,40 @@
+/* The strip of the try-it mode. It isn't part of the app. */
+.try {
+  position: fixed;
+  z-index: 90;
+  inset-inline: 0;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 6px 14px;
+  background: var(--lil);
+  font-size: 12.5px;
+}
+.try label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.try select {
+  font: inherit;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid var(--ln2);
+  background: #fff;
+}
+.try button,
+.try a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+body:has(.try) #root {
+  padding-bottom: 40px;
+}
+body:has(.try) .team {
+  height: calc(100dvh - 40px);
+}
+body:has(.try) .notes {
+  bottom: 56px;
+}
