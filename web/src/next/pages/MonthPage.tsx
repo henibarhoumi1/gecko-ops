@@ -107,7 +107,7 @@ export function MonthPage() {
               <b>{title}</b>
             </>
           ) : (
-            <Link to="/">{w.months.title}</Link>
+            <Link to="/months">{w.months.title}</Link>
           )}
         </span>
         <Saved />
@@ -155,7 +155,7 @@ export function MonthPage() {
       {!month ? (
         <main className="page">
           <div className="page-in">
-            <NoCopy copy={state.months[id]} back={() => void go("/")} />
+            <NoCopy copy={state.months[id]} back={() => void go("/months")} />
           </div>
         </main>
       ) : (
@@ -173,7 +173,14 @@ export function MonthPage() {
               after={
                 <>
                   {past && <Past reel={past} onClose={() => setPast(null)} />}
-                  {film && <CutWindow reel={film} may={month.may} onClose={() => setCut(null)} />}
+                  {film && (
+                    <CutWindow
+                      reel={film}
+                      all={month.reels}
+                      may={month.may}
+                      onClose={() => setCut(null)}
+                    />
+                  )}
                   {aloud && <Aloud reel={aloud} onClose={() => setAloud(null)} />}
                 </>
               }

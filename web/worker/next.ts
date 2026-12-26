@@ -26,7 +26,7 @@ async function withCard(page: Response, code: string, env: Env, ask: Ask): Promi
   const key = env.SUPABASE_ANON_KEY;
   const offer = (await ask(`${env.SUPABASE_URL}/rest/v1/rpc/lead_offer`, {
     method: "POST",
-    headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" },
+    headers: { ...keyHeaders(key), "content-type": "application/json" },
     body: JSON.stringify({ p_code: code }),
   })
     .then((r) => (r.ok ? r.json() : null))
@@ -70,7 +70,7 @@ export async function openLink(request: Request, env: Env, ask: Ask = fetch): Pr
   const call = async (path: string, args: object) => {
     const res = await ask(`${env.SUPABASE_URL}${path}`, {
       method: "POST",
-      headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" },
+      headers: { ...keyHeaders(key), "content-type": "application/json" },
       body: JSON.stringify(args),
     });
     const answer = (await res.json().catch(() => null)) as Record<string, unknown> | null;
@@ -109,6 +109,10 @@ export async function openLink(request: Request, env: Env, ask: Ask = fetch): Pr
     },
   });
 }
+
+/** Supabase's older keys go in both headers. The newer ones (sb_…) are refused as a bearer, and go in one. */
+export const keyHeaders = (key: string): Record<string, string> =>
+  /^sb_/.test(key) ? { apikey: key } : { apikey: key, authorization: `Bearer ${key}` };
 
 /** The same device can ask again for a quarter of an hour, so nothing is lost for good. */
 function lost(what: string, status: number): never {

@@ -28,6 +28,10 @@ describe.each(LANGS)("the way in, in %s", (lang) => {
     await v.press(v.w.begin.go);
     await v.sees(v.w.no.needs_words);
     await v.hand.type(screen.getByLabelText(new RegExp(v.w.begin.name)), "Heni{Enter}");
+    await v.title(/Heni/); // the day, with one thing to do
+    await v.hand.click(
+      await screen.findByRole("link", { name: new RegExp(v.w.months.emptyTitle) }),
+    );
     await v.title(v.w.months.emptyTitle);
     expect(await s.count("from g.people where role = 'founder' and name = 'Heni'")).toBe(1);
 
@@ -105,7 +109,7 @@ describe.each(LANGS)("the way in, in %s", (lang) => {
     let v = visit(s.server, { lang, as: PEOPLE.founder, path: open(secret) });
     await v.title(v.w.open.already("Heni"));
     await v.press(v.w.open.stay);
-    await v.title(v.w.months.title);
+    await v.title(/Heni/);
     expect(await s.count("from g.invites where opened_at is not null and until > now()")).toBe(1); // only Yasmine's
 
     v.close();

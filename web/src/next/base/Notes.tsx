@@ -38,6 +38,10 @@ export function Notes() {
     if (n.what === "lead_dropped") return w.leads.dropped(n.name ?? "");
     if (n.what === "claude_off") return w.claude.offNow;
     if (n.what === "team_out") return w.team.outNow(n.name ?? "");
+    if (n.what === "date") return w.calendar.saved(n.name ?? "");
+    if (n.what === "date_drop") return w.calendar.dropped(n.name ?? "");
+    if (n.what === "photo") return w.face.saved;
+    if (n.what === "joined") return w.join.done;
     if (n.what === "filmed") return w.cut.filmed;
     if (n.what === "answered") return w.read.thanks;
     return w.done.undone;

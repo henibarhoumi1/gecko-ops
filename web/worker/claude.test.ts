@@ -60,6 +60,13 @@ describe("Claude's way in", () => {
     });
     expect((await say(call("gecko_send"))).body).toMatchObject({ error: { code: -32602 } });
   });
+  it("an old address says so, and a lead that isn't there says that", async () => {
+    const no = [400, { code: "P0001", message: "not_found" }] as [number, unknown];
+    const text = async (args: object) =>
+      JSON.stringify((await say(call("gecko_read_lead", args), no)).body);
+    expect(await text({})).toMatch(/isn't the current one/);
+    expect(await text({ id: "x" })).toMatch(/no such lead/);
+  });
   it("a key that isn't one is no address, and nothing is asked", async () => {
     const { status, asked } = await say(call("gecko_today"), [200, {}], "short");
     expect([status, asked.length]).toEqual([404, 0]);

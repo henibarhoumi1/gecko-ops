@@ -78,7 +78,7 @@ export function Bring({ onClose, still }: { onClose: () => void; still?: boolean
       void go(`/months/${month}`);
       store.say("brought", old.name, () => {
         store.press("undo", press.id, { month });
-        void go("/", { replace: true });
+        void go("/months", { replace: true });
         store.say("undone");
       });
     } catch (error) {

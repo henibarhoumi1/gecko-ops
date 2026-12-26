@@ -40,7 +40,7 @@ export function NewMonth({ onClose, still }: { onClose: () => void; still?: bool
     void go(`/months/${at}`);
     store.say("month", `${called}, ${monthName(month, lang, true)}`, () => {
       store.press("undo", press.id, { month: at, ...(!id && { new_brand: to }) });
-      void go("/", { replace: true });
+      void go("/months", { replace: true });
       store.say("undone");
     });
   }

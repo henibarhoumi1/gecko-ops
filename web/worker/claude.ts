@@ -1,5 +1,6 @@
 // Claude's way into the studio's leads: a small MCP server. The founder adds its address to Claude once, and can take it back.
 // The key is the last part of the address. The database knows its fingerprint, and decides what it opens (g.claude).
+import { keyHeaders } from "./next";
 import type { Env } from "./types";
 
 type Ask = typeof fetch;
@@ -138,6 +139,9 @@ const WHY: Record<string, string> = {
   not_now: "That can't be done to this lead now: it is a client already, or it isn't a no.",
 };
 
+const OLD =
+  "This address isn't the current one. In the Gecko app: Leads, Claude, Make a new one. Then put the new address in the connector.";
+
 export const isClaude = (path: string) => path.startsWith("/api/claude/");
 
 export async function claude(request: Request, env: Env, ask: Ask = fetch): Promise<Response> {
@@ -165,8 +169,7 @@ export async function claude(request: Request, env: Env, ask: Ask = fetch): Prom
     const res = await ask(`${env.SUPABASE_URL}/rest/v1/rpc/claude_door`, {
       method: "POST",
       headers: {
-        apikey: env.SUPABASE_ANON_KEY,
-        authorization: `Bearer ${env.SUPABASE_ANON_KEY}`,
+        ...keyHeaders(env.SUPABASE_ANON_KEY),
         "content-type": "application/json",
       },
       body: JSON.stringify({ p_key: key, p_what: what, p_args: args }),
@@ -197,8 +200,11 @@ export async function claude(request: Request, env: Env, ask: Ask = fetch): Prom
         ok: false,
         body: null,
       }));
+      const said = String(body?.message);
+      // With no lead in the question, what isn't found is the key itself.
+      const old = said === "not_found" && !(params.arguments as Json | undefined)?.id;
       const why =
-        !ok && (WHY[String(body?.message)] ?? "The app didn't answer. Try again in a moment.");
+        !ok && ((old && OLD) || WHY[said] || "The app didn't answer. Try again in a moment.");
       return answer({
         content: [{ type: "text", text: why || JSON.stringify(body) }],
         ...(why && { isError: true }),

@@ -1,6 +1,7 @@
 // Every word of the app, in English. French sits beside it with the same keys, and the types refuse a missing one.
 
 import { claudeEn, leadsEn, teamEn } from "./leads";
+import { calendarEn, faceEn, joinEn, todayEn } from "./today";
 import { leadEn, offerEn } from "./sell";
 import { bringEn, cutEn, moneyEn } from "./film";
 import { readEn, writeEn } from "./write";
@@ -220,6 +221,7 @@ export const en = {
     link: (who: string, name: string) => `${who} made a new link for ${name}`,
     opened: (who: string) => `${who} opened the link`,
     bring: (who: string) => `${who} brought this over from the old app`,
+    join: (who: string) => `${who} joined a video to its script`,
     paid: (who: string) => `${who} marked a payment as arrived`,
     unpaid: (who: string) => `${who} marked a payment as not arrived`,
     deliver: (who: string) => `${who} handed over the files`,
@@ -243,6 +245,10 @@ export const en = {
   cut: cutEn,
   money: moneyEn,
   bring: bringEn,
+  today: todayEn,
+  calendar: calendarEn,
+  face: faceEn,
+  join: joinEn,
   leads: leadsEn,
   claude: claudeEn,
   team: teamEn,

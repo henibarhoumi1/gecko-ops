@@ -12,7 +12,9 @@ import { ClientMonth } from "./ClientMonth";
 import { Months } from "./Months";
 import { OpenLink } from "./OpenLink";
 import { SignIn } from "./SignIn";
+import { Calendar } from "./Calendar";
 import { Leads } from "./Leads";
+import { Today } from "./Today";
 import { Sell } from "./Sell";
 import { Team } from "./Team";
 import { codeIn } from "../offer/address";
@@ -111,7 +113,9 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
     <Team home={home} me={home.me}>
       <Safe store={store} at={pathname}>
         <Routes>
-          <Route path="/" element={<Months />} />
+          <Route path="/" element={<Today />} />
+          <Route path="/calendar" element={<Calendar />} />
+          <Route path="/months" element={<Months />} />
           <Route
             path="/months/:id"
             element={

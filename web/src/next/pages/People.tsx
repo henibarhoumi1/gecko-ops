@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { originFor } from "@/lib/hosts";
 import { fingerprint, linkFor, newSecret } from "../data/secret";
 import { useApp } from "../base/context";
+import { Face } from "../base/Face";
 import { Bad, Button, Choice, Field, Tick, Window } from "../base/pieces";
 import { dayName, useLang, useWords } from "../words";
 import { useNo } from "./no";
@@ -49,7 +50,9 @@ export function People({ onClose, still }: { onClose: () => void; still?: boolea
       <ul className="list">
         {home.team?.map((p) => (
           <li key={p.id} className="pe">
-            <b dir="auto">{p.name}</b>
+            <b dir="auto">
+              <Face name={p.name} photo={p.photo} /> {p.name}
+            </b>
             <span className="mt">
               {w.me.role[p.role]}
               {p.role !== "founder" &&
