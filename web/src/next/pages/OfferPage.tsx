@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { fingerprint, newSecret } from "../data/secret";
 import { Offline, Refused } from "../data/wire";
-import type { Page } from "../offer/pdf";
 import { useApp } from "../base/context";
 import { Bad, Button, Field, Languages, Logo, Said, Waiting } from "../base/pieces";
 import { writeTo } from "../base/studio";
 import { dinars, keepKey, keyFor } from "../offer/address";
+import { Form } from "../offer/Form";
+import type { Page } from "../offer/links";
+import type { Answers } from "../offer/questions";
+import { Sheets } from "../offer/Sheets";
 import { setLang, useLang, useWords, type Lang } from "../words";
 import { Alone } from "./App";
 import { useNo } from "./no";
@@ -25,6 +28,9 @@ interface Shown {
   who: string | null;
   pay: string | null;
   paid: boolean;
+  /** Their answers, on the device that said yes. */
+  form?: Answers;
+  form_done?: boolean;
 }
 
 /** What a lead opens: the document, and what comes after it, until their month. No account, no password. */
@@ -39,6 +45,9 @@ export function OfferPage({ code }: { code: string }) {
   const [bad, setBad] = useState("");
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", email: "" });
+  // After the yes the questions take the document's place. Both stay one press away.
+  const [side, setSide] = useState<"form" | "doc" | null>(null);
+  const top = useRef<HTMLDivElement>(null);
   const steps = useRef<HTMLElement>(null);
   const spoke = useRef(false);
   const said = useRef(false);
@@ -49,6 +58,16 @@ export function OfferPage({ code }: { code: string }) {
     const p_hash = secret ? await fingerprint(secret) : null;
     try {
       const x = await store.wire.call<Shown>("lead_offer", { p_code: code, p_hash });
+      if (x.mine) {
+        const { form, done } = await store.wire.call<{ form: Answers; done: boolean }>(
+          "form_read",
+          {
+            p_code: code,
+            p_hash,
+          },
+        );
+        Object.assign(x, { form, form_done: done });
+      }
       if (!spoke.current) setLang(x.lang);
       if (!x.closed && !spoke.current) {
         const name = `${x.name} x Gecko.pdf`.replace(/[^\p{L}\p{N} ._-]/gu, " ");
@@ -70,6 +89,23 @@ export function OfferPage({ code }: { code: string }) {
       else setOffer((had) => (typeof had === "object" ? had : "offline"));
     }
   }, [store, code]);
+  const mine = useCallback(async () => {
+    const secret = keyFor(code);
+    return secret ? await fingerprint(secret) : null;
+  }, [code]);
+  // A proposal made before links were kept with its pages: they are read out of the document itself.
+  const without = typeof offer === "object" && !offer.closed && !offer.pages.some((x) => x.links);
+  const [original] = files;
+  const [found, setFound] = useState<Page["links"][]>();
+  useEffect(() => {
+    if (!without || !original) return;
+    let on = true;
+    import("../offer/pdf")
+      .then(({ linksIn }) => linksIn(original))
+      .then((all) => on && setFound(all))
+      .catch(() => {}); // the document still reads, and the PDF itself can be kept
+    return () => void (on = false);
+  }, [without, original]);
   useEffect(() => {
     void look();
     // Back from the bank's app, or the next morning: the page shows where things stand now.
@@ -146,6 +182,7 @@ export function OfferPage({ code }: { code: string }) {
     }
     await look();
     setBusy(false);
+    top.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   };
   const open = async () => {
     const secret = keyFor(code);
@@ -163,11 +200,22 @@ export function OfferPage({ code }: { code: string }) {
       setBusy(false);
     }
   };
-  const at = offer.paid ? 3 : offer.yes ? 2 : 0;
   const down = offer.deposit > 0;
-  const names = [p.read, p.agree, ...(down ? [p.deposit] : []), p.month];
-  const now = down ? at : offer.paid ? 2 : offer.yes ? 2 : 0;
-
+  const { yes: agreed, mine: own, paid } = offer;
+  const list = [
+    { key: "read", name: p.read, done: agreed, here: !agreed },
+    { key: "agree", name: p.agree, done: agreed, here: !agreed },
+    ...(own
+      ? [{ key: "form", name: w.form.step, done: !!offer.form_done, here: !offer.form_done }]
+      : []),
+    ...(down ? [{ key: "deposit", name: p.deposit, done: paid, here: agreed && !paid }] : []),
+    { key: "month", name: p.month, done: false, here: paid || (agreed && !down) },
+  ];
+  const shows = own ? (side ?? "form") : "doc";
+  const turn = (to: "form" | "doc") => {
+    setSide(to);
+    top.current?.scrollIntoView?.({ block: "start" });
+  };
   return (
     <div className="ld">
       <header className="ld-top">
@@ -177,43 +225,54 @@ export function OfferPage({ code }: { code: string }) {
         <Languages />
       </header>
       <main>
-        <div className="ld-doc">
-          <h1 className="h1 big">
-            <Said>{offer.title}</Said>
-          </h1>
-          <p className="lead">
-            <Said>{p.forYou(offer.name)}</Said>
-          </p>
-          <div className="ld-pages">
-            {offer.pages.map((s, i) => (
-              <img
-                key={i}
-                src={files[i + 1]}
-                width={s.w}
-                height={s.h}
-                alt={p.page(i + 1, offer.pages.length)}
-                loading={i > 1 ? "lazy" : undefined}
-                decoding="async"
+        <div className="ld-doc" ref={top}>
+          {own && (
+            <div className="seg ld-two" role="group" aria-label={p.next}>
+              {(["form", "doc"] as const).map((x) => (
+                <button key={x} type="button" aria-pressed={shows === x} onClick={() => turn(x)}>
+                  {x === "form" ? w.form.tab : w.form.doc}
+                </button>
+              ))}
+            </div>
+          )}
+          {/* Stays there while the document is read: what they were writing is still in front of them after. */}
+          {own && (
+            <div hidden={shows !== "form"}>
+              <Form
+                code={code}
+                hash={mine}
+                start={offer.form ?? {}}
+                done={!!offer.form_done}
+                onDone={() => void look()}
               />
-            ))}
-          </div>
-          <a className="btn" href={files[0]} download>
-            {p.keep}
-          </a>
+            </div>
+          )}
+          {shows === "doc" && (
+            <>
+              <h1 className="h1 big">
+                <Said>{offer.title}</Said>
+              </h1>
+              <p className="lead">
+                <Said>{p.forYou(offer.name)}</Said>
+              </p>
+              <Sheets
+                pages={offer.pages.map((x, i) => (x.links ? x : { ...x, links: found?.[i] }))}
+                files={files}
+              />
+            </>
+          )}
         </div>
         <section className="ld-next" ref={steps} aria-label={p.next}>
           <h2 className="h1">{p.next}</h2>
           <ol>
-            {names.map((name, i) => {
-              const done = i < now || (i === 0 && offer.yes);
-              const here = i === now || (i === 1 && !offer.yes);
+            {list.map(({ key, name, done, here }) => {
               return (
-                <li key={name} className={done ? "done" : here ? "here" : undefined}>
+                <li key={key} className={done ? "done" : here ? "here" : undefined}>
                   <h3>
                     {name}
                     {done && <span className="sr">, {p.done}</span>}
                   </h3>
-                  {i === 1 && !offer.yes && (
+                  {key === "agree" && !offer.yes && (
                     <form onSubmit={(e) => void yes(e)} noValidate>
                       <p className="mt">
                         {p.agreeLead(offer.price ? dinars(offer.price, lang) : "")}
@@ -247,10 +306,16 @@ export function OfferPage({ code }: { code: string }) {
                       </Button>
                     </form>
                   )}
-                  {i === 1 && offer.yes && (
+                  {key === "agree" && offer.yes && (
                     <p className="mt">{offer.mine ? p.thanks(offer.who ?? "") : p.somebody}</p>
                   )}
-                  {down && i === 2 && (
+                  {key === "form" && (
+                    <>
+                      <p className="mt">{done ? w.form.stepDone : w.form.stepLead}</p>
+                      <Button onClick={() => turn("form")}>{w.form.stepGo}</Button>
+                    </>
+                  )}
+                  {key === "deposit" && (
                     <>
                       <p className="mt">
                         {offer.deposit < offer.price
@@ -272,7 +337,7 @@ export function OfferPage({ code }: { code: string }) {
                       )}
                     </>
                   )}
-                  {i === names.length - 1 && (
+                  {key === "month" && (
                     <>
                       <p className="mt">{offer.paid ? p.monthReady : p.monthLead}</p>
                       {offer.paid &&

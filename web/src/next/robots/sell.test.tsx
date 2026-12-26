@@ -16,6 +16,7 @@ vi.mock("../offer/pdf", () => ({
       { w: 1600, h: 900 },
     ];
   },
+  linksIn: async () => [[{ x: 0, y: 0, w: 0.5, h: 0.5, url: "https://www.tiktok.com/@test" }], []],
 }));
 const pdf = (name = "Maison Test x Gecko - Collaboration proposal.pdf") =>
   new File(["%PDF"], name, { type: "application/pdf" });
@@ -75,6 +76,7 @@ describe.each(LANGS)("a proposal, in %s", (lang) => {
     await hand.type(screen.getByLabelText(w.lead.phone), "20 000 000");
     await lead.press(w.lead.yes);
     await lead.sees(w.lead.thanks("Yasmine"));
+    await lead.title(w.form.title);
     await lead.sees("By transfer");
     lead.close();
 
@@ -195,5 +197,96 @@ describe("the address", () => {
       expect(offerMessage(lang, "Maison", "https://x/for/y").split("\n")[1]).toBe(
         "https://x/for/y",
       );
+  });
+});
+
+describe.each(LANGS)("after the document, in %s", (lang) => {
+  const sheet = { w: 16, h: 9 };
+  const spot = { x: 0.1, y: 0.2, w: 0.3, h: 0.1 };
+  it("its links open, and nothing that isn't a link does", async () => {
+    const s = await stage("empty");
+    const links = [
+      { ...spot, url: "https://www.instagram.com/reel/test" },
+      { ...spot, url: "javascript:alert(1)" },
+    ];
+    const { path } = await one(s, { lang, pages: [{ ...sheet, links }, sheet] });
+    const v = visit(s.server, { lang, path });
+    const link = await screen.findByRole("link", { name: v.w.lead.linkTo("instagram.com") });
+    expect(link).toHaveAttribute("href", links[0]!.url);
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveStyle({ left: "10%", top: "20%", width: "30%", height: "10%" });
+    expect(document.querySelectorAll(".sheet a")).toHaveLength(1);
+    await v.sees(v.w.lead.linkHint);
+  });
+  it("one made before links were kept finds them in the document itself", async () => {
+    const s = await stage("empty");
+    const { path } = await one(s, { lang, pages: [sheet, sheet] });
+    const v = visit(s.server, { lang, path });
+    await screen.findByRole("link", { name: v.w.lead.linkTo("tiktok.com") });
+  });
+  it("fills the screen, from the button or from a page, and closes", async () => {
+    const s = await stage("empty");
+    const { path } = await one(s, { lang, pages: [sheet, sheet] });
+    const v = visit(s.server, { lang, path });
+    await v.press(v.w.lead.full);
+    const full = await v.window(v.w.lead.full);
+    expect(within(full).getByText("1 / 2")).toBeTruthy();
+    await v.press(v.w.done.close, full);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await v.hand.click(screen.getByRole("img", { name: v.w.lead.page(2, 2) }));
+    expect(within(await v.window(v.w.lead.full)).getByText("2 / 2")).toBeTruthy();
+  });
+
+  it("a yes opens the questions, and Gecko reads the answers", { timeout: 60_000 }, async () => {
+    const s = await stage("empty");
+    const { path } = await one(s, { lang });
+    const v = visit(s.server, { lang, path });
+    const f = v.w.form;
+    expect(screen.queryByText(f.title)).toBeNull();
+    await v.hand.type(await screen.findByLabelText(v.w.lead.yourName), "Yasmine");
+    await v.hand.type(screen.getByLabelText(v.w.lead.phone), "20 000 000");
+    await v.press(v.w.lead.yes);
+    await v.title(f.title);
+    await v.press(f.send);
+    await v.sees(f.empty);
+
+    // The signal drops in the middle of an answer: it waits on the phone.
+    v.device.signal(false);
+    await v.hand.type(screen.getByLabelText(f.ask.oneline), "Bread, at night");
+    await v.hand.click(screen.getByRole("button", { name: f.pick.feel!.warm }));
+    await v.hand.click(screen.getByRole("button", { name: f.pick.goal!.sales }));
+    await v.hand.click(screen.getByRole("button", { name: f.pick.goal!.visits }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(f.waiting));
+    v.close();
+
+    // The same phone, later.
+    const again = visit(s.server, { lang, path });
+    expect(await screen.findByLabelText(f.ask.oneline)).toHaveValue("Bread, at night");
+    await waitFor(async () =>
+      expect(await s.count("from g.offers where form->>'oneline' = 'Bread, at night'")).toBe(1),
+    );
+    await again.press(f.doc);
+    await again.title("Janvier");
+    await again.press(f.tab);
+    expect(await screen.findByLabelText(f.ask.oneline)).toHaveValue("Bread, at night");
+    await again.press(f.send);
+    await again.sees(f.sent);
+    expect(await s.count("from g.offers where form_done is not null")).toBe(1);
+    again.close();
+
+    const gecko = visit(s.server, { lang, as: PEOPLE.founder, path: "/next/sell" });
+    await gecko.sees(new RegExp(f.so(3, 21)));
+    await gecko.press(f.read);
+    const win = await gecko.window(f.readOf("Maison Lumière"));
+    within(win).getByText("Bread, at night");
+    within(win).getByText(f.pick.goal!.visits!);
+    expect(within(win).queryByText(f.pick.goal!.sales!)).toBeNull();
+    gecko.close();
+
+    // The address alone, on another phone, shows no question and no answer.
+    localStorage.clear();
+    const other = visit(s.server, { lang, path });
+    await other.sees(other.w.lead.somebody);
+    expect(screen.queryByText(f.step)).toBeNull();
   });
 });

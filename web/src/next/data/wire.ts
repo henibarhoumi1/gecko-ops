@@ -1,7 +1,7 @@
 // How the app talks to the outside. Screens and the outbox only know this shape, so the robots and the try-it mode can stand
 // behind the same screens as the real server.
 
-/** The doors a browser can reach in the database: next_* with a login, lead_* with the code of a proposal. */
+/** The doors a browser can reach in the database: next_* with a login, lead_* with the code of a proposal, form_* with the key of its yes too. */
 export type Door =
   | "next_home"
   | "next_month"
@@ -19,7 +19,9 @@ export type Door =
   | "next_board"
   | "lead_offer"
   | "lead_seen"
-  | "lead_yes";
+  | "lead_yes"
+  | "form_read"
+  | "form_save";
 
 export interface Wire {
   /** Asks the database. Throws Refused when the answer is no, Offline when there is no answer. */

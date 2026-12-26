@@ -4,6 +4,7 @@ import { claudeEn, leadsEn, teamEn } from "./leads";
 import { postEn } from "./post";
 import { calendarEn, faceEn, joinEn, todayEn } from "./today";
 import { leadEn, offerEn } from "./sell";
+import { formEn } from "./form";
 import { bringEn, cutEn, moneyEn } from "./film";
 import { readEn, writeEn } from "./write";
 
@@ -260,6 +261,7 @@ export const en = {
   team: teamEn,
   offer: offerEn,
   lead: leadEn,
+  form: formEn,
   write: writeEn,
   read: readEn,
 

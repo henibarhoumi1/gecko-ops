@@ -3,7 +3,7 @@ import { useApp } from "../base/context";
 import { Bad, Button, Choice, Field, Window } from "../base/pieces";
 import { WORDS, useWords, type Lang } from "../words";
 import { codeFor, readName, usualDeposit } from "../offer/address";
-import type { Page } from "../offer/pdf";
+import type { Page } from "../offer/links";
 import { SendOffer } from "./SendOffer";
 import { useNo } from "./no";
 

@@ -16,6 +16,8 @@ import { Past } from "../write/Past";
 import { Start } from "../write/Start";
 import { Sync } from "../write/sync";
 import { findReel, schema } from "../write/schema";
+import { answered } from "../offer/questions";
+import { Answers } from "./Answers";
 import { Invite } from "./Invite";
 import { mayRun } from "./Team";
 import { CutWindow } from "./CutWindow";
@@ -38,6 +40,7 @@ export function MonthPage() {
   const [starting, setStarting] = useState<{ still: boolean } | null>(null);
   const [past, setPast] = useState<string | null>(null);
   const [aloud, setAloud] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
   const [cut, setCut] = useState<string | null>(null);
 
   const month = store.month(id);
@@ -47,6 +50,10 @@ export function MonthPage() {
     month?.brand.name ?? store.home()?.brands.find((b) => b.id === row?.brand)?.name ?? "";
   const title = name ? monthName(name, lang) : "";
   useTitle(title, brand);
+  // What this brand said about itself after its yes, the newest first.
+  const told = store
+    .home()
+    ?.offers?.find((o) => o.brand === row?.brand && answered(o.form ?? {}) > 0);
   const some = !!month?.reels.length;
   const film = month?.reels.find((r) => r.id === cut);
   const now = tab ?? (some ? "design" : "month");
@@ -112,6 +119,11 @@ export function MonthPage() {
         </span>
         <Saved />
         <span className="sp" />
+        {told && (
+          <Button look="quiet" onClick={() => setReading(true)}>
+            {w.form.read}
+          </Button>
+        )}
         {some && view && (
           <>
             <span className="w-two" role="group" aria-label={w.write.toolbar}>
@@ -152,6 +164,7 @@ export function MonthPage() {
         )}
         {month?.may && add}
       </header>
+      {reading && told && <Answers offer={told} onClose={() => setReading(false)} />}
       {!month ? (
         <main className="page">
           <div className="page-in">

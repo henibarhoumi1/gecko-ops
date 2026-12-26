@@ -71,7 +71,10 @@ export function Today() {
   };
   for (const o of home.offers ?? [])
     if (o.yes_at && !o.paid_at && !o.closed)
-      moves.push({ key: o.id, text: <Said>{t.yes(o.name)}</Said>, under: t.yesDo, to: "/sell" });
+      moves.push({
+        ...{ key: o.id, text: <Said>{t.yes(o.name)}</Said>, to: "/sell" },
+        under: o.form_done ? t.yesForm : t.yesDo,
+      });
   const back = per("back", t.answered, (r) => r.stand === "change");
   for (const s of value?.shoots ?? []) {
     const n = between(today, s.day);
