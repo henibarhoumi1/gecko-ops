@@ -81,7 +81,7 @@ export class LabServer {
 
   /** One request, as the API makes it: its own transaction, with the rights of whoever asks. */
   async call(user: string | null, door: string, args: Args = {}, role: Role = "authenticated") {
-    if (!/^(next|lead|claude)_[a-z_]+$/.test(door)) throw new Refused("not_ready");
+    if (!/^(next|lead|form|claude)_[a-z_]+$/.test(door)) throw new Refused("not_ready");
     const names = Object.keys(args);
     const list = names.map((n, i) => `${n} => $${i + 1}::${CAST[n] ?? "text"}`).join(", ");
     const values = names.map((n) => {

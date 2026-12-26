@@ -56,7 +56,7 @@ export function Form({
         if (!finish && !unsent(code)) return; // an earlier sending took it along
         setState("saving");
         try {
-          await store.wire.call("lead_form", {
+          await store.wire.call("form_save", {
             ...{ p_code: code, p_hash: await hash(), p_data: what, p_done: finish },
           });
           if (newest.current === what) {

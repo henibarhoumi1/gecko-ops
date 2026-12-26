@@ -23,17 +23,13 @@ create or replace function g.offers_for(me g.people) returns jsonb language sql 
     from g.offers o join g.brands b on b.id = o.brand_id where not o.gone and not b.gone) end
 $$;
 
-create or replace function g.offer(p_code text, p_hash text) returns jsonb language plpgsql security definer set search_path = '' as $$
-declare o g.offers; b g.brands; me g.people := g.me(); mine boolean;
+-- What they answered so far. The proposal's own door stays exactly as it was: the page that is live today reads it.
+create function g.offer_answers(p_code text, p_hash text) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare o g.offers;
 begin
   select * into o from g.offers where code = p_code and not gone;
-  select * into b from g.brands where id = o.brand_id;
-  if o.id is null or b.gone then raise exception 'not_found'; end if;
-  if o.closed and o.yes_at is null then return jsonb_build_object('closed', true, 'name', b.name, 'lang', o.lang); end if;
-  mine := o.yes_hash is not null and o.yes_hash is not distinct from p_hash;
-  return jsonb_build_object('name', b.name, 'title', o.title, 'lang', o.lang, 'file', o.file, 'pages', o.pages, 'price', o.price, 'deposit', o.deposit,
-    'yes', o.yes_at is not null, 'mine', mine, 'who', case when mine then o.contact->>'name' end, 'pay', case when mine then o.pay end, 'paid', o.paid_at is not null, 'gecko', me.side is not distinct from 'gecko',
-    'form', case when mine then o.form end, 'form_done', case when mine then o.form_done is not null end);
+  if o.id is null or o.yes_hash is null or o.yes_hash is distinct from p_hash or exists (select 1 from g.brands b where b.id = o.brand_id and b.gone) then raise exception 'not_found'; end if;
+  return jsonb_build_object('form', o.form, 'done', o.form_done is not null);
 end
 $$;
 
@@ -51,7 +47,11 @@ begin
 end
 $$;
 
-revoke all on function g.fair_form(jsonb), g.offers_for(g.people), g.offer(text, text), g.offer_form(text, text, jsonb, boolean) from public, authenticated, anon;
-create function public.lead_form(p_code text, p_hash text, p_data jsonb, p_done boolean default false) returns void language sql security definer set search_path = '' as $$ select g.offer_form(p_code, p_hash, p_data, p_done) $$;
-revoke all on function public.lead_form(text, text, jsonb, boolean) from public;
-grant execute on function public.lead_form(text, text, jsonb, boolean) to anon, authenticated;
+revoke all on function g.fair_form(jsonb), g.offers_for(g.people), g.offer_answers(text, text), g.offer_form(text, text, jsonb, boolean) from public, authenticated, anon;
+
+-- ---------- two more doors without a login ----------
+-- form_*: they ask for the code of a proposal and for the key of the device that said yes to it.
+create function public.form_read(p_code text, p_hash text) returns jsonb language sql stable security definer set search_path = '' as $$ select g.offer_answers(p_code, p_hash) $$;
+create function public.form_save(p_code text, p_hash text, p_data jsonb, p_done boolean default false) returns void language sql security definer set search_path = '' as $$ select g.offer_form(p_code, p_hash, p_data, p_done) $$;
+revoke all on function public.form_read(text, text), public.form_save(text, text, jsonb, boolean) from public;
+grant execute on function public.form_read(text, text), public.form_save(text, text, jsonb, boolean) to anon, authenticated;

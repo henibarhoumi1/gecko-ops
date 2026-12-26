@@ -29,8 +29,8 @@ interface Shown {
   pay: string | null;
   paid: boolean;
   /** Their answers, on the device that said yes. */
-  form: Answers | null;
-  form_done: boolean | null;
+  form?: Answers;
+  form_done?: boolean;
 }
 
 /** What a lead opens: the document, and what comes after it, until their month. No account, no password. */
@@ -58,6 +58,16 @@ export function OfferPage({ code }: { code: string }) {
     const p_hash = secret ? await fingerprint(secret) : null;
     try {
       const x = await store.wire.call<Shown>("lead_offer", { p_code: code, p_hash });
+      if (x.mine) {
+        const { form, done } = await store.wire.call<{ form: Answers; done: boolean }>(
+          "form_read",
+          {
+            p_code: code,
+            p_hash,
+          },
+        );
+        Object.assign(x, { form, form_done: done });
+      }
       if (!spoke.current) setLang(x.lang);
       if (!x.closed && !spoke.current) {
         const name = `${x.name} x Gecko.pdf`.replace(/[^\p{L}\p{N} ._-]/gu, " ");
