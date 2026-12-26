@@ -6,6 +6,7 @@ import { Face } from "../base/Face";
 import { Icon, Said } from "../base/pieces";
 import { OldCopy, Saved } from "../base/Trouble";
 import { between, here, plus, type Calendar, type DateRow } from "../day/day";
+import { colOf, type Board } from "../day/board";
 import { useAsked } from "../leads/leads";
 import { calendarDay, dayName, monthName, useLang, useWords } from "../words";
 import { DateWindow } from "./DateWindow";
@@ -34,6 +35,7 @@ export function Today() {
   const [from] = useState(() => here());
   const span = useMemo(() => ({ p_from: plus(from, -60), p_to: plus(from, 14) }), [from]);
   const { value, again } = useAsked<Calendar>("next_calendar", span);
+  const { value: board } = useAsked<Board>("next_board");
   const [win, setWin] = useState<DateRow | null>(null);
   useTitle(t.title);
   const today = value?.today ?? from;
@@ -51,13 +53,19 @@ export function Today() {
     say: (n: number) => string,
     is: (r: Reel) => boolean,
     only = true,
+    to?: string,
   ): number => {
     let all = 0;
     for (const m of home.months) {
       const n = m.reels.filter((r) => r.turn === "gecko" && is(r)).length;
       all += n;
       if (n && only)
-        moves.push({ key: `${key} ${m.id}`, text: say(n), under: named(m), to: `/months/${m.id}` });
+        moves.push({
+          key: `${key} ${m.id}`,
+          text: say(n),
+          under: named(m),
+          to: to ?? `/months/${m.id}`,
+        });
     }
     return all;
   };
@@ -91,13 +99,37 @@ export function Today() {
           </>
         ),
       });
+  // Everybody's for whoever runs the studio, their own for an editor.
+  for (const x of value?.cuts ?? [])
+    if (x.day <= plus(today, 1) && (runs || x.mine))
+      moves.push({
+        ...{ key: `cut ${x.id}`, to: `/post?v=${x.id}` },
+        text: <Said>{w.post.dueNow(x.title.trim() || w.month.untitled)}</Said>,
+        under: (
+          <>
+            {x.day < today
+              ? t.late(dayName(x.day, lang))
+              : x.day === today
+                ? t.forToday
+                : t.tomorrow}
+            {", "}
+            <bdi>{brand(x.brand)}</bdi>
+          </>
+        ),
+      });
+  const check = runs ? (board?.reels.filter((r) => colOf(r) === "check") ?? []) : [];
+  if (check.length)
+    moves.push({
+      ...{ key: "check", text: w.post.toCheck(check.length), to: "/post" },
+      under: <Said>{check.map((r) => r.title.trim() || w.month.untitled).join(", ")}</Said>,
+    });
   if (home.due)
     moves.push({ key: "leads", text: t.leads(home.due), under: t.leadsDo, to: "/leads" });
   if (runs && !home.months.length)
     moves.push({ key: "first", text: w.months.emptyTitle, under: w.months.empty, to: "/months" });
   const making = (step: Reel["step"]) => (r: Reel) => r.step === step && r.stand === "making";
-  const give = per("give", t.toGive, making("ready"));
-  const edit = per("edit", t.toEdit, making("edit"));
+  const give = per("give", t.toGive, making("ready"), true, "/post");
+  const edit = per("edit", t.toEdit, making("edit"), true, "/post");
   const film = per("film", t.toFilm, making("shoot"));
   const write = per(
     "write",
@@ -128,9 +160,10 @@ export function Today() {
       day,
       dates: value?.dates.filter((d) => d.day === day && !d.done) ?? [],
       shoots: value?.shoots.filter((s) => s.day === day) ?? [],
+      cuts: value?.cuts.filter((c) => c.day === day) ?? [],
       leads: value?.leads?.filter((l) => l.day === day).length ?? 0,
     }))
-    .filter((x) => x.dates.length || x.shoots.length || x.leads);
+    .filter((x) => x.dates.length || x.shoots.length || x.cuts.length || x.leads);
 
   return (
     <div className="mid">
@@ -228,6 +261,11 @@ export function Today() {
                       {x.shoots.map((s) => (
                         <Link key={s.month} to={`/months/${s.month}`}>
                           {s.at} <Said>{w.calendar.shoot(brand(s.brand))}</Said>
+                        </Link>
+                      ))}
+                      {x.cuts.map((c) => (
+                        <Link key={c.id} to={`/post?v=${c.id}`}>
+                          <Said>{w.post.dueChip(c.title.trim() || w.month.untitled)}</Said>
                         </Link>
                       ))}
                       {x.dates.map((d) => (

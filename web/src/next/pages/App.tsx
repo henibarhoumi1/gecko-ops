@@ -15,6 +15,7 @@ import { SignIn } from "./SignIn";
 import { Calendar } from "./Calendar";
 import { Leads } from "./Leads";
 import { Today } from "./Today";
+import { Post } from "./Post";
 import { Sell } from "./Sell";
 import { Team } from "./Team";
 import { codeIn } from "../offer/address";
@@ -114,6 +115,7 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
       <Safe store={store} at={pathname}>
         <Routes>
           <Route path="/" element={<Today />} />
+          <Route path="/post" element={<Post />} />
           <Route path="/calendar" element={<Calendar />} />
           <Route path="/months" element={<Months />} />
           <Route

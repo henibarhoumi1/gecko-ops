@@ -41,6 +41,13 @@ export function Calendar() {
           {s.at && <time>{s.at}</time>} <Said>{c.shoot(brand(s.brand))}</Said>
         </Link>
       )),
+    ...(value?.cuts ?? [])
+      .filter((x) => x.day === day)
+      .map((x) => (
+        <Link key={x.id} className="ca-i deadline" to={`/post?v=${x.id}`}>
+          <Said>{w.post.dueChip(x.title.trim() || w.month.untitled)}</Said>
+        </Link>
+      )),
     ...(value?.dates ?? [])
       .filter((d) => d.day === day)
       .map((d) => (

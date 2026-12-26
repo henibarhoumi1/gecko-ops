@@ -16,6 +16,15 @@ export interface Calendar {
   today: string;
   dates: DateRow[];
   shoots: { month: string; brand: string; day: string; at: string | null; place: string }[];
+  /** Videos somebody has to finish. */
+  cuts: {
+    id: string;
+    month: string;
+    brand: string;
+    day: string;
+    title: string;
+    mine: boolean;
+  }[];
   leads?: { id: string; name: string; day: string; stage: Stage }[];
   owed?: {
     month: string;
