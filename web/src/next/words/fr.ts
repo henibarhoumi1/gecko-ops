@@ -2,6 +2,7 @@ import { claudeFr, leadsFr, teamFr } from "./leads";
 import { postFr } from "./post";
 import { calendarFr, faceFr, joinFr, todayFr } from "./today";
 import { leadFr, offerFr } from "./sell";
+import { formFr } from "./form";
 import { bringFr, cutFr, moneyFr } from "./film";
 import { readFr, writeFr } from "./write";
 import type { Words } from "./en";
@@ -277,6 +278,7 @@ export const fr: Words = {
   team: teamFr,
   offer: offerFr,
   lead: leadFr,
+  form: formFr,
   write: writeFr,
   read: readFr,
 

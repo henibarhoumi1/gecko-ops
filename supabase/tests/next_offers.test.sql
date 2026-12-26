@@ -34,7 +34,7 @@ create function pg_temp.later() returns void language sql security definer as $$
 grant execute on all functions in schema pg_temp to authenticated, anon;
 
 -- ---------- who reaches what ----------
-select extensions.is((select string_agg(p.proname, ' ' order by p.proname) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'lead\_%' and has_function_privilege('anon', p.oid, 'execute')), 'lead_offer lead_seen lead_yes', 'somebody signed out has three doors, and each asks for a code');
+select extensions.is((select string_agg(p.proname, ' ' order by p.proname) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'lead\_%' and has_function_privilege('anon', p.oid, 'execute')), 'lead_form lead_offer lead_seen lead_yes', 'somebody signed out has three doors, and each asks for a code');
 select extensions.ok(not has_table_privilege('anon', 'g.offers', 'select') and not has_table_privilege('authenticated', 'g.offers', 'select'), 'and the list of proposals is no door');
 
 -- ---------- making one ----------
@@ -70,7 +70,7 @@ select pg_temp.as_(null);
 select extensions.throws_ok($$select public.lead_offer('maison-test-abc235')$$, 'P0001', 'not_found', 'a wrong code says nothing');
 select extensions.throws_ok($$select public.lead_offer('new-brand-abc234')$$, 'P0001', 'not_found', 'nor does one that was taken back');
 select extensions.throws_ok($$select public.lead_offer(null)$$, 'P0001', 'not_found', 'nor none');
-select extensions.is(public.lead_offer('maison-test-abc234') - 'pages', '{"name": "Maison Test", "title": "Our proposal", "lang": "fr", "file": "shelf", "price": 2999, "deposit": 1500, "yes": false, "mine": false, "who": null, "pay": null, "paid": false, "gecko": false}'::jsonb, 'the right one shows the document and the price, and not yet how to pay');
+select extensions.is(public.lead_offer('maison-test-abc234') - 'pages', '{"name": "Maison Test", "title": "Our proposal", "lang": "fr", "file": "shelf", "price": 2999, "deposit": 1500, "yes": false, "mine": false, "who": null, "pay": null, "paid": false, "gecko": false, "form": null, "form_done": null}'::jsonb, 'the right one shows the document and the price, and not yet how to pay');
 select extensions.lives_ok($$select public.lead_seen('maison-test-abc234')$$, 'opening it is counted');
 select extensions.lives_ok($$select public.lead_seen('maison-test-abc234')$$, 'opening it again right away');
 set local role authenticated;
@@ -142,6 +142,35 @@ select extensions.is(public.next_home()->'months'->0->>'id', pg_temp.id(12)::tex
 select extensions.is(public.next_home()->'offers', null, 'with no view on what Gecko sells');
 select pg_temp.as_('a1');
 select extensions.throws_ok($$select public.next_press(pg_temp.id(136), 'undo', pg_temp.id(135), null)$$, 'P0001', 'nothing_to_undo', 'which can''t be taken back any more');
+
+-- ---------- the questions after the yes ----------
+set local role anon;
+select pg_temp.as_(null);
+select extensions.is(public.lead_offer('maison-test-abc234', pg_temp.hash('phone'))->'form', '{}'::jsonb, 'the phone that said yes has its questions, unanswered');
+select extensions.is(public.lead_offer('maison-test-abc234', pg_temp.hash('other'))->>'form', null, 'another phone has none');
+select extensions.lives_ok($$select public.lead_form('maison-test-abc234', pg_temp.hash('phone'), '{"oneline": "We bake", "feel": ["warm", "bold"]}')$$, 'an answer is kept as it is typed');
+select extensions.is(public.lead_offer('maison-test-abc234', pg_temp.hash('phone'))->'form'->>'oneline', 'We bake', 'and is there again');
+select extensions.is(public.lead_offer('maison-test-abc234', pg_temp.hash('phone'))->>'form_done', 'false', 'not sent yet');
+select extensions.is(public.lead_offer('maison-test-abc234', null)->>'form', null, 'the address alone shows no answer');
+select extensions.throws_ok($$select public.lead_form('maison-test-abc234', pg_temp.hash('other'), '{"oneline": "Mine now"}')$$, 'P0001', 'not_found', 'another phone answers nothing');
+select extensions.throws_ok($$select public.lead_form('maison-test-abc234', null, '{"oneline": "Mine now"}')$$, 'P0001', 'not_found', 'nor does no phone');
+select extensions.throws_ok($$select public.lead_form('maison-test-abc236', null, '{"oneline": "Before a yes"}')$$, 'P0001', 'not_found', 'nor anybody before a yes');
+select extensions.throws_ok($$select public.lead_form('maison-test-abc234', pg_temp.hash('phone'), '{"Not a key": "x"}')$$, 'P0001', 'bad_call', 'an answer has a plain name');
+select extensions.throws_ok($$select public.lead_form('maison-test-abc234', pg_temp.hash('phone'), '{"oneline": {"a": 1}}')$$, 'P0001', 'bad_call', 'and is words, or picked words');
+select extensions.throws_ok($$select public.lead_form('maison-test-abc234', pg_temp.hash('phone'), '{"feel": [1]}')$$, 'P0001', 'bad_call', 'nothing else in a list');
+select extensions.throws_ok($$select public.lead_form('maison-test-abc234', pg_temp.hash('phone'), '[]')$$, 'P0001', 'bad_call', 'nor a list by itself');
+select extensions.throws_ok($$select public.lead_form('maison-test-abc234', pg_temp.hash('phone'), jsonb_build_object('oneline', repeat('x', 6001)))$$, 'P0001', 'bad_call', 'nor a book');
+select extensions.throws_ok($$select public.lead_form('maison-test-abc234', pg_temp.hash('phone'), null)$$, 'P0001', 'bad_call', 'nor nothing');
+select extensions.is(pg_temp.count($$g.events where what = 'offer_form'$$), 0::bigint, 'Gecko is not told of every letter');
+select extensions.lives_ok($$select public.lead_form('maison-test-abc234', pg_temp.hash('phone'), '{"oneline": "We bake at night"}', true)$$, 'sent');
+select extensions.lives_ok($$select public.lead_form('maison-test-abc234', pg_temp.hash('phone'), '{"oneline": "We bake at night"}', true)$$, 'sent twice');
+select extensions.is(pg_temp.count($$g.events where what = 'offer_form'$$), 1::bigint, 'is told once');
+select extensions.lives_ok($$select public.lead_form('maison-test-abc234', pg_temp.hash('phone'), '{"oneline": "We bake at dawn"}')$$, 'and an answer can still change');
+select extensions.is(public.lead_offer('maison-test-abc234', pg_temp.hash('phone'))->>'form_done', 'true', 'without being unsent');
+set local role authenticated;
+select pg_temp.as_('a1');
+select extensions.is(pg_temp.mine(60)->'form'->>'oneline', 'We bake at dawn', 'the founder reads it with the proposal');
+select extensions.ok(pg_temp.mine(60)->>'form_done' is not null and pg_temp.mine(60)->>'form_at' is not null, 'and when it came');
 
 -- ---------- a small job, paid at once ----------
 select extensions.lives_ok($$select pg_temp.make(140, 63, 20, 'maison-test-abc236', '{"price": 490, "deposit": 490}')$$, 'paid in full to book');

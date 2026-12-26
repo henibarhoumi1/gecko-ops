@@ -19,7 +19,8 @@ export type Door =
   | "next_board"
   | "lead_offer"
   | "lead_seen"
-  | "lead_yes";
+  | "lead_yes"
+  | "lead_form";
 
 export interface Wire {
   /** Asks the database. Throws Refused when the answer is no, Offline when there is no answer. */

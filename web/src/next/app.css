@@ -1060,18 +1060,247 @@ textarea.input {
   padding: 44px 28px 80px;
   align-items: start;
 }
+.ld-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 20px;
+}
+.ld-acts .mt {
+  margin-inline-start: 6px;
+}
 .ld-pages {
   display: grid;
   gap: 14px;
-  margin: 26px 0 18px;
+  margin: 18px 0;
 }
-.ld-pages img {
+.sheet {
+  position: relative;
+  width: 100%;
+}
+.sheet img {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
   border-radius: 10px;
   background: var(--w1);
   box-shadow: 0 0 0 1px var(--ln);
+}
+.ld-pages .sheet img {
+  cursor: zoom-in;
+}
+.sheet a {
+  position: absolute;
+  border-radius: 6px;
+  -webkit-tap-highlight-color: rgb(205 197 240 / 0.5);
+  transition: background-color 140ms;
+}
+@media (hover: hover) {
+  .sheet a:hover {
+    background: rgb(205 197 240 / 0.38);
+  }
+}
+/* A finger is wider than a line of text. */
+@media (pointer: coarse) {
+  .sheet a::after {
+    content: "";
+    position: absolute;
+    inset: -9px;
+  }
+}
+.ld-doc {
+  scroll-margin-top: 90px;
+}
+.ld-two {
+  margin-bottom: 26px;
+}
+.ld-two button {
+  height: 34px;
+  font-size: 13.5px;
+}
+
+/* The document over the whole screen, white around it. */
+.full {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  background: #fff;
+  color: inherit;
+  overflow: hidden;
+}
+.full::backdrop {
+  background: #fff;
+}
+.full-row {
+  display: flex;
+  height: 100%;
+  overflow: auto hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.full-row:focus-visible {
+  outline: none;
+}
+.full-row > div {
+  flex: 0 0 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+.full .sheet {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: min(100vw, calc(100dvh * var(--r)));
+}
+.full .sheet img {
+  border-radius: 0;
+}
+.full-x,
+.full-n,
+.full-by {
+  position: absolute;
+}
+.full .ib {
+  width: 40px;
+  height: 40px;
+  color: var(--ink);
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--ln2);
+}
+.full .ib:disabled {
+  opacity: 0;
+}
+.full-x {
+  top: calc(14px + env(safe-area-inset-top));
+  right: calc(14px + env(safe-area-inset-right));
+}
+.full-n {
+  bottom: 16px;
+  left: 18px;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.full-by {
+  bottom: 14px;
+  right: 14px;
+  display: flex;
+  gap: 8px;
+}
+/* A phone held upright: the pages lie on their side and go by from top to bottom, which is left to right once it is turned. */
+.full.side .full-row {
+  flex-direction: column;
+  overflow: hidden auto;
+  scroll-snap-type: y mandatory;
+}
+.full.side .full-row > div {
+  flex: 0 0 100%;
+  width: 100%;
+}
+.full.side .sheet {
+  width: min(100dvh, calc(100vw * var(--r)));
+  rotate: 90deg;
+}
+.full.side .full-n {
+  bottom: 24px;
+  left: 14px;
+  rotate: 90deg;
+}
+@media (pointer: coarse) {
+  .full-by {
+    display: none;
+  }
+}
+
+/* The questions after a yes. */
+.fm {
+  max-width: 640px;
+}
+.fm > .lead {
+  margin-top: 10px;
+}
+.fm section {
+  display: grid;
+  gap: 20px;
+  margin-top: 40px;
+}
+.fm section > h2 {
+  font-size: 20px;
+  line-height: 26px;
+}
+.fm .field > span {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink);
+}
+.fm .input {
+  height: 44px;
+  font-size: 16px;
+  line-height: 23px;
+  padding: 10px 13px;
+  border-radius: 10px;
+}
+.fm textarea.input {
+  height: auto;
+  min-height: 90px;
+  field-sizing: content;
+}
+.fm .seg {
+  gap: 7px;
+}
+.fm .seg button {
+  height: 40px;
+  padding: 0 15px;
+  font-size: 14.5px;
+  border-radius: 10px;
+  color: var(--ink);
+}
+.fm .seg button[aria-pressed="true"] {
+  color: #fff;
+}
+.fm-end {
+  display: grid;
+  gap: 12px;
+  margin-top: 36px;
+  justify-items: start;
+}
+.fm-sent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+.an {
+  display: grid;
+  gap: 10px;
+}
+.an dl {
+  display: grid;
+  gap: 14px;
+}
+.an dt {
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--t2);
+}
+.an dd {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 22px;
 }
 .ld-next {
   position: sticky;
@@ -1159,8 +1388,14 @@ textarea.input {
     gap: 10px;
     margin-inline: -8px;
   }
-  .ld-pages img {
+  .ld-pages .sheet img {
     border-radius: 7px;
+  }
+  .ld-acts .btn {
+    height: 40px;
+  }
+  .fm-end .btn {
+    width: 100%;
   }
   .ld-next {
     position: static;
@@ -1170,7 +1405,7 @@ textarea.input {
     scroll-margin-top: 76px;
   }
   /* 16px, or an iPhone zooms in on the field. */
-  .ld .input {
+  .ld input.input {
     height: 46px;
     font-size: 16px;
   }

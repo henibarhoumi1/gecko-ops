@@ -6,6 +6,8 @@ import { Bad, Button, Choice, Icon, Said, Stateful, Window } from "../base/piece
 import { OldCopy, Saved } from "../base/Trouble";
 import { dinars } from "../offer/address";
 import { monthName, nextMonths, useLang, useWords, when, type Lang, type Words } from "../words";
+import { ASKED, answered } from "../offer/questions";
+import { Answers } from "./Answers";
 import { NewOffer } from "./NewOffer";
 import { SendOffer } from "./SendOffer";
 import { mayRun } from "./Team";
@@ -28,7 +30,9 @@ export function Sell() {
   const w = useWords();
   const lang = useLang();
   const [win, setWin] = useState<
-    { what: "new"; still: boolean; file?: File } | { what: "send" | "paid"; offer: Offer } | null
+    | { what: "new"; still: boolean; file?: File }
+    | { what: "send" | "paid" | "form"; offer: Offer }
+    | null
   >(null);
   const home = store.home()!;
   useTitle(w.offer.sell);
@@ -83,6 +87,16 @@ export function Sell() {
                         {o.price > 0 && `, ${dinars(o.price, lang)}`}
                       </span>
                       <span className="say">{stands(o, w, lang)}</span>
+                      {o.yes_at && answered(o.form ?? {}) > 0 && (
+                        <span className="mt">
+                          {w.form.so(answered(o.form ?? {}), ASKED.length)}
+                          {", "}
+                          {(o.form_done
+                            ? w.form.came(when(o.form_done, lang))
+                            : w.form.still
+                          ).toLowerCase()}
+                        </span>
+                      )}
                       {o.contact && !o.paid_at && (
                         <span className="mt">
                           <a
@@ -102,6 +116,11 @@ export function Sell() {
                       )}
                     </div>
                     <span className="w-row">
+                      {o.yes_at && (
+                        <Button look="quiet" onClick={() => setWin({ what: "form", offer: o })}>
+                          {w.form.read}
+                        </Button>
+                      )}
                       {o.month && o.paid_at ? (
                         <Link className="btn" to={`/months/${o.month}`}>
                           {w.offer.toMonth}
@@ -137,6 +156,9 @@ export function Sell() {
       </main>
       {win?.what === "new" && <NewOffer still={win.still} dropped={win.file} onClose={close} />}
       {win?.what === "send" && <SendOffer offer={win.offer} onClose={close} />}
+      {win?.what === "form" && (
+        <Answers offer={offers.find((o) => o.id === win.offer.id) ?? win.offer} onClose={close} />
+      )}
       {win?.what === "paid" && <Paid offer={win.offer} onClose={close} />}
     </div>
   );

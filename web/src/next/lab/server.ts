@@ -11,6 +11,7 @@ import bring from "../../../../supabase/migrations/202612260007_next_bring.sql?r
 import leads from "../../../../supabase/migrations/202612260008_next_leads.sql?raw";
 import today from "../../../../supabase/migrations/202612260009_next_today.sql?raw";
 import post from "../../../../supabase/migrations/202612260010_next_post.sql?raw";
+import form from "../../../../supabase/migrations/202612260011_next_form.sql?raw";
 import base from "./base.sql?raw";
 import { fingerprint } from "../data/secret";
 import { Refused, reason } from "../data/wire";
@@ -28,6 +29,7 @@ const CAST: Record<string, string> = {
   p_args: "jsonb",
   p_ops: "jsonb",
   p_n: "bigint",
+  p_done: "boolean",
 };
 
 type Role = "authenticated" | "service_role";
@@ -57,6 +59,7 @@ export class LabServer {
           leads,
           today,
           post,
+          form,
         ])
           await tx.exec(sql);
       });

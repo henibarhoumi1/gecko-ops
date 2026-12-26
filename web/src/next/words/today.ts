@@ -22,6 +22,7 @@ export const todayEn = {
   },
   yes: (brand: string) => `${brand} said yes to your proposal`,
   yesDo: "Wait for the deposit, then open their month",
+  yesForm: "Their answers are in. Next, the deposit",
   answered: (n: number) => s(n, "One reel came back with changes", "reels came back with changes"),
   toEdit: (n: number) => s(n, "One video to edit and send", "videos to edit and send"),
   toFilm: (n: number) => s(n, "One reel agreed, ready to film", "reels agreed, ready to film"),
@@ -112,6 +113,7 @@ export const todayFr: typeof todayEn = {
   },
   yes: (brand) => `${brand} a dit oui à votre proposition`,
   yesDo: "Attendez l’acompte, puis ouvrez leur mois",
+  yesForm: "Leurs réponses sont là. Ensuite, l’acompte",
   answered: (n) =>
     s(n, "Un reel est revenu avec des changements", "reels sont revenus avec des changements"),
   toEdit: (n) => s(n, "Une vidéo à monter et envoyer", "vidéos à monter et envoyer"),

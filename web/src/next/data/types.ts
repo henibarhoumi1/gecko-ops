@@ -172,6 +172,10 @@ export interface Offer {
   paid_at: string | null;
   month: string | null;
   closed: boolean;
+  /** What they answered about their brand, as far as they got. */
+  form?: Record<string, string | string[]>;
+  form_at?: string | null;
+  form_done?: string | null;
 }
 export interface Person {
   id: string;
