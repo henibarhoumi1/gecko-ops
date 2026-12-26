@@ -72,10 +72,10 @@ export const instagram = (ig: string) =>
 
 /** Something asked from the server, and asked again when a lead moves, wherever it was moved. */
 export function useAsked<T>(
-  door: "next_leads" | "next_lead" | "next_calendar",
+  door: "next_leads" | "next_lead" | "next_calendar" | "next_board",
   args?: Record<string, unknown>,
 ) {
-  const { store } = useApp();
+  const { store, state } = useApp();
   const key = JSON.stringify(args ?? null);
   const [got, setGot] = useState<{ key: string; value?: T; trouble?: string }>();
   const turn = useRef(0);
@@ -102,6 +102,14 @@ export function useAsked<T>(
       window.removeEventListener("focus", ask);
     };
   }, [again, store]);
+  // Something moved for a brand: what was read off its reels may have, too.
+  const beat = state.home?.value?.brands.map((b) => b.n).join() ?? "";
+  const heard = useRef(beat);
+  useEffect(() => {
+    if (heard.current === beat) return;
+    heard.current = beat;
+    if (door === "next_calendar" || door === "next_board") void again();
+  }, [beat, door, again]);
   const now = got?.key === key ? got : undefined;
   return { value: now?.value, trouble: now?.trouble, again };
 }

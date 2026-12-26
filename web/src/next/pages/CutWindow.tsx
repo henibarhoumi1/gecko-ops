@@ -6,6 +6,10 @@ import { Film, clock, lengthOf, type FilmHandle } from "../base/film";
 import { useLang, useWords, when } from "../words";
 import { useNo } from "./no";
 import { mayRun } from "./Team";
+import { CutPlan } from "./CutPlan";
+import { useAsked } from "../leads/leads";
+import type { Board } from "../day/board";
+import { Link } from "react-router-dom";
 
 const MOST = 50 * 1024 * 1024;
 
@@ -14,11 +18,14 @@ export function CutWindow({
   reel,
   all,
   may,
+  link,
   onClose,
 }: {
   reel: FullReel;
   all: FullReel[];
   may: boolean;
+  /** It was opened away from its month: say the way there. */
+  link?: boolean;
   onClose: () => void;
 }) {
   const { store } = useApp();
@@ -27,6 +34,9 @@ export function CutWindow({
   const lang = useLang();
   const film = useRef<FilmHandle>(null);
   const { cut } = reel;
+  const { value: board, again } = useAsked<Board>("next_board");
+  const card = board?.reels.find((r) => r.id === reel.id);
+  const shown = card?.try?.content.file;
   const notes = reel.notes ?? [];
   const open = notes.filter((n) => n.state === "open" && n.v === cut?.v).length;
   const editing = reel.step === "edit";
@@ -45,12 +55,26 @@ export function CutWindow({
             : c.sent(when(cut.at, lang));
   return (
     <Window title={reel.title.trim() || w.month.untitled} onClose={onClose} wide>
-      <div className={`cut${cut ? "" : " bare"}`}>
-        {cut?.file && <Film ref={film} file={cut.file} />}
+      <div className={`cut${cut || shown ? "" : " bare"}`}>
+        {(shown || cut?.file) && (
+          <Film key={shown ?? cut!.file} ref={film} file={(shown ?? cut!.file)!} />
+        )}
         <div className="cut-side">
-          <p className="lead" role="status">
-            {say}
-          </p>
+          {!(shown && !cut) && (
+            <p className="lead" role="status">
+              {say}
+            </p>
+          )}
+          {card && (
+            <CutPlan
+              key={card.try?.id}
+              card={card}
+              board={board!}
+              may={may}
+              onChange={() => void again()}
+              onSent={onClose}
+            />
+          )}
           {cut && (
             <p className="mt">
               {c.version(cut.v)}
@@ -82,13 +106,20 @@ export function CutWindow({
                 : undefined
             }
           />
-          {may && editing && <NewCut reel={reel} />}
+          {editing && (may || (card?.mine && reel.stand !== "sent")) && (
+            <NewCut reel={reel} may={may} onShown={() => void again()} />
+          )}
           {may && editing && reel.stand === "sent" && !notes.some((n) => n.v === cut?.v) && (
             <Button look="quiet" onClick={() => store.press("take_back", reel.id)}>
               {w.write.takeBack}
             </Button>
           )}
           {may && reel.step === "ready" && <HandOver reel={reel} />}
+          {link && (
+            <Link className="btn quiet" to={`/months/${card?.month ?? ""}`}>
+              {w.post.script}
+            </Link>
+          )}
           {may && cut && <Join video={reel} all={all} onDone={onClose} />}
         </div>
       </div>
@@ -213,7 +244,7 @@ export function Spot({
 }
 
 /** The next version: a file, a word on what moved, and it is with the client. */
-function NewCut({ reel }: { reel: FullReel }) {
+function NewCut({ reel, may, onShown }: { reel: FullReel; may: boolean; onShown: () => void }) {
   const { store } = useApp();
   const w = useWords();
   const c = w.cut;
@@ -236,8 +267,8 @@ function NewCut({ reel }: { reel: FullReel }) {
     setOver(false);
     take(e.dataTransfer.files[0]);
   };
-  async function send(e: FormEvent) {
-    e.preventDefault();
+  async function send(what: "send" | "cut_try", e?: FormEvent) {
+    e?.preventDefault();
     if (!file) return setBad(c.needsFile);
     setBusy(true);
     setBad("");
@@ -247,7 +278,11 @@ function NewCut({ reel }: { reel: FullReel }) {
       const seconds = await lengthOf(file);
       await store.wire.put("cuts", path, file);
       const content = { file: `cuts/${path}`, seconds, changed: changed.trim() };
-      await store.press("send", reel.id, { content }).answer;
+      await store.press(what, reel.id, { content }).answer;
+      if (what === "cut_try") {
+        store.say("cut_shown");
+        onShown();
+      }
       setFile(null);
       setChanged("");
     } catch (error) {
@@ -258,7 +293,7 @@ function NewCut({ reel }: { reel: FullReel }) {
   return (
     <form
       className="cut-new"
-      onSubmit={(e) => void send(e)}
+      onSubmit={(e) => void send(may ? "send" : "cut_try", e)}
       onDragOver={(e) => (e.preventDefault(), setOver(true))}
       onDragLeave={() => setOver(false)}
       onDrop={drop}
@@ -290,8 +325,17 @@ function NewCut({ reel }: { reel: FullReel }) {
             />
           )}
           <Button look="main" type="submit" disabled={busy}>
-            {busy ? c.sending(Math.max(1, Math.round(file.size / 1048576))) : c.send}
+            {busy
+              ? c.sending(Math.max(1, Math.round(file.size / 1048576)))
+              : may
+                ? c.send
+                : w.post.look}
           </Button>
+          {may && reel.stand !== "sent" && (
+            <Button disabled={busy} onClick={() => void send("cut_try")}>
+              {w.post.look}
+            </Button>
+          )}
         </>
       )}
       {bad && <Bad>{bad}</Bad>}

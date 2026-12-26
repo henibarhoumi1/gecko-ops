@@ -41,6 +41,9 @@ export function Notes() {
     if (n.what === "date") return w.calendar.saved(n.name ?? "");
     if (n.what === "date_drop") return w.calendar.dropped(n.name ?? "");
     if (n.what === "photo") return w.face.saved;
+    if (n.what === "cut_seat") return w.post.sees(n.name ?? "");
+    if (n.what === "cut_told") return w.post.told;
+    if (n.what === "cut_shown") return w.post.shown;
     if (n.what === "joined") return w.join.done;
     if (n.what === "filmed") return w.cut.filmed;
     if (n.what === "answered") return w.read.thanks;

@@ -81,17 +81,22 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
                 </span>
               </NavLink>
             ))}
+            {mayRun(me) && (
+              <button
+                type="button"
+                className="row add"
+                onClick={(e) => setWin({ what: "month", still: e.detail === 0 })}
+              >
+                <Icon name="plus" />
+                <span>{w.months.new}</span>
+              </button>
+            )}
+            <h2 className="nav-h">{w.post.title}</h2>
+            <NavLink to="/post" className="row">
+              <Icon name="film" />
+              <span>{w.post.menu}</span>
+            </NavLink>
           </nav>
-          {mayRun(me) && (
-            <button
-              type="button"
-              className="row add"
-              onClick={(e) => setWin({ what: "month", still: e.detail === 0 })}
-            >
-              <Icon name="plus" />
-              <span>{w.months.new}</span>
-            </button>
-          )}
         </div>
         <div className="nav-me">
           <Menu

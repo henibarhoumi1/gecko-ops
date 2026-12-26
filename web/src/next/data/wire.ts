@@ -16,6 +16,7 @@ export type Door =
   | "next_leads"
   | "next_lead"
   | "next_calendar"
+  | "next_board"
   | "lead_offer"
   | "lead_seen"
   | "lead_yes";

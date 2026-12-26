@@ -1,4 +1,5 @@
 import { claudeFr, leadsFr, teamFr } from "./leads";
+import { postFr } from "./post";
 import { calendarFr, faceFr, joinFr, todayFr } from "./today";
 import { leadFr, offerFr } from "./sell";
 import { bringFr, cutFr, moneyFr } from "./film";
@@ -233,6 +234,10 @@ export const fr: Words = {
       who === "Vous"
         ? "Vous avez repris ce mois depuis l’ancienne app"
         : `${who} a repris ce mois depuis l’ancienne app`,
+    cut_plan: (who) => `${who} a planifié une vidéo`,
+    cut_start: (who) => `${who} a commencé une vidéo`,
+    cut_try: (who) => `${who} a montré une vidéo à l’équipe`,
+    cut_back: (who) => `${who} a regardé une vidéo : pas encore`,
     join: (who) => `${who} a réuni une vidéo et son script`,
     paid: (who) =>
       who === "Vous" ? "Vous avez noté un paiement reçu" : `${who} a noté un paiement reçu`,
@@ -263,6 +268,7 @@ export const fr: Words = {
   money: moneyFr,
   bring: bringFr,
   today: todayFr,
+  post: postFr,
   calendar: calendarFr,
   face: faceFr,
   join: joinFr,
