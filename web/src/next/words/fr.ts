@@ -15,6 +15,7 @@ import { financeFr, paperFr } from "./finance";
 import { bookFr, studioFr } from "./studio";
 import { formFr } from "./form";
 import { shelfFr } from "./shelf";
+import { deliveryFr, finalFr } from "./delivery";
 import { bringFr, cutFr, moneyFr } from "./film";
 import { readFr, writeFr } from "./write";
 import type { Words } from "./en";
@@ -335,6 +336,8 @@ export const fr: Words = {
   lead: leadFr,
   form: formFr,
   shelf: shelfFr,
+  delivery: deliveryFr,
+  final: finalFr,
   write: writeFr,
   read: readFr,
 

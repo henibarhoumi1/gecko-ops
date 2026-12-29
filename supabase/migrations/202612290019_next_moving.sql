@@ -137,12 +137,18 @@ end
 $$;
 
 -- ---------- money ----------
+-- A delivery says what its client still owes, and it is newer than the old app's pages: a payment of that amount isn't copied as paid.
+-- The one that did arrive (a deposit, or the day the delivery names) is.
+create function g.still_owed(p_brand uuid, p_amount numeric, p_label text, p_on date) returns boolean language sql stable security definer set search_path = '' as $$
+  select p_label is distinct from 'deposit' and exists (select 1 from g.deliveries d join g.brands b on lower(trim(b.name)) = lower(trim(d.name))
+    where b.id = p_brand and d.paid_at is null and d.due = p_amount and (d.had_on is null or p_on is distinct from d.had_on)) $$;
+
 create function g.move_money(p_press uuid, me g.people) returns jsonb language plpgsql set search_path = '' as $$
-declare ws uuid[] := g.my_old(); x record; d jsonb; n int := 0; known int := 0; bad jsonb := '[]'; b uuid; m uuid; pay g.money; tax numeric; paid jsonb := '[]'; s record; way text;
+declare ws uuid[] := g.my_old(); x record; d jsonb; n int := 0; known int := 0; bad jsonb := '[]'; b uuid; m uuid; pay g.money; tax numeric; paid jsonb := '[]'; s record; way text; owed boolean;
 begin
   for x in select * from public.invoices t where t.workspace_id = any (ws) order by t.issue_date, t.number nulls last, t.created_at loop
     if g.has_come('invoice:' || x.id) then continue; end if;
-    b := g.old_brand(x.workspace_id, x.client_id); pay := null; m := null;
+    b := g.old_brand(x.workspace_id, x.client_id); pay := null; m := null; owed := x.status = 'paid' and g.still_owed(b, x.total, x.kind, x.paid_on);
     -- An invoice for a payment that a month shows is about that payment. The money is counted there, once.
     if x.status <> 'void' then
       select y.* into pay from g.money y join g.months z on z.id = y.month_id join g.brought w on w.month_id = z.id
@@ -153,7 +159,7 @@ begin
     if m is null then select w.month_id into m from g.brought w join g.months z on z.id = w.month_id where w.workspace_id = x.workspace_id and w.client_id = x.client_id and w.project_id = x.project_id and not z.gone limit 1; end if;
     begin
       tax := x.total - coalesce((select sum((l->>'qty')::numeric * (l->>'unit')::numeric) from jsonb_array_elements(x.lines) l), 0);
-      d := jsonb_build_object('type', 'invoice', 'lang', x.lang, 'number', x.number, 'state', nullif(x.status, 'draft'), 'paid', x.paid_on, 'until', x.due_date, 'money', pay.id,
+      d := jsonb_build_object('type', 'invoice', 'lang', x.lang, 'number', x.number, 'state', case when owed then 'sent' else nullif(x.status, 'draft') end, 'paid', case when not owed then x.paid_on end, 'until', x.due_date, 'money', pay.id,
         'title', coalesce(nullif(trim(x.title), ''), case x.kind when 'deposit' then case x.lang when 'en' then 'Deposit' else 'Acompte' end when 'balance' then case x.lang when 'en' then 'Balance' else 'Solde' end when 'month' then case x.lang when 'en' then 'A month of reels' else 'Un mois de reels' end else case x.lang when 'en' then 'Invoice' else 'Facture' end end),
         'to', left(coalesce(nullif(trim(x.bill_to->>'name'), ''), g.old_name(x.workspace_id, x.client_id), x.client_id), 200), 'address', left(g.stack(x.bill_to->>'address', x.bill_to->>'taxId'), 400), 'contact', left(g.stack(x.bill_to->>'contact', x.bill_to->>'email'), 200),
         'lines', (select jsonb_agg(l - 'taxed' - 'optionId') from jsonb_array_elements(x.lines) l), 'less', case when tax < 0 then -tax end,
@@ -163,14 +169,14 @@ begin
         'old', (select jsonb_agg(left(l::text, 500)) from jsonb_array_elements(x.taxes) l));
       if g.move_in(p_press, me, 'invoice:' || x.id, 'doc', d, x.issue_date, b, m) then
         n := n + 1;
-        if pay.id is not null and pay.paid_on is null and x.status = 'paid' then update g.money set paid_on = x.paid_on where id = pay.id; paid := paid || to_jsonb(pay.id); end if;
+        if pay.id is not null and pay.paid_on is null and x.status = 'paid' and not owed and not g.still_owed(b, pay.amount, pay.label, null) then update g.money set paid_on = x.paid_on where id = pay.id; paid := paid || to_jsonb(pay.id); end if;
       end if;
     exception when others then bad := bad || to_jsonb(coalesce(x.number, x.title)); end;
   end loop;
 
   for x in select * from public.finance_entries t where t.workspace_id = any (ws) order by coalesce(t.done_on, t.due_on), t.created_at loop
     if g.has_come('entry:' || x.id) then continue; end if;
-    b := g.old_brand(x.workspace_id, x.client_id); pay := null;
+    b := g.old_brand(x.workspace_id, x.client_id); pay := null; owed := x.kind = 'in' and x.status = 'done' and g.still_owed(b, x.amount, x.category, x.done_on);
     -- Written down beside its invoice: the invoice says it already.
     if x.kind = 'in' and trim(x.reference) <> '' then
       select t.id into m from g.things t where t.kind = 'doc' and not t.gone and t.data->>'number' = trim(x.reference) limit 1;
@@ -185,13 +191,13 @@ begin
         order by (x.category = 'deposit') <> (y.label = 'deposit'), (y.paid_on is null) <> (x.status = 'planned'), z.at limit 1;
       if pay.id is not null then
         perform g.came_as(p_press, 'entry:' || x.id, 'payment', pay.id); known := known + 1;
-        if pay.paid_on is null and x.status = 'done' then update g.money set paid_on = x.done_on where id = pay.id; paid := paid || to_jsonb(pay.id); end if;
+        if pay.paid_on is null and x.status = 'done' and not g.still_owed(b, pay.amount, pay.label, null) then update g.money set paid_on = x.done_on where id = pay.id; paid := paid || to_jsonb(pay.id); end if;
         continue;
       end if;
     end if;
     begin
       way := case when x.method in ('d17', 'flouci') then 'other' else nullif(x.method, '') end;
-      d := jsonb_build_object('dir', x.kind, 'label', trim(x.title), 'amount', x.amount, 'paid', case when x.status = 'done' then x.done_on end, 'who', coalesce(nullif(trim(x.counterparty), ''), case when b is null then left(g.old_name(x.workspace_id, x.client_id), 160) end), 'how', way, 'ref', x.reference,
+      d := jsonb_build_object('dir', x.kind, 'label', trim(x.title), 'amount', x.amount, 'paid', case when x.status = 'done' and not owed then x.done_on end, 'who', coalesce(nullif(trim(x.counterparty), ''), case when b is null then left(g.old_name(x.workspace_id, x.client_id), 160) end), 'how', way, 'ref', x.reference,
         'cat', case x.category when 'talent' then 'crew' when 'location' then 'place' when 'props' then 'props' when 'crew' then 'crew' when 'gear' then 'gear' when 'equipment' then 'gear' when 'transport' then 'travel' when 'food' then 'food' when 'ads' then 'ads' when 'software' then 'app' when 'rent' then 'office' when 'utilities' then 'office' else case when x.kind = 'out' then 'other' end end,
         'note', left(g.stack(x.note, case when x.method in ('d17', 'flouci') then initcap(x.method) end, case when x.category in ('salaries', 'taxes', 'bank', 'capital', 'refund', 'other-in') then initcap(replace(x.category, '-in', '')) end), 2000),
         'old', case when x.vat_rate > 0 then jsonb_build_array('TVA ' || trim_scale(x.vat_rate) || ' %') else '[]' end || coalesce((select jsonb_agg('receipt:' || p) from unnest(x.receipts) p), '[]'));
@@ -221,6 +227,7 @@ begin
     select t.id, i.paid_on into x from public.invoices i join g.came c on c.old = 'invoice:' || i.id and not c.gone join g.things t on t.id = c.to_id and not t.gone
       where i.workspace_id = b.workspace_id and i.client_id = b.client_id and i.status <> 'void' and i.total = pay.amount and not t.data ? 'money' order by i.kind <> pay.label, i.issue_date limit 1;
     if x.id is not null then
+      if g.still_owed(pay.brand_id, pay.amount, pay.label, null) then x.paid_on := null; end if;
       update g.things set data = data || jsonb_build_object('money', pay.id), month_id = p_month, brand_id = pay.brand_id, changed_at = clock_timestamp() where id = x.id;
       update g.came set month_id = p_month where to_id = x.id and not gone and kind = 'doc';
       update g.money set paid_on = coalesce(paid_on, x.paid_on) where id = pay.id;
@@ -232,10 +239,14 @@ begin
     if x.id is not null then
       update g.things set gone = true, changed_at = clock_timestamp() where id = x.id;
       update g.came set month_id = p_month where to_id = x.id and not gone and kind = 'line';
-      if x.status = 'done' then update g.money set paid_on = coalesce(paid_on, x.done_on) where id = pay.id; end if;
+      if x.status = 'done' and not g.still_owed(pay.brand_id, pay.amount, pay.label, null) then update g.money set paid_on = coalesce(paid_on, x.done_on) where id = pay.id; end if;
     end if;
     x := null;
   end loop;
+  -- What a delivery says is newer: this half is still to pay, and that one came on that day.
+  update g.money y set paid_on = null from g.months m where m.id = y.month_id and m.id = p_month and y.dir = 'in' and y.paid_on is not null and g.still_owed(m.brand_id, y.amount, y.label, null);
+  update g.money y set paid_on = d.had_on from g.months m, g.brands r, g.deliveries d where m.id = y.month_id and m.id = p_month and r.id = m.brand_id and lower(trim(r.name)) = lower(trim(d.name))
+    and y.dir = 'in' and y.label = 'deposit' and y.paid_on = g.today() and d.had = y.amount and d.had_on is not null;
 end
 $$;
 -- The campaign was taken back: they stand by themselves again.
@@ -368,7 +379,7 @@ begin
 
   -- What was paid there is paid here, on the payment it belongs to.
   select * into p from public.client_portals y where y.workspace_id = b.workspace_id and y.client_id = b.client_id;
-  for x in select y.* from g.money y where y.month_id = p_month and y.dir = 'in' and y.paid_on is null and y.amount > 0 and ((y.label = 'deposit' and p.deposit_status = 'paid') or (y.label = 'balance' and p.balance_status = 'paid')) for update loop
+  for x in select y.* from g.money y where y.month_id = p_month and y.dir = 'in' and y.paid_on is null and y.amount > 0 and ((y.label = 'deposit' and p.deposit_status = 'paid') or (y.label = 'balance' and p.balance_status = 'paid')) and not g.still_owed(m.brand_id, y.amount, y.label, null) for update loop
     update g.money set paid_on = coalesce((select max(i.paid_on) from public.invoices i where i.workspace_id = b.workspace_id and i.client_id = b.client_id and i.kind = x.label and i.status = 'paid'), g.today()) where id = x.id;
     was := jsonb_set(was, '{paid}', was->'paid' || to_jsonb(x.id));
   end loop;
@@ -461,7 +472,7 @@ begin
 end
 $$;
 
-revoke all on function g.my_old(), g.old_brand(uuid, text), g.old_name(uuid, text), g.stack(text[]), g.https(text), g.per(text), g.move_in(uuid, g.people, text, text, jsonb, date, uuid, uuid), g.came_as(uuid, text, text, uuid), g.has_come(text), g.knows(text, text[]),
+revoke all on function g.still_owed(uuid, numeric, text, date), g.my_old(), g.old_brand(uuid, text), g.old_name(uuid, text), g.stack(text[]), g.https(text), g.per(text), g.move_in(uuid, g.people, text, text, jsonb, date, uuid, uuid), g.came_as(uuid, text, text, uuid), g.has_come(text), g.knows(text, text[]),
   g.move_people(uuid, g.people), g.move_money(uuid, g.people), g.move_tasks(uuid, g.people), g.settle(uuid), g.unsettle(uuid), g.reel_of(uuid), g.own_cut(uuid), g.cut_mark(uuid), g.latest(uuid), g.bring_latest(uuid, g.people, uuid, jsonb), g.moving(), g.old_pages(),
   g.press(uuid, text, uuid, text, jsonb), g.press_studio(uuid, text, uuid, text, jsonb) from public, authenticated, anon;
 grant execute on function g.press(uuid, text, uuid, text, jsonb) to authenticated;

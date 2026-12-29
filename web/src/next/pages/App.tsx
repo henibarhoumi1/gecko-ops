@@ -27,12 +27,13 @@ import { Leads } from "./Leads";
 import { Today } from "./Today";
 import { Post } from "./Post";
 import { Docs, DocPage } from "./Docs";
+import { Deliveries, DeliveryDesk } from "./Deliveries";
 import { Sell } from "./Sell";
 import { Shoots } from "./Shoots";
 import { DayPage } from "./DayPage";
 import { PaperDesk } from "./PaperDesk";
 import { Team } from "./Team";
-import { codeIn } from "../offer/address";
+import { codeIn, isDelivery } from "../offer/address";
 import { crewIn } from "../shoot/address";
 import { lookedAt } from "../data/look";
 import { Look } from "./Look";
@@ -50,6 +51,10 @@ const OfferPage = lazy(() =>
 );
 const CrewPage = lazy(() => got(() => import("./CrewPage")).then((m) => ({ default: m.CrewPage })));
 
+const DeliveryPage = lazy(() =>
+  got(() => import("./DeliveryPage")).then((m) => ({ default: m.DeliveryPage })),
+);
+
 export function App({ store, tryIt }: { store: Store; tryIt?: () => void }) {
   const person = lookedAt(location.pathname);
   useEffect(() => (person ? undefined : store.start()), [store, person]);
@@ -61,7 +66,15 @@ export function App({ store, tryIt }: { store: Store; tryIt?: () => void }) {
       <StoreContext.Provider value={store}>
         <Safe store={store}>
           <Suspense fallback={<Waiting />}>
-            {code ? <OfferPage code={code} /> : <CrewPage code={crew!} />}
+            {code ? (
+              isDelivery(code) ? (
+                <DeliveryPage code={code} />
+              ) : (
+                <OfferPage code={code} />
+              )
+            ) : (
+              <CrewPage code={crew!} />
+            )}
           </Suspense>
         </Safe>
       </StoreContext.Provider>
@@ -187,6 +200,8 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
           <Route path="/settings" element={<Settings />} />
           <Route path="/moving" element={<MovingIn />} />
           <Route path="/sell" element={<Sell />} />
+          <Route path="/deliveries" element={<Deliveries />} />
+          <Route path="/deliveries/:id" element={<DeliveryDesk />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Safe>

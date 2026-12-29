@@ -5,6 +5,7 @@ import { codeIn } from "../offer/address";
 import { crewIn } from "../shoot/address";
 import { App } from "../pages/App";
 import { labDevice, type Device } from "./device";
+import { aDelivery } from "./aDelivery";
 import { joinHub, startAgain } from "./hub";
 import { PEOPLE, doing, emptyMonth, fullMonth, newStudio, oldCampaign, oldStudio } from "./people";
 import { studioLife } from "./life";
@@ -35,6 +36,7 @@ export async function tryIt(root: Root, leave: () => void): Promise<Store> {
     const month = await doing(server).month(at.brand, "2027-02");
     await fullMonth(server, month);
     await studioLife(server, { brand: at.brand, month, before: at.month });
+    await aDelivery(server);
   });
   const device = labDevice(host, {
     user: sessionStorage.getItem(WHO) ?? PEOPLE.founder,

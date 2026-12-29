@@ -35,6 +35,11 @@ export type Door =
   | "next_old_pages"
   | "next_aside"
   | "crew_day"
+  | "next_deliveries"
+  | "next_delivery_save"
+  | "next_delivery_paid"
+  | "next_delivery_file"
+  | "next_delivery_emptied"
   | "lead_offer"
   | "lead_seen"
   | "lead_yes"
@@ -85,8 +90,8 @@ export interface Wire {
   /** A client presses "Open my month": turns the secret of the link into a login on this device. */
   openLink(secret: string): Promise<void>;
   leave(): Promise<void>;
-  /** Puts a proposal's pages, or a document, on its shelf. */
-  put(shelf: "offers" | "papers", path: string, file: Blob): Promise<void>;
+  /** Puts a proposal's pages, a document, or a file of a delivery on its shelf. */
+  put(shelf: "offers" | "papers" | "deliveries", path: string, file: Blob): Promise<void>;
   /** A file goes up in parts (upload.ts). Every step can be asked again. */
   start(file: FileAsk): Promise<Going>;
   part(going: Going, n: number, piece: Blob, sent: (bytes: number) => void): Promise<void>;
@@ -96,8 +101,10 @@ export interface Wire {
   /** An address that keeps the file on this device, under its own name. */
   keep(id: string): Promise<string>;
   space(): Promise<Space>;
-  /** Where a proposal's file can be read. With a name, it is kept under that name instead of shown. */
-  file(path: string, name?: string): Promise<string>;
+  /** Takes files of a delivery off their shelf, for good. The shelf refuses the ones that are still shown. */
+  take(paths: string[]): Promise<void>;
+  /** Where a file of a proposal or of a delivery can be read. With a name, it is kept under that name instead of shown. */
+  file(path: string, name?: string, shelf?: "offers" | "deliveries"): Promise<string>;
   /** The live line of one side of a brand. `news` gets a number, `joined` runs each time the line is up again. */
   hear(topic: string, news: (n: number) => void, joined: () => void): () => void;
 }

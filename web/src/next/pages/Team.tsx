@@ -160,6 +160,12 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
               <Icon name="film" />
               <span>{w.post.menu}</span>
             </NavLink>
+            {me.role === "founder" && (
+              <NavLink to="/deliveries" className="row">
+                <Icon name="check" />
+                <span>{w.delivery.title}</span>
+              </NavLink>
+            )}
             {mayRun(me) && (
               <NavLink to="/results" className="row">
                 <Icon name="chart" />

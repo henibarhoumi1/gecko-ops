@@ -15,6 +15,7 @@ import form from "../../../../supabase/migrations/202612260011_next_form.sql?raw
 import brandForm from "../../../../supabase/migrations/202612260012_next_brand_form.sql?raw";
 import shelf from "../../../../supabase/migrations/202612260013_next_shelf.sql?raw";
 import look from "../../../../supabase/migrations/202612260014_next_look.sql?raw";
+import delivery from "../../../../supabase/migrations/202612290001_next_delivery.sql?raw";
 import filesSql from "../../../../supabase/migrations/202612290012_next_files.sql?raw";
 import reviewSql from "../../../../supabase/migrations/202612290013_next_review.sql?raw";
 import daysSql from "../../../../supabase/migrations/202612290014_next_days.sql?raw";
@@ -45,6 +46,7 @@ const CAST: Record<string, string> = {
   p_n: "bigint",
   p_done: "boolean",
   p_put: "boolean",
+  p_take: "boolean",
 };
 
 type Role = "authenticated" | "service_role";
@@ -78,6 +80,7 @@ export class LabServer {
           brandForm,
           shelf,
           look,
+          delivery,
           filesSql,
           reviewSql,
           daysSql,

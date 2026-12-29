@@ -16369,6 +16369,178 @@ create function public.next_as(p_person uuid, p_door text, p_id uuid default nul
 revoke all on function public.next_as(uuid, text, uuid) from public, anon, authenticated;
 grant execute on function public.next_as(uuid, text, uuid) to authenticated;
 
+-- ==== 202612290001_next_delivery.sql ====
+-- The new Gecko app, a delivery as a link: /for/maison-lumiere-k7m2x9q4ab. The videos to watch, the ad, the invoice, and the final files.
+--
+-- 1. The code at the end of the address is the key: whoever has the address may watch. Ten letters nobody can guess, where a proposal has six.
+-- 2. The link to the final files is a secret of Gecko's until the founder says the money is here. Before that no answer to a client carries
+--    it, nor says that it exists. Taken back, it is a secret again.
+-- 3. A client watches. There is nothing here for them to press, write or agree to.
+-- 4. Only the founder makes a delivery, reads it from inside, and says that it is paid.
+
+create table g.deliveries (
+  id uuid primary key, code text not null unique check (code ~ '^[a-z0-9]+(-[a-z0-9]+)*-[a-z0-9]{10}$' and length(code) <= 80),
+  name text not null check (length(trim(name)) between 1 and 160), title text not null default '' check (length(title) <= 200), lang text not null default 'fr' check (lang in ('fr', 'en')),
+  due numeric(12, 3) not null default 0 check (due >= 0), had numeric(12, 3) not null default 0 check (had >= 0), had_on date,
+  broll text not null default '' check (broll = '' or (broll ~* '^https://[^\s]+$' and length(broll) <= 2000)),
+  finals text not null default '' check (finals = '' or (finals ~* '^https://[^\s]+$' and length(finals) <= 2000)),
+  paid_at timestamptz, by_id uuid not null references g.people(id), at timestamptz not null default clock_timestamp(), closed boolean not null default false
+);
+create table g.delivery_files (
+  id uuid primary key, delivery_id uuid not null references g.deliveries(id), kind text not null check (kind in ('video', 'ad', 'invoice')),
+  title text not null default '' check (length(title) <= 200), file text not null check (file = '' or file ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/[a-z0-9._-]{1,40}$'),
+  still text not null default '' check (still = '' or still ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/[a-z0-9._-]{1,40}$'),
+  size bigint not null default 0 check (size >= 0), w int not null default 0 check (w between 0 and 20000), h int not null default 0 check (h between 0 and 20000),
+  seconds numeric(8, 2) not null default 0 check (seconds >= 0), pos int not null default 0, at timestamptz not null default clock_timestamp(), gone boolean not null default false
+);
+create index on g.delivery_files (delivery_id);
+alter table g.deliveries enable row level security;
+alter table g.delivery_files enable row level security;
+revoke all on table g.deliveries, g.delivery_files from public, authenticated, anon;
+
+create function g.delivers() returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce((select me.id is not null and not me.gone and me.role = 'founder' from g.me() me), false)
+$$;
+create function g.delivery_file_row(f g.delivery_files) returns jsonb language sql immutable set search_path = '' as $$
+  select jsonb_build_object('id', f.id, 'kind', f.kind, 'title', f.title, 'file', f.file, 'still', f.still, 'w', f.w, 'h', f.h, 'seconds', f.seconds)
+$$;
+
+-- ---------- the client's one door ----------
+create function g.delivery(p_code text) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare d g.deliveries;
+begin
+  select * into d from g.deliveries where code = p_code and not closed;
+  if d.id is null then raise exception 'not_found'; end if;
+  return jsonb_build_object('name', d.name, 'title', d.title, 'lang', d.lang, 'due', d.due, 'had', d.had, 'had_on', d.had_on, 'broll', d.broll, 'paid', d.paid_at is not null,
+      'files', (select coalesce(jsonb_agg(g.delivery_file_row(f) order by f.pos, f.at, f.id), '[]') from g.delivery_files f where f.delivery_id = d.id and not f.gone))
+    || case when d.paid_at is not null then jsonb_build_object('finals', d.finals) else '{}' end;
+end
+$$;
+
+-- ---------- the founder's side ----------
+-- How full the room is that every file of both apps shares, in bytes. Null where nobody can say.
+create function g.delivery_room() returns bigint language plpgsql stable security definer set search_path = '' as $$
+declare n bigint;
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'storage' and table_name = 'objects' and column_name = 'metadata') then
+    execute $q$select coalesce(sum((metadata->>'size')::bigint), 0) from storage.objects$q$ into n;
+  end if;
+  return n;
+end
+$$;
+create function g.deliveries() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not g.delivers() then raise exception 'not_you'; end if;
+  return jsonb_build_object('used', g.delivery_room(), 'list', (select coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'code', d.code, 'name', d.name, 'title', d.title, 'lang', d.lang, 'due', d.due, 'had', d.had, 'had_on', d.had_on,
+      'broll', d.broll, 'finals', d.finals, 'paid_at', d.paid_at, 'closed', d.closed, 'at', d.at,
+      'files', (select coalesce(jsonb_agg(g.delivery_file_row(f) || jsonb_build_object('size', f.size, 'pos', f.pos, 'gone', f.gone) order by f.pos, f.at, f.id), '[]') from g.delivery_files f where f.delivery_id = d.id and f.file <> '')) order by d.at desc), '[]')
+    from g.deliveries d));
+end
+$$;
+-- Makes a delivery, or changes the parts that are given.
+create function g.save_delivery(p_id uuid, p_data jsonb) returns void language plpgsql security definer set search_path = '' as $$
+declare d g.deliveries; me g.people := g.me(); x jsonb := p_data;
+begin
+  if not g.delivers() then raise exception 'not_you'; end if;
+  if p_id is null or jsonb_typeof(x) is distinct from 'object' then raise exception 'bad_call'; end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_id::text, 29));
+  begin
+    if not exists (select 1 from g.deliveries y where y.id = p_id) then
+      if length(trim(coalesce(x->>'name', ''))) = 0 then raise exception 'needs_words'; end if;
+      insert into g.deliveries (id, code, name, by_id) values (p_id, x->>'code', trim(x->>'name'), me.id);
+    end if;
+    select * into d from g.deliveries where id = p_id for update;
+    if x ? 'name' then if length(trim(coalesce(x->>'name', ''))) = 0 then raise exception 'needs_words'; end if; d.name := trim(x->>'name'); end if;
+    if x ? 'title' then d.title := trim(coalesce(x->>'title', '')); end if;
+    if x ? 'lang' then d.lang := x->>'lang'; end if;
+    if x ? 'due' then d.due := coalesce((x->>'due')::numeric, 0); end if;
+    if x ? 'had' then d.had := coalesce((x->>'had')::numeric, 0); end if;
+    if x ? 'had_on' then d.had_on := nullif(x->>'had_on', '')::date; end if;
+    if x ? 'broll' then d.broll := trim(coalesce(x->>'broll', '')); end if;
+    if x ? 'finals' then d.finals := trim(coalesce(x->>'finals', '')); end if;
+    if x ? 'closed' then d.closed := coalesce((x->>'closed')::boolean, false); end if;
+    update g.deliveries set name = d.name, title = d.title, lang = d.lang, due = d.due, had = d.had, had_on = d.had_on, broll = d.broll, finals = d.finals, closed = d.closed where id = p_id;
+  exception when check_violation or not_null_violation or unique_violation or invalid_text_representation or invalid_datetime_format or datetime_field_overflow or numeric_value_out_of_range then raise exception 'bad_call'; end;
+end
+$$;
+-- The money is here, or it isn't after all. It opens the final files, and closes them again.
+create function g.delivery_paid(p_id uuid, p_done boolean) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not g.delivers() then raise exception 'not_you'; end if;
+  if p_done is null then raise exception 'bad_call'; end if;
+  update g.deliveries set paid_at = case when p_done then coalesce(paid_at, clock_timestamp()) end where id = p_id;
+  if not found then raise exception 'not_found'; end if;
+end
+$$;
+-- A file that is on the shelf, or a change to one: its title, its place, whether it is there. One invoice at a time: a new one takes the old one's place.
+create function g.save_delivery_file(p_id uuid, p_data jsonb) returns void language plpgsql security definer set search_path = '' as $$
+declare f g.delivery_files; x jsonb := p_data; at_id uuid;
+begin
+  if not g.delivers() then raise exception 'not_you'; end if;
+  if p_id is null or jsonb_typeof(x) is distinct from 'object' then raise exception 'bad_call'; end if;
+  begin
+    select * into f from g.delivery_files where id = p_id for update;
+    if f.id is null then
+      at_id := (x->>'delivery')::uuid;
+      if coalesce(x->>'file', '') = '' or not exists (select 1 from g.deliveries d where d.id = at_id) then raise exception 'bad_call'; end if;
+      perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(at_id::text, 29));
+      if (select count(*) from g.delivery_files y where y.delivery_id = at_id and not y.gone) >= 200 then raise exception 'slow_down'; end if;
+      insert into g.delivery_files (id, delivery_id, kind, title, file, still, size, w, h, seconds, pos) values (p_id, at_id, x->>'kind', trim(coalesce(x->>'title', '')), x->>'file', coalesce(x->>'still', ''),
+        coalesce((x->>'size')::bigint, 0), coalesce((x->>'w')::int, 0), coalesce((x->>'h')::int, 0), coalesce((x->>'seconds')::numeric, 0), coalesce((x->>'pos')::int, 0)) returning * into f;
+    else
+      update g.delivery_files set title = coalesce(trim(x->>'title'), title), pos = coalesce((x->>'pos')::int, pos), gone = coalesce((x->>'gone')::boolean, gone) where id = p_id returning * into f;
+    end if;
+    if not f.gone and f.file = '' then raise exception 'not_now'; end if;  -- its file was taken off the shelf for good
+    if f.kind = 'invoice' and not f.gone then update g.delivery_files set gone = true where delivery_id = f.delivery_id and kind = 'invoice' and id <> f.id and not gone; end if;
+  exception when check_violation or not_null_violation or invalid_text_representation or numeric_value_out_of_range then raise exception 'bad_call'; end;
+end
+$$;
+-- The files of what was taken off this delivery left the shelf, to make room. What is still shown is never touched.
+create function g.delivery_emptied(p_id uuid) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not g.delivers() then raise exception 'not_you'; end if;
+  update g.delivery_files set file = '', still = '' where delivery_id = p_id and gone;
+end
+$$;
+-- The shelf asks here: the founder puts files there, and takes away only what no delivery shows any more.
+create function g.may_deliver(p_name text, p_take boolean) returns boolean language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not g.delivers() then return false; end if;
+  return not coalesce(p_take, true) or not exists (select 1 from g.delivery_files f where not f.gone and (f.file = p_name or f.still = p_name));
+end
+$$;
+
+revoke all on function g.delivers(), g.delivery_file_row(g.delivery_files), g.delivery(text), g.delivery_room(), g.deliveries(), g.save_delivery(uuid, jsonb), g.delivery_paid(uuid, boolean), g.save_delivery_file(uuid, jsonb),
+  g.delivery_emptied(uuid), g.may_deliver(text, boolean) from public, authenticated, anon;
+
+-- Somebody signed out gets no new door: the one that opens a proposal by its code opens a delivery by its own.
+create or replace function public.lead_offer(p_code text, p_hash text default null) returns jsonb language sql stable security definer set search_path = '' as $$
+  select case when exists (select 1 from g.deliveries d where d.code = p_code) then g.delivery(p_code) else g.offer(p_code, p_hash) end $$;
+create function public.next_deliveries() returns jsonb language sql stable security definer set search_path = '' as $$ select g.deliveries() $$;
+create function public.next_delivery_save(p_id uuid, p_data jsonb) returns void language sql security definer set search_path = '' as $$ select g.save_delivery(p_id, p_data) $$;
+create function public.next_delivery_paid(p_id uuid, p_done boolean) returns void language sql security definer set search_path = '' as $$ select g.delivery_paid(p_id, p_done) $$;
+create function public.next_delivery_file(p_id uuid, p_data jsonb) returns void language sql security definer set search_path = '' as $$ select g.save_delivery_file(p_id, p_data) $$;
+create function public.next_delivery_emptied(p_id uuid) returns void language sql security definer set search_path = '' as $$ select g.delivery_emptied(p_id) $$;
+create function public.next_may_deliver(p_name text, p_take boolean default false) returns boolean language sql stable security definer set search_path = '' as $$ select g.may_deliver(p_name, p_take) $$;
+revoke all on function public.next_deliveries(), public.next_delivery_save(uuid, jsonb), public.next_delivery_paid(uuid, boolean), public.next_delivery_file(uuid, jsonb), public.next_delivery_emptied(uuid),
+  public.next_may_deliver(text, boolean) from public, anon, authenticated;
+grant execute on function public.next_deliveries(), public.next_delivery_save(uuid, jsonb), public.next_delivery_paid(uuid, boolean), public.next_delivery_file(uuid, jsonb), public.next_delivery_emptied(uuid),
+  public.next_may_deliver(text, boolean) to authenticated;
+
+-- The files. A shelf whose addresses can't be guessed or listed, like the proposals' one: they are handed out by g.delivery, to whoever has the
+-- code. The final files are never here.
+do $do$
+begin
+  if exists (select 1 from information_schema.tables where table_schema = 'storage' and table_name = 'buckets') then
+    insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+      values ('deliveries', 'deliveries', true, 52428800, array['video/mp4', 'video/quicktime', 'video/webm', 'image/jpeg', 'image/png', 'image/webp', 'application/pdf']) on conflict (id) do nothing;
+    execute $p$create policy deliveries_insert on storage.objects for insert to authenticated with check (bucket_id = 'deliveries' and public.next_may_deliver(name))$p$;
+    execute $p$create policy deliveries_read on storage.objects for select to authenticated using (bucket_id = 'deliveries' and public.next_may_deliver(name))$p$;
+    execute $p$create policy deliveries_delete on storage.objects for delete to authenticated using (bucket_id = 'deliveries' and public.next_may_deliver(name, true))$p$;
+  end if;
+end
+$do$;
+
 -- ==== 202612290012_next_files.sql ====
 -- The new Gecko app, the files: previews, final files, covers, receipts, photos, stills.
 --
@@ -17992,12 +18164,18 @@ end
 $$;
 
 -- ---------- money ----------
+-- A delivery says what its client still owes, and it is newer than the old app's pages: a payment of that amount isn't copied as paid.
+-- The one that did arrive (a deposit, or the day the delivery names) is.
+create function g.still_owed(p_brand uuid, p_amount numeric, p_label text, p_on date) returns boolean language sql stable security definer set search_path = '' as $$
+  select p_label is distinct from 'deposit' and exists (select 1 from g.deliveries d join g.brands b on lower(trim(b.name)) = lower(trim(d.name))
+    where b.id = p_brand and d.paid_at is null and d.due = p_amount and (d.had_on is null or p_on is distinct from d.had_on)) $$;
+
 create function g.move_money(p_press uuid, me g.people) returns jsonb language plpgsql set search_path = '' as $$
-declare ws uuid[] := g.my_old(); x record; d jsonb; n int := 0; known int := 0; bad jsonb := '[]'; b uuid; m uuid; pay g.money; tax numeric; paid jsonb := '[]'; s record; way text;
+declare ws uuid[] := g.my_old(); x record; d jsonb; n int := 0; known int := 0; bad jsonb := '[]'; b uuid; m uuid; pay g.money; tax numeric; paid jsonb := '[]'; s record; way text; owed boolean;
 begin
   for x in select * from public.invoices t where t.workspace_id = any (ws) order by t.issue_date, t.number nulls last, t.created_at loop
     if g.has_come('invoice:' || x.id) then continue; end if;
-    b := g.old_brand(x.workspace_id, x.client_id); pay := null; m := null;
+    b := g.old_brand(x.workspace_id, x.client_id); pay := null; m := null; owed := x.status = 'paid' and g.still_owed(b, x.total, x.kind, x.paid_on);
     -- An invoice for a payment that a month shows is about that payment. The money is counted there, once.
     if x.status <> 'void' then
       select y.* into pay from g.money y join g.months z on z.id = y.month_id join g.brought w on w.month_id = z.id
@@ -18008,7 +18186,7 @@ begin
     if m is null then select w.month_id into m from g.brought w join g.months z on z.id = w.month_id where w.workspace_id = x.workspace_id and w.client_id = x.client_id and w.project_id = x.project_id and not z.gone limit 1; end if;
     begin
       tax := x.total - coalesce((select sum((l->>'qty')::numeric * (l->>'unit')::numeric) from jsonb_array_elements(x.lines) l), 0);
-      d := jsonb_build_object('type', 'invoice', 'lang', x.lang, 'number', x.number, 'state', nullif(x.status, 'draft'), 'paid', x.paid_on, 'until', x.due_date, 'money', pay.id,
+      d := jsonb_build_object('type', 'invoice', 'lang', x.lang, 'number', x.number, 'state', case when owed then 'sent' else nullif(x.status, 'draft') end, 'paid', case when not owed then x.paid_on end, 'until', x.due_date, 'money', pay.id,
         'title', coalesce(nullif(trim(x.title), ''), case x.kind when 'deposit' then case x.lang when 'en' then 'Deposit' else 'Acompte' end when 'balance' then case x.lang when 'en' then 'Balance' else 'Solde' end when 'month' then case x.lang when 'en' then 'A month of reels' else 'Un mois de reels' end else case x.lang when 'en' then 'Invoice' else 'Facture' end end),
         'to', left(coalesce(nullif(trim(x.bill_to->>'name'), ''), g.old_name(x.workspace_id, x.client_id), x.client_id), 200), 'address', left(g.stack(x.bill_to->>'address', x.bill_to->>'taxId'), 400), 'contact', left(g.stack(x.bill_to->>'contact', x.bill_to->>'email'), 200),
         'lines', (select jsonb_agg(l - 'taxed' - 'optionId') from jsonb_array_elements(x.lines) l), 'less', case when tax < 0 then -tax end,
@@ -18018,14 +18196,14 @@ begin
         'old', (select jsonb_agg(left(l::text, 500)) from jsonb_array_elements(x.taxes) l));
       if g.move_in(p_press, me, 'invoice:' || x.id, 'doc', d, x.issue_date, b, m) then
         n := n + 1;
-        if pay.id is not null and pay.paid_on is null and x.status = 'paid' then update g.money set paid_on = x.paid_on where id = pay.id; paid := paid || to_jsonb(pay.id); end if;
+        if pay.id is not null and pay.paid_on is null and x.status = 'paid' and not owed and not g.still_owed(b, pay.amount, pay.label, null) then update g.money set paid_on = x.paid_on where id = pay.id; paid := paid || to_jsonb(pay.id); end if;
       end if;
     exception when others then bad := bad || to_jsonb(coalesce(x.number, x.title)); end;
   end loop;
 
   for x in select * from public.finance_entries t where t.workspace_id = any (ws) order by coalesce(t.done_on, t.due_on), t.created_at loop
     if g.has_come('entry:' || x.id) then continue; end if;
-    b := g.old_brand(x.workspace_id, x.client_id); pay := null;
+    b := g.old_brand(x.workspace_id, x.client_id); pay := null; owed := x.kind = 'in' and x.status = 'done' and g.still_owed(b, x.amount, x.category, x.done_on);
     -- Written down beside its invoice: the invoice says it already.
     if x.kind = 'in' and trim(x.reference) <> '' then
       select t.id into m from g.things t where t.kind = 'doc' and not t.gone and t.data->>'number' = trim(x.reference) limit 1;
@@ -18040,13 +18218,13 @@ begin
         order by (x.category = 'deposit') <> (y.label = 'deposit'), (y.paid_on is null) <> (x.status = 'planned'), z.at limit 1;
       if pay.id is not null then
         perform g.came_as(p_press, 'entry:' || x.id, 'payment', pay.id); known := known + 1;
-        if pay.paid_on is null and x.status = 'done' then update g.money set paid_on = x.done_on where id = pay.id; paid := paid || to_jsonb(pay.id); end if;
+        if pay.paid_on is null and x.status = 'done' and not g.still_owed(b, pay.amount, pay.label, null) then update g.money set paid_on = x.done_on where id = pay.id; paid := paid || to_jsonb(pay.id); end if;
         continue;
       end if;
     end if;
     begin
       way := case when x.method in ('d17', 'flouci') then 'other' else nullif(x.method, '') end;
-      d := jsonb_build_object('dir', x.kind, 'label', trim(x.title), 'amount', x.amount, 'paid', case when x.status = 'done' then x.done_on end, 'who', coalesce(nullif(trim(x.counterparty), ''), case when b is null then left(g.old_name(x.workspace_id, x.client_id), 160) end), 'how', way, 'ref', x.reference,
+      d := jsonb_build_object('dir', x.kind, 'label', trim(x.title), 'amount', x.amount, 'paid', case when x.status = 'done' and not owed then x.done_on end, 'who', coalesce(nullif(trim(x.counterparty), ''), case when b is null then left(g.old_name(x.workspace_id, x.client_id), 160) end), 'how', way, 'ref', x.reference,
         'cat', case x.category when 'talent' then 'crew' when 'location' then 'place' when 'props' then 'props' when 'crew' then 'crew' when 'gear' then 'gear' when 'equipment' then 'gear' when 'transport' then 'travel' when 'food' then 'food' when 'ads' then 'ads' when 'software' then 'app' when 'rent' then 'office' when 'utilities' then 'office' else case when x.kind = 'out' then 'other' end end,
         'note', left(g.stack(x.note, case when x.method in ('d17', 'flouci') then initcap(x.method) end, case when x.category in ('salaries', 'taxes', 'bank', 'capital', 'refund', 'other-in') then initcap(replace(x.category, '-in', '')) end), 2000),
         'old', case when x.vat_rate > 0 then jsonb_build_array('TVA ' || trim_scale(x.vat_rate) || ' %') else '[]' end || coalesce((select jsonb_agg('receipt:' || p) from unnest(x.receipts) p), '[]'));
@@ -18076,6 +18254,7 @@ begin
     select t.id, i.paid_on into x from public.invoices i join g.came c on c.old = 'invoice:' || i.id and not c.gone join g.things t on t.id = c.to_id and not t.gone
       where i.workspace_id = b.workspace_id and i.client_id = b.client_id and i.status <> 'void' and i.total = pay.amount and not t.data ? 'money' order by i.kind <> pay.label, i.issue_date limit 1;
     if x.id is not null then
+      if g.still_owed(pay.brand_id, pay.amount, pay.label, null) then x.paid_on := null; end if;
       update g.things set data = data || jsonb_build_object('money', pay.id), month_id = p_month, brand_id = pay.brand_id, changed_at = clock_timestamp() where id = x.id;
       update g.came set month_id = p_month where to_id = x.id and not gone and kind = 'doc';
       update g.money set paid_on = coalesce(paid_on, x.paid_on) where id = pay.id;
@@ -18087,10 +18266,14 @@ begin
     if x.id is not null then
       update g.things set gone = true, changed_at = clock_timestamp() where id = x.id;
       update g.came set month_id = p_month where to_id = x.id and not gone and kind = 'line';
-      if x.status = 'done' then update g.money set paid_on = coalesce(paid_on, x.done_on) where id = pay.id; end if;
+      if x.status = 'done' and not g.still_owed(pay.brand_id, pay.amount, pay.label, null) then update g.money set paid_on = coalesce(paid_on, x.done_on) where id = pay.id; end if;
     end if;
     x := null;
   end loop;
+  -- What a delivery says is newer: this half is still to pay, and that one came on that day.
+  update g.money y set paid_on = null from g.months m where m.id = y.month_id and m.id = p_month and y.dir = 'in' and y.paid_on is not null and g.still_owed(m.brand_id, y.amount, y.label, null);
+  update g.money y set paid_on = d.had_on from g.months m, g.brands r, g.deliveries d where m.id = y.month_id and m.id = p_month and r.id = m.brand_id and lower(trim(r.name)) = lower(trim(d.name))
+    and y.dir = 'in' and y.label = 'deposit' and y.paid_on = g.today() and d.had = y.amount and d.had_on is not null;
 end
 $$;
 -- The campaign was taken back: they stand by themselves again.
@@ -18223,7 +18406,7 @@ begin
 
   -- What was paid there is paid here, on the payment it belongs to.
   select * into p from public.client_portals y where y.workspace_id = b.workspace_id and y.client_id = b.client_id;
-  for x in select y.* from g.money y where y.month_id = p_month and y.dir = 'in' and y.paid_on is null and y.amount > 0 and ((y.label = 'deposit' and p.deposit_status = 'paid') or (y.label = 'balance' and p.balance_status = 'paid')) for update loop
+  for x in select y.* from g.money y where y.month_id = p_month and y.dir = 'in' and y.paid_on is null and y.amount > 0 and ((y.label = 'deposit' and p.deposit_status = 'paid') or (y.label = 'balance' and p.balance_status = 'paid')) and not g.still_owed(m.brand_id, y.amount, y.label, null) for update loop
     update g.money set paid_on = coalesce((select max(i.paid_on) from public.invoices i where i.workspace_id = b.workspace_id and i.client_id = b.client_id and i.kind = x.label and i.status = 'paid'), g.today()) where id = x.id;
     was := jsonb_set(was, '{paid}', was->'paid' || to_jsonb(x.id));
   end loop;
@@ -18316,7 +18499,7 @@ begin
 end
 $$;
 
-revoke all on function g.my_old(), g.old_brand(uuid, text), g.old_name(uuid, text), g.stack(text[]), g.https(text), g.per(text), g.move_in(uuid, g.people, text, text, jsonb, date, uuid, uuid), g.came_as(uuid, text, text, uuid), g.has_come(text), g.knows(text, text[]),
+revoke all on function g.still_owed(uuid, numeric, text, date), g.my_old(), g.old_brand(uuid, text), g.old_name(uuid, text), g.stack(text[]), g.https(text), g.per(text), g.move_in(uuid, g.people, text, text, jsonb, date, uuid, uuid), g.came_as(uuid, text, text, uuid), g.has_come(text), g.knows(text, text[]),
   g.move_people(uuid, g.people), g.move_money(uuid, g.people), g.move_tasks(uuid, g.people), g.settle(uuid), g.unsettle(uuid), g.reel_of(uuid), g.own_cut(uuid), g.cut_mark(uuid), g.latest(uuid), g.bring_latest(uuid, g.people, uuid, jsonb), g.moving(), g.old_pages(),
   g.press(uuid, text, uuid, text, jsonb), g.press_studio(uuid, text, uuid, text, jsonb) from public, authenticated, anon;
 grant execute on function g.press(uuid, text, uuid, text, jsonb) to authenticated;

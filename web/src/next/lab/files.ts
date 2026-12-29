@@ -18,6 +18,10 @@ export async function join(path: string, parts: number): Promise<void> {
   const all = await Promise.all(Array.from({ length: parts }, (_, i) => blob(`${path}.${i + 1}`)));
   await put(path, new Blob(all as Blob[], { type: all[0]?.type }));
 }
+export async function drop(path: string): Promise<void> {
+  here.delete(path);
+  if (typeof caches !== "undefined") await (await caches.open(SHELF)).delete(at(path));
+}
 export async function read(path: string): Promise<string> {
   const kept = await blob(path);
   return kept && typeof URL.createObjectURL === "function" ? URL.createObjectURL(kept) : at(path);

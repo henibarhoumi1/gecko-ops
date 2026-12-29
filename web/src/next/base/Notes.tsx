@@ -54,6 +54,9 @@ export function Notes() {
       const said = w.studio[n.what.slice(7) as "saved"];
       return typeof said === "function" ? said(n.name ?? "") : w.done.undone;
     }
+    if (n.what === "delivery_paid") return w.delivery.arrivedNow;
+    if (n.what === "delivery_unpaid") return w.delivery.shutAgain;
+    if (n.what === "delivery_off") return w.delivery.takenOff;
     if (n.what === "removed") return w.shelf.removed;
     if (n.what === "ideaSent") return w.shelf.sent;
     if (n.what === "answered") return w.read.thanks;

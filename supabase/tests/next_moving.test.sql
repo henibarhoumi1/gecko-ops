@@ -190,5 +190,21 @@ select extensions.lives_ok($$select pg_temp.two(163)$$, 'and it comes once more'
 select extensions.is(pg_temp.sums() || ' ' || pg_temp.half(163), '0, 0 balance waits, deposit 2026-12-03', 'once is once');
 select extensions.is(public.next_old_pages()->0->>'title', 'How we film', 'the pages somebody wrote can be taken along');
 
+-- ---------- what a delivery says is still to pay isn't copied as paid ----------
+select pg_temp.live($$insert into public.clients (workspace_id, id, brand) values (pg_temp.ws(), 'c-owes', 'Maison Owes')$$);
+select pg_temp.live($$insert into public.projects (workspace_id, id, client_id, name) values (pg_temp.ws(), 'p-owes', 'c-owes', 'Autumn')$$);
+select pg_temp.live($$insert into public.client_portals (workspace_id, client_id, price, deposit_status, balance_status) values (pg_temp.ws(), 'c-owes', 1500, 'paid', 'paid') on conflict (workspace_id, client_id) do update set price = 1500, deposit_status = 'paid', balance_status = 'paid'$$);
+select pg_temp.live($$insert into public.scripts (id, workspace_id, client_id, project_id, title, seconds, hooks, beats, cta, status, version, position, author_name) values (pg_temp.id(520), pg_temp.ws(), 'c-owes', 'p-owes', 'The Stair', 25, '[{"hear": "Up."}]', '[{"hear": "Words"}]', '', 'draft', 1, 1, 'Founder')$$);
+select pg_temp.live($$insert into public.invoices (id, workspace_id, client_id, project_id, kind, status, number, lang, title, issue_date, due_date, bill_to, seller, lines, taxes, subtotal, tax_total, total, paid_on) values (pg_temp.id(806), pg_temp.ws(), 'c-owes', 'p-owes', 'balance', 'paid', 'GK-2026-011', 'fr', '', '2026-12-10', '2026-12-20', '{"name": "Maison Owes"}', '{}', '[{"label": "Solde", "qty": 1, "unit": 750}]', '[]', 750, 0, 750, '2026-12-20')$$);
+select pg_temp.live($$insert into public.finance_entries (id, workspace_id, kind, status, title, category, counterparty, client_id, amount, vat_rate, method, reference, due_on, done_on, note) values
+  (pg_temp.id(816), pg_temp.ws(), 'in', 'done', 'The first half', 'client', '', 'c-owes', 750, 0, 'cash', '', null, '2026-11-26', ''), (pg_temp.id(817), pg_temp.ws(), 'in', 'done', 'The other half', 'client', '', 'c-owes', 750, 0, 'cash', '', null, '2026-12-20', '')$$);
+select extensions.lives_ok($$select public.next_delivery_save(pg_temp.id(170), '{"name": "maison owes ", "code": "maison-owes-abcdefgh23", "due": 750, "had": 750, "had_on": "2026-11-26"}')$$, 'a delivery: half came, half is still to pay');
+select extensions.lives_ok($$select public.next_press(pg_temp.id(171), 'bring', pg_temp.id(271), null, jsonb_build_object('workspace', pg_temp.ws(), 'client', 'c-owes', 'project', 'p-owes', 'name', 'Autumn', 'join', '{}'::jsonb))$$, 'its campaign comes');
+select extensions.is(pg_temp.half(171), 'balance waits, deposit 2026-11-26', 'the half that is still to pay waits, whatever the old page says');
+select extensions.is(pg_temp.move(172, 'money')->'left', '[]'::jsonb, 'then the money');
+select extensions.is(pg_temp.half(171), 'balance waits, deposit 2026-11-26', 'and it still waits');
+select extensions.is((select jsonb_build_array(x->'state', x ? 'paid') from jsonb_array_elements(public.next_list('money')->'items') x where x->>'number' = 'GK-2026-011'), '["sent", false]'::jsonb, 'its invoice went out, and isn''t paid');
+select extensions.is((select count(*)::int from jsonb_array_elements(public.next_list('money')->'items') x where x->>'kind' = 'line' and x->>'label' = 'The other half' and x ? 'paid'), 0, 'nor is it counted as money that came');
+
 select * from extensions.finish();
 rollback;
