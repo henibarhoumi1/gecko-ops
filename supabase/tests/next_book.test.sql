@@ -51,6 +51,12 @@ select extensions.throws_ok($$select pg_temp.did(800, 'item', '{"kind": "person"
 select extensions.throws_ok($$select pg_temp.did(800, 'item', '{"kind": "person", "name": "Lina", "busy": [{"from": "2027-02-02", "to": "2027-02-01"}]}')$$, 'P0001', 'bad_call', 'a stay ends after it starts');
 select extensions.throws_ok($$select pg_temp.did(800, 'item', jsonb_build_object('kind', 'person', 'name', 'Lina', 'photos', jsonb_build_array(pg_temp.id(1))))$$, 'P0001', 'needs_files', 'and its pictures are its own');
 
+select extensions.throws_ok($$select pg_temp.did(800, 'item', '{"kind": "person", "name": "Lina", "gender": "maybe"}')$$, 'P0001', 'bad_call', 'a word we know');
+select extensions.throws_ok($$select pg_temp.did(800, 'item', '{"kind": "person", "name": "Lina", "is": ["model", "king"]}')$$, 'P0001', 'bad_call', 'each of them');
+select extensions.throws_ok($$select pg_temp.did(800, 'item', '{"kind": "person", "name": "Lina", "works": ["http://x.test"]}')$$, 'P0001', 'bad_call', 'and links that are links');
+select pg_temp.did(799, 'item', '{"kind": "person", "name": "Sana", "is": ["ugc", "model", "ugc"], "gender": "woman", "age": "25", "speaks": ["french"], "works": ["https://x.test/a"]}', 799);
+select extensions.is(pg_temp.row(799)->'is', '["ugc", "model"]', 'more than one thing at once'); select pg_temp.did(798, 'item_drop', '{}', 799);
+
 -- Written, changed, taken back.
 select pg_temp.did(801, 'item', '{"kind": "person", "name": " Lina ", "role": "Actress", "phone": "00 000 001", "price": 250.5, "per": "day", "rating": 5, "note": "Always early", "secret": "x", "busy": [{"from": "2027-02-01"}], "photo": "data:image/jpeg;base64,AAAA"}');
 select extensions.is(pg_temp.row(700)->>'name', 'Lina', 'she is in the book'); select extensions.is(pg_temp.row(700)->>'secret', null, 'and only what belongs there');

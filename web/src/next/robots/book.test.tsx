@@ -30,9 +30,10 @@ describe.each(LANGS)("people, places and gear, in %s", (lang) => {
       const v = visit(s.server, { lang, as: PEOPLE.founder, path: "/next/book" });
       const { w, hand } = v;
       const b = w.book;
-      await v.sees(b.empty.person);
-      await v.press(b.add.person);
-      let win = await v.window(b.add.person);
+      await v.sees(w.cast.empty.models);
+      await v.press(w.cast.add.models);
+      let win = await v.window(w.cast.add.models);
+      await hand.click(within(win).getByRole("radio", { name: w.cast.gender.woman }));
       await v.press(w.studio.save, win);
       await v.sees(w.studio.bad.needs);
       const field = (label: string) => within(win).getByLabelText(new RegExp(`^${label}`));
@@ -59,7 +60,7 @@ describe.each(LANGS)("people, places and gear, in %s", (lang) => {
       await v.settled();
       expect(
         await s.count(
-          "from g.things where data->>'price' = '250.500' and data->'photos' is not null and data->>'rating' = '4'",
+          "from g.things where data->>'price' = '250.500' and data->'photos' is not null and data->>'rating' = '4' and data->>'gender' = 'woman' and data->'is' = '[\"model\"]'",
         ),
       ).toBe(1);
 
@@ -73,11 +74,81 @@ describe.each(LANGS)("people, places and gear, in %s", (lang) => {
       win = await v.window(b.edit.person);
       await v.press(w.studio.setAside, win);
       const said = await screen.findByText(w.studio.aside("ليلى بن عمر"));
-      await v.sees(b.empty.person);
+      await v.sees(w.cast.empty.models);
       await v.press(w.done.undo, said.closest<HTMLElement>(".note")!);
       await screen.findByRole("button", { name: /ليلى/ });
       await v.settled();
       expect(await s.count("from g.things where not gone")).toBe(1);
+    },
+  );
+
+  it(
+    "found by who they are, warned about twice, sent to a shoot and to a client",
+    { timeout: 60_000 },
+    async () => {
+      const s = await stage("empty");
+      const F = PEOPLE.founder;
+      const item = (data: object) => s.doing.press(F, "item", crypto.randomUUID(), data);
+      await item({
+        ...{ kind: "person", name: "Sana", is: ["model", "ugc"], gender: "woman", age: "25" },
+        ...{ price: 300, city: "la marsa", speaks: ["french"], phone: "+000 20 111 222" },
+      });
+      await item({ kind: "person", name: "Walid", is: ["actor"], gender: "man", price: 150 });
+      await item({ kind: "person", name: "Nour", is: ["model"], city: "La Marsa" });
+      await item({ kind: "person", name: "Karim", is: ["crew"], craft: ["camera"] });
+      await item({ kind: "place", name: "Studio Bleu", type: "studio", has: ["white"] });
+      const day = crypto.randomUUID();
+      await s.doing.press(F, "day", day, { day: plus(here(), 2), title: "The first one" });
+      const v = visit(s.server, { lang, as: F, path: "/next/book/models" });
+      const { w, hand } = v;
+      const c = w.cast;
+      const names = () =>
+        ["Sana", "Walid", "Nour", "Karim", "Studio Bleu"].filter((n) =>
+          screen.queryByRole("button", { name: new RegExp(`^(. )?${n}`) }),
+        );
+      await v.sees(c.found(3));
+      expect(names()).toEqual(["Sana", "Walid", "Nour"]);
+      const of = (label: string) => screen.getByLabelText(label);
+      await hand.selectOptions(of(c.facet.gender), "woman");
+      expect(names()).toEqual(["Sana"]);
+      await v.press(c.clear);
+      await v.press(c.more);
+      await hand.type(of(c.most), "200");
+      expect(names()).toEqual(["Walid"]);
+      await v.press(c.clear);
+      // One city, however it was written.
+      await hand.selectOptions(of(c.facet.city), "la marsa");
+      expect(names()).toEqual(["Sana", "Nour"]);
+      // Who is missing something, and one press puts it right.
+      await v.press(c.todo(3));
+      await v.press(
+        c.gender.woman,
+        screen.getByRole("group", { name: `${c.facet.gender}, Nour` }),
+      );
+      await v.settled();
+      expect(await s.count("from g.things where data->>'gender' = 'woman'")).toBe(2);
+      await v.press(c.clear);
+      // Somebody on another page.
+      await hand.type(of(w.studio.search), "kar");
+      expect(await screen.findByRole("link", { name: "Karim" })).toHaveAttribute(
+        "href",
+        expect.stringContaining("/book/crew?id="),
+      );
+      await v.press(c.clear);
+
+      // The same number, written another way: she is here already.
+      await v.press(c.add.models);
+      let win = await v.window(c.add.models);
+      await hand.type(within(win).getByLabelText(new RegExp(`^${w.book.field.phone}`)), "20111222");
+      expect(within(win).getByRole("status")).toHaveTextContent(c.twin("Sana"));
+      await v.press(c.twinOpen, win);
+      win = await v.window(w.book.edit.person);
+      await hand.selectOptions(within(win).getByLabelText(c.toShoot), day);
+      await v.settled();
+      expect(await s.count("from g.day_things where data->>'name' = 'Sana'")).toBe(1);
+      await hand.selectOptions(within(win).getByLabelText(c.toClient), s.month);
+      await v.settled();
+      expect(await s.count("from g.things where kind = 'ask' and not gone")).toBe(1);
     },
   );
 
@@ -181,7 +252,7 @@ it("an editor has no book", async () => {
   const s = await stage("empty");
   const v = visit(s.server, { lang: "en", as: PEOPLE.editor, path: "/next/book" });
   await waitFor(() => expect(location.pathname).toBe("/next/"));
-  expect(screen.queryByText(v.w.book.title)).toBeNull();
+  expect(screen.queryByText(v.w.cast.menu)).toBeNull();
   await expect(s.server.call(PEOPLE.editor, "next_list", { p_what: "book" })).rejects.toThrow();
 });
 it("a day is taken by what was written down, or by a shoot", () => {

@@ -7,6 +7,7 @@ import { leadEn, offerEn } from "./sell";
 import { filesEn } from "./files";
 import { reviewEn } from "./review";
 import { shootsEn } from "./shoots";
+import { castEn } from "./cast";
 import { financeEn, paperEn } from "./finance";
 import { bookEn, studioEn } from "./studio";
 import { formEn } from "./form";
@@ -275,6 +276,7 @@ export const en = {
   shoots: shootsEn,
   studio: studioEn,
   book: bookEn,
+  cast: castEn,
   finance: financeEn,
   paper: paperEn,
   money: moneyEn,

@@ -5,12 +5,21 @@ import { useApp } from "../base/context";
 import { Face } from "../base/Face";
 import { useNarrow } from "../base/narrow";
 import { Icon, Languages, Logo, Menu } from "../base/pieces";
+import { PAGES } from "../studio/cast";
 import { monthName, useLang, useWords } from "../words";
 import { NewMonth } from "./NewMonth";
 import { People } from "./People";
 import { Photo } from "./Photo";
 import { Problems } from "./Problems";
 
+const BOOK_ICONS = {
+  models: "who",
+  ugc: "film",
+  crew: "camera",
+  studios: "sun",
+  locations: "page",
+  gear: "docs",
+} as const;
 export const mayRun = (me: Me | null | undefined) =>
   me?.role === "founder" || me?.role === "producer";
 
@@ -109,12 +118,14 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
                 <span>{w.shoots.title}</span>
               </NavLink>
             )}
-            {mayRun(me) && (
-              <NavLink to="/book" className="row">
-                <Icon name="who" />
-                <span>{w.book.title}</span>
-              </NavLink>
-            )}
+            {mayRun(me) && <h2 className="nav-h">{w.cast.menu}</h2>}
+            {mayRun(me) &&
+              PAGES.map((p) => (
+                <NavLink key={p} to={`/book/${p}`} className="row">
+                  <Icon name={BOOK_ICONS[p]} />
+                  <span>{w.cast.pages[p]}</span>
+                </NavLink>
+              ))}
             <h2 className="nav-h">{w.post.title}</h2>
             <NavLink to="/post" className="row">
               <Icon name="film" />

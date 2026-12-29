@@ -23,25 +23,14 @@ export const studioEn = {
   to: "To",
   why: "Why",
   addDays: "Add days",
-  any: "Any",
   search: "Find a name",
 };
 export const bookEn = {
   title: "People and places",
   tabs: { person: "People", place: "Places", gear: "Gear" },
-  what: "What to show",
-  add: { person: "Add somebody", place: "Add a place", gear: "Add gear" },
   edit: { person: "Somebody we work with", place: "A place to film", gear: "Gear" },
-  empty: { person: "Nobody yet", place: "No place yet", gear: "No gear yet" },
-  emptyLead: {
-    person:
-      "Actors, voices, crew, freelancers: who they are, how to call them, what they cost, when they are free.",
-    place: "Studios, homes, cafés: the address, the light, the price, and the days they are taken.",
-    gear: "What you own and what you rent, from whom, and for how much.",
-  },
   none: "Nobody and nothing by that name.",
   freeOn: "Free on",
-  anyDay: "Any day",
   taken: "Taken that day",
   takenFor: (why: string) => `Taken: ${why}`,
   onShoot: "On a shoot",
@@ -151,25 +140,14 @@ export const studioFr: StudioWords = {
   to: "Au",
   why: "Pourquoi",
   addDays: "Ajouter des jours",
-  any: "Peu importe",
   search: "Chercher un nom",
 };
 export const bookFr: BookWords = {
   title: "Personnes et lieux",
   tabs: { person: "Personnes", place: "Lieux", gear: "Matériel" },
-  what: "Ce qu'on regarde",
-  add: { person: "Ajouter quelqu'un", place: "Ajouter un lieu", gear: "Ajouter du matériel" },
   edit: { person: "Quelqu'un avec qui on travaille", place: "Un lieu où filmer", gear: "Matériel" },
-  empty: { person: "Encore personne", place: "Pas encore de lieu", gear: "Pas encore de matériel" },
-  emptyLead: {
-    person:
-      "Acteurs, voix, équipe, indépendants : qui ils sont, comment les appeler, leur prix, quand ils sont libres.",
-    place: "Studios, maisons, cafés : l'adresse, la lumière, le prix, et les jours déjà pris.",
-    gear: "Ce que vous avez et ce que vous louez, chez qui, et pour combien.",
-  },
   none: "Personne et rien à ce nom.",
   freeOn: "Libre le",
-  anyDay: "N'importe quel jour",
   taken: "Pris ce jour-là",
   takenFor: (why) => `Pris : ${why}`,
   onShoot: "Sur un tournage",

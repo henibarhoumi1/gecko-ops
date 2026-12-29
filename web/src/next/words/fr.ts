@@ -5,6 +5,7 @@ import { leadFr, offerFr } from "./sell";
 import { filesFr } from "./files";
 import { reviewFr } from "./review";
 import { shootsFr } from "./shoots";
+import { castFr } from "./cast";
 import { financeFr, paperFr } from "./finance";
 import { bookFr, studioFr } from "./studio";
 import { formFr } from "./form";
@@ -300,6 +301,7 @@ export const fr: Words = {
   shoots: shootsFr,
   studio: studioFr,
   book: bookFr,
+  cast: castFr,
   finance: financeFr,
   paper: paperFr,
   money: moneyFr,

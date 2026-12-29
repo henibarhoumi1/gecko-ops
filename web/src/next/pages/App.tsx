@@ -144,6 +144,7 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
           <Route path="/shoots" element={<Shoots />} />
           <Route path="/shoots/:id" element={<DayPage />} />
           <Route path="/book" element={<Book />} />
+          <Route path="/book/:page" element={<Book />} />
           <Route path="/finance" element={<Finance />} />
           <Route path="/finance/:id" element={<PaperDesk />} />
           <Route path="/leads" element={<Leads />} />

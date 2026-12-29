@@ -58,30 +58,41 @@ export async function studioLife(s: LabServer, at: { brand: string; month: strin
   // The book.
   const lina = await item("person", {
     ...{ name: "Lina, the voice of the morning", role: "Actress and voice", phone: "+000 111" },
-    ...{ price: 250, per: "day", rating: 5, city: "La Marsa", tags: ["calm", "French"] },
+    ...{ price: 250, per: "day", rating: 5, city: "La Marsa", tags: ["calm", "morning"] },
+    ...{ is: ["model", "actor", "voice"], gender: "woman", age: "25", height: 171 },
+    ...{ speaks: ["tunisian", "french"], stand: "ready" },
     ...{ note: "Better before noon.", photo: face("#e9d8c9", "L") },
   });
   const karim = await item("person", {
-    ...{ name: "كريم", role: "Camera", phone: "+000 222", price: 180, per: "half", rating: 4 },
+    ...{ name: "كريم", is: ["crew"], craft: ["camera", "light"], phone: "+000 222" },
+    ...{ price: 180, per: "half", rating: 4, city: "Tunis" },
     ...{ busy: [{ from: plus(here(), 2), to: plus(here(), 3), why: "Another shoot" }] },
   });
-  await item("person", { name: "Sami", role: "Editor", price: 90, per: "item" });
+  await item("person", {
+    ...{ name: "Sami", is: ["crew"], craft: ["edit", "motion"], price: 90, per: "item" },
+  });
+  const people = [
+    { name: "Yassine", is: ["actor"], gender: "man", age: "35", price: 300, per: "day" },
+    { name: "Rania", is: ["model", "ugc"], gender: "woman", age: "18", reach: 18400 },
+    { name: "أمين بن يوسف", is: ["ugc"], gender: "man", age: "25", reach: 5200, price: 120 },
+    { name: "Marie-Hélène de la Rochefoucauld Ben Abdallah", is: ["host"], city: "Sousse" },
+    { name: "Somebody a friend told us about" },
+    { name: "Dali", is: ["model"], gender: "man", age: "45", stand: "no" },
+  ];
+  for (const x of people) await item("person", x);
   const studio = await item("place", {
-    ...{
-      name: "Studio Bleu",
-      role: "Studio, white walls",
-      address: "Behind the old port, blue door",
-    },
+    ...{ name: "Studio Bleu", type: "studio", address: "Behind the old port, blue door" },
     ...{ city: "La Goulette", price: 300, per: "half", rating: 4, light: "Sun until eleven" },
+    ...{ has: ["daylight", "white", "makeup", "parking"], size: "80 m²", hours: "8 to 20" },
     photo: face("#d5e0ea", "S"),
   });
-  await item("gear", {
-    name: "Macro lens",
-    role: "Lens",
-    from: "Rental house",
-    price: 45,
-    per: "day",
+  await item("place", {
+    ...{ name: "A house with a garden", type: "home", city: "Sidi Bou Saïd", price: 450 },
+    ...{ per: "day", has: ["garden", "kitchen", "daylight"], rules: "No shoes upstairs." },
   });
+  await item("place", { name: "مقهى الميناء", type: "cafe", city: "Bizerte", has: ["sea"] });
+  const house = await item("place", { name: "The lens house", type: "rental", phone: "+000 333" });
+  await item("gear", { name: "Macro lens", role: "Lens", house, price: 45, per: "day" });
   await item("gear", { name: "Two LED panels", role: "Light", count: 2 });
   await item("ask", {
     who: lina,

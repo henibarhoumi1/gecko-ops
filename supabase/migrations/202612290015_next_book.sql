@@ -22,12 +22,12 @@ revoke all on table g.things, g.thing_log from public, authenticated, anon;
 
 -- ---------- what may stand in a thing ----------
 -- t120: words, up to so many letters. n: a number. i: a whole one. b: yes or nothing. d: a day. h: an hour. u: an id. us: ids. ts: a list of
--- words. link: https. photo: a small picture. days: from, to, why. lines: what a paper lists. costs: a name and an amount. one:a|b: one of these. A ! at the end: it has to be there.
+-- words. link: https. photo: a small picture. days: from, to, why. lines: what a paper lists. costs: a name and an amount. one:a|b: one of these. some:a|b: any of these. urls: links. A ! at the end: it has to be there.
 create function g.thing_spec(p_kind text) returns jsonb language sql immutable set search_path = '' as $$
   select case p_kind
-    when 'person' then '{"name": "t120!", "role": "t120", "phone": "t60", "email": "t160", "ig": "t160", "link": "link", "city": "t80", "price": "n", "per": "one:hour|half|day|shoot|week|item", "rating": "i5", "tags": "ts", "note": "t4000", "photo": "photo", "photos": "us", "busy": "days"}'
-    when 'place' then '{"name": "t120!", "role": "t120", "phone": "t60", "contact": "t120", "ig": "t160", "link": "link", "map": "link", "city": "t80", "address": "t400", "price": "n", "per": "one:hour|half|day|shoot|week|item", "rating": "i5", "light": "t400", "tags": "ts", "note": "t4000", "photo": "photo", "photos": "us", "busy": "days"}'
-    when 'gear' then '{"name": "t120!", "role": "t120", "from": "t120", "phone": "t60", "link": "link", "count": "i10000", "price": "n", "per": "one:hour|half|day|shoot|week|item", "rating": "i5", "note": "t4000", "photo": "photo", "photos": "us"}'
+    when 'person' then '{"name": "t120!", "is": "some:model|actor|ugc|voice|host|extra|crew", "gender": "one:woman|man|other", "age": "one:kid|teen|18|25|35|45|60", "speaks": "some:tunisian|french|english|arabic|italian|german|spanish", "craft": "some:camera|direct|edit|light|sound|makeup|hair|style|photo|design|motion|drone|assist|write", "height": "i250", "sizes": "t60", "reach": "i100000000", "rights": "t300", "works": "urls", "stand": "one:new|talking|ready|no", "pic": "link", "old": "ts", "role": "t120", "phone": "t60", "email": "t160", "ig": "t160", "link": "link", "city": "t80", "price": "n", "per": "one:hour|half|day|shoot|week|item", "rating": "i5", "tags": "ts", "note": "t4000", "photo": "photo", "photos": "us", "busy": "days"}'
+    when 'place' then '{"name": "t120!", "type": "one:studio|home|shop|cafe|restaurant|outdoor|office|rental|other", "has": "some:daylight|kitchen|white|green|makeup|parking|quiet|power|garden|sea|lift|wifi", "size": "t60", "hours": "t120", "rules": "t1000", "works": "urls", "stand": "one:new|talking|ready|no", "pic": "link", "old": "ts", "role": "t120", "phone": "t60", "contact": "t120", "ig": "t160", "link": "link", "map": "link", "city": "t80", "address": "t400", "price": "n", "per": "one:hour|half|day|shoot|week|item", "rating": "i5", "light": "t400", "tags": "ts", "note": "t4000", "photo": "photo", "photos": "us", "busy": "days"}'
+    when 'gear' then '{"name": "t120!", "house": "u", "pic": "link", "old": "ts", "role": "t120", "from": "t120", "phone": "t60", "link": "link", "count": "i10000", "price": "n", "per": "one:hour|half|day|shoot|week|item", "rating": "i5", "note": "t4000", "photo": "photo", "photos": "us"}'
     when 'ask' then '{"who": "u!", "words": "t500", "state": "one:yes|no", "answer": "t1000", "by": "t120", "at": "t40"}'
   end::jsonb
 $$;
@@ -52,11 +52,13 @@ begin
     elsif t = 'link' then if length(s) > 1000 or s !~ '^https://[^\s"<>]+$' then raise exception 'bad_call'; end if; v := to_jsonb(s);
     elsif t = 'photo' then if length(s) > 60000 or s !~ '^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$' then raise exception 'bad_call'; end if; v := to_jsonb(s);
     elsif t like 'one:%' then if not s = any (string_to_array(substr(t, 5), '|')) then raise exception 'bad_call'; end if; v := to_jsonb(s);
-    elsif t in ('us', 'ts', 'days', 'lines', 'costs') then
+    elsif t in ('us', 'ts', 'days', 'lines', 'costs', 'urls') or t like 'some:%' then
       if jsonb_typeof(v) <> 'array' or jsonb_array_length(v) > 100 then raise exception 'bad_call'; end if;
       list := '[]';
       for e in select z from jsonb_array_elements(v) z loop
         if t = 'us' then list := list || to_jsonb((e#>>'{}')::uuid);
+        elsif t like 'some:%' then y := e#>>'{}'; if not y = any (string_to_array(substr(t, 6), '|')) then raise exception 'bad_call'; end if; if not list @> to_jsonb(y) then list := list || to_jsonb(y); end if;
+        elsif t = 'urls' then y := trim(e#>>'{}'); if y !~ '^https://[^\s"<>]+$' or length(y) > 1000 then raise exception 'bad_call'; end if; list := list || to_jsonb(y);
         elsif t = 'ts' then y := trim(e#>>'{}'); if length(y) > 500 then raise exception 'bad_call'; end if; if y <> '' then list := list || to_jsonb(y); end if;
         elsif t in ('lines', 'costs') then
           y := trim(coalesce(e->>'label', '')); if y = '' and coalesce(e->>'amount', e->>'unit', '') = '' then continue; end if;
@@ -94,9 +96,9 @@ begin
   return jsonb_build_object('what', 'book', 'today', g.today(),
     'items', (select coalesce(jsonb_agg(g.thing_row(i) order by lower(i.data->>'name'), i.id), '[]') from g.things i where i.kind in ('person', 'place', 'gear') and not i.gone),
     'shoots', (select coalesce(jsonb_agg(jsonb_build_object('who', t.data->>'book', 'day', d.day, 'shoot', d.id) order by d.day), '[]') from g.day_things t join g.days d on d.id = t.day_id
-      where t.kind = 'who' and t.data ? 'book' and not t.gone and not d.gone and d.day >= g.today() - 7)
+      where t.kind = 'who' and t.data ? 'book' and not t.gone and not d.gone)
       || (select coalesce(jsonb_agg(jsonb_build_object('who', i.id, 'day', d.day, 'shoot', d.id) order by d.day), '[]') from g.things i join g.days d on lower(d.place) = lower(i.data->>'name')
-      where i.kind = 'place' and not i.gone and not d.gone and d.day >= g.today() - 7));
+      where i.kind = 'place' and not i.gone and not d.gone));
 end
 $$;
 -- The lists of the studio, one door for all of them. Each says itself who may read it.

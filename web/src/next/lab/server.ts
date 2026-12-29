@@ -20,6 +20,7 @@ import reviewSql from "../../../../supabase/migrations/202612290013_next_review.
 import daysSql from "../../../../supabase/migrations/202612290014_next_days.sql?raw";
 import bookSql from "../../../../supabase/migrations/202612290015_next_book.sql?raw";
 import moneySql from "../../../../supabase/migrations/202612290016_next_money.sql?raw";
+import studioSql from "../../../../supabase/migrations/202612290017_next_studio.sql?raw";
 import base from "./base.sql?raw";
 import { fingerprint } from "../data/secret";
 import { Refused, reason } from "../data/wire";
@@ -79,6 +80,7 @@ export class LabServer {
           daysSql,
           bookSql,
           moneySql,
+          studioSql,
         ])
           await tx.exec(sql);
       });

@@ -6,7 +6,7 @@ import { useWords } from "../words";
 import { dropThing, putThing, type Stay, type Thing } from "./things";
 
 type Plain = "text" | "area" | "num" | "int" | "date" | "time" | "tel" | "email" | "link";
-type Kind = Plain | "pick" | "choice" | "tick" | "tags" | "rate" | "days";
+type Kind = Plain | "pick" | "choice" | "tick" | "tags" | "urls" | "some" | "rate" | "days";
 /** One field of a thing the studio keeps. */
 export interface F {
   k: string;
@@ -50,6 +50,10 @@ export function readFields(
       if (n === null || (f.type === "int" && !Number.isInteger(n)))
         return { bad: f.k, why: w.amount };
       data[f.k] = n;
+    } else if (f.type === "urls") {
+      const links = (v as string[]).map((t) => linkFrom(t)?.replace(/^http:/, "https:"));
+      if (links.some((l) => !l)) return { bad: f.k, why: w.link };
+      data[f.k] = links;
     } else if (f.type === "link") {
       const link = linkFrom(s)?.replace(/^http:/, "https:");
       if (!link) return { bad: f.k, why: w.link };
@@ -85,11 +89,23 @@ export function Fields({
           set={(n) => set({ [f.k]: n || null })}
         />
       );
-    if (f.type === "tags")
+    if (f.type === "some")
+      return (
+        <Some
+          key={f.k}
+          label={f.label}
+          of={f.of!}
+          all={(x[f.k] as string[]) ?? []}
+          set={(v) => set({ [f.k]: v })}
+        />
+      );
+    if (f.type === "tags" || f.type === "urls")
       return (
         <Tags
           key={f.k}
           label={f.label}
+          hint={f.hint}
+          bad={why}
           all={(x[f.k] as string[]) ?? []}
           set={(v) => set({ [f.k]: v })}
         />
@@ -196,7 +212,51 @@ function Rate({ label, n, set }: { label: string; n: number; set: (n: number) =>
     </div>
   );
 }
-function Tags({ label, all, set }: { label: string; all: string[]; set: (x: string[]) => void }) {
+/** Any of a few. */
+function Some({
+  label,
+  of,
+  all,
+  set,
+}: {
+  label: string;
+  of: { value: string; label: string }[];
+  all: string[];
+  set: (x: string[]) => void;
+}) {
+  return (
+    <div className="field">
+      <span>{label}</span>
+      <div className="seg" role="group" aria-label={label}>
+        {of.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            aria-pressed={all.includes(o.value)}
+            onClick={() =>
+              set(all.includes(o.value) ? all.filter((y) => y !== o.value) : [...all, o.value])
+            }
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+function Tags({
+  label,
+  hint,
+  bad,
+  all,
+  set,
+}: {
+  label: string;
+  hint?: string;
+  bad?: string;
+  all: string[];
+  set: (x: string[]) => void;
+}) {
   const w = useWords().studio;
   const [text, setText] = useState("");
   const add = () => {
@@ -227,12 +287,13 @@ function Tags({ label, all, set }: { label: string; all: string[]; set: (x: stri
         className="input"
         dir="auto"
         aria-label={label}
-        placeholder={w.tagHint}
+        placeholder={hint ?? w.tagHint}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onBlur={add}
         onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), add())}
       />
+      {bad && <Bad>{bad}</Bad>}
     </div>
   );
 }

@@ -132,7 +132,7 @@ function Desk({ money, paper }: { money: Money; paper: Paper }) {
   useEffect(() => {
     flush.current = save;
   });
-  useEffect(() => () => flush.current(), []);
+  useEffect(() => () => void flush.current(), []);
   // A press on a button leaves no box: it is saved a moment later.
   useEffect(() => {
     const t = setTimeout(() => flush.current(), 2500);

@@ -52,6 +52,31 @@ export interface BookThing extends Thing {
   photo?: string;
   photos?: string[];
   busy?: Stay[];
+  // Somebody: what they are, and what a filter asks.
+  is?: string[];
+  gender?: string;
+  age?: string;
+  speaks?: string[];
+  craft?: string[];
+  height?: number;
+  sizes?: string;
+  /** How many people follow them. */
+  reach?: number;
+  /** What we may do with what they film. */
+  rights?: string;
+  // A place.
+  type?: string;
+  has?: string[];
+  size?: string;
+  hours?: string;
+  rules?: string;
+  /** Where to see what they did. */
+  works?: string[];
+  stand?: string;
+  /** A picture that stands somewhere else on the web. */
+  pic?: string;
+  /** The rental house a piece of gear comes from. */
+  house?: string;
 }
 export const PER = ["hour", "half", "day", "shoot", "week", "item"] as const;
 export type Per = (typeof PER)[number];

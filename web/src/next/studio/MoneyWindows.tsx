@@ -156,7 +156,9 @@ export function OpenReceipt({ file }: { file: string }) {
     const page = window.open("", "_blank");
     try {
       const at = await store.wire.watch(`files/${file}`);
-      if (page) page.location.href = at;
+      if (!page) return void location.assign(at);
+      page.opener = null;
+      page.location.href = at;
     } catch (e) {
       page?.close();
       setBad(no(e));

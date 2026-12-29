@@ -22,6 +22,8 @@ create table public.cut_versions (cut_id uuid, version int, path text, seconds n
 create table public.cut_notes (cut_id uuid, version int, at_seconds numeric, kind text default 'comment', from_client boolean default true, author_name text, body text default '', done boolean default false, created_at timestamptz default now());
 create table public.posts (cut_id uuid);
 create table public.invoices (workspace_id uuid, client_id text, kind text, status text, paid_on date);
+create table public.leads (workspace_id uuid, id text primary key, brand text, stage text default 'prospect', channel text, contact text, phone text, whatsapp text, url text, sector text, pack text, extra jsonb default '{}', created_at timestamptz default now());
+create table public.site_events (day date default current_date, kind text, lang text default '', count int default 0, primary key (day, kind, lang));
 create schema realtime;
 create function realtime.send(payload jsonb, event text, topic text, private boolean default true) returns void language sql as $$
   select pg_notify('line', jsonb_build_object('topic', topic, 'n', payload->'n')::text) $$;

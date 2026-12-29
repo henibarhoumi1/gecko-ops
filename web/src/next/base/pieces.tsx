@@ -181,6 +181,8 @@ export function Choice<T extends string>({
     onPick(options[at]!.value);
     (box.current?.children[at] as HTMLElement | undefined)?.focus();
   };
+  // Nothing chosen yet: the first one can still be reached.
+  const none = !options.some((o) => o.value === value);
   return (
     <div className="field">
       <span id={id}>{label}</span>
@@ -196,13 +198,13 @@ export function Choice<T extends string>({
           move(by);
         }}
       >
-        {options.map((o) => (
+        {options.map((o, i) => (
           <button
             key={o.value}
             type="button"
             role="radio"
             aria-checked={o.value === value}
-            tabIndex={o.value === value ? 0 : -1}
+            tabIndex={o.value === value || (none && !i) ? 0 : -1}
             onClick={() => onPick(o.value)}
           >
             <bdi>{o.label}</bdi>
