@@ -45,7 +45,15 @@ export function Notes() {
     if (n.what === "cut_told") return w.post.told;
     if (n.what === "cut_shown") return w.post.shown;
     if (n.what === "joined") return w.join.done;
+    if (n.what === "already") return w.review.alreadyDone;
     if (n.what === "filmed") return w.cut.filmed;
+    if (n.what.startsWith("shoots.")) return w.shoots[n.what.slice(7) as "saved"];
+    if (n.what === "timeline") return w.take.timelineSaid;
+    if (n.what === "cast.onShoot") return w.cast.onShoot(n.name ?? "");
+    if (n.what.startsWith("studio.")) {
+      const said = w.studio[n.what.slice(7) as "saved"];
+      return typeof said === "function" ? said(n.name ?? "") : w.done.undone;
+    }
     if (n.what === "delivery_paid") return w.delivery.arrivedNow;
     if (n.what === "delivery_unpaid") return w.delivery.shutAgain;
     if (n.what === "delivery_off") return w.delivery.takenOff;

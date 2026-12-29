@@ -16540,3 +16540,2080 @@ begin
   end if;
 end
 $do$;
+
+-- ==== 202612290012_next_files.sql ====
+-- The new Gecko app, the files: previews, final files, covers, receipts, photos, stills.
+--
+-- A file lives on R2 (through our worker, in parts that carry on where they stopped) or, until that bucket exists, on a private
+-- shelf here. This table knows each one: whose it is, which parts have landed, and who may open it. The worker and the shelf ask
+-- these functions every time, with the login of the person who wants the file. They decide nothing themselves.
+-- In a version, a file is written "files/<id>".
+
+-- What the studio sets for itself. Each part that needs a setting reads it here, with its own answer when nothing was set.
+create table g.settings (what text primary key check (what ~ '^[a-z][a-z0-9_]{1,40}$'), value jsonb not null, by_id uuid references g.people(id), at timestamptz not null default clock_timestamp());
+create table g.files (
+  id uuid primary key, kind text not null check (kind in ('preview', 'final', 'cover', 'receipt', 'photo', 'still')),
+  on_id uuid not null, reel_id uuid references g.reels(id), brand_id uuid references g.brands(id),
+  name text not null check (length(trim(name)) between 1 and 200), type text not null check (length(type) between 3 and 120), size bigint not null check (size > 0),
+  mark text not null default '',          -- tells a file from another one of the same name, so the same one carries on
+  store text not null check (store in ('r2', 'shelf')), key text not null unique, upload text,
+  by_id uuid not null references g.people(id), at timestamptz not null default clock_timestamp(), done_at timestamptz, gone boolean not null default false
+);
+create index on g.files (reel_id); create index on g.files (kind, on_id);
+create table g.file_parts (file_id uuid not null references g.files(id), n int not null check (n between 1 and 10000), etag text not null check (length(etag) between 1 and 200), primary key (file_id, n));
+alter table g.settings enable row level security; alter table g.files enable row level security; alter table g.file_parts enable row level security;
+revoke all on table g.settings, g.files, g.file_parts from public, authenticated, anon;
+
+create function g.setting(p_what text, p_else jsonb) returns jsonb language sql stable security definer set search_path = '' as $$ select coalesce((select value from g.settings where what = p_what), p_else) $$;
+create function g.boss(me g.people) returns boolean language sql immutable set search_path = '' as $$ select me.id is not null and not me.gone and coalesce(me.role in ('founder', 'producer'), false) $$;
+
+-- ---------- room ----------
+-- How much is taken on each side, and how much there is. On R2, what is still on its way counts too.
+create function g.room(p_store text) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare used bigint := 0; lim numeric;
+begin
+  if p_store = 'r2' then
+    select coalesce(sum(size), 0) into used from g.files where store = 'r2' and (done_at is not null or at > now() - interval '7 days');
+    lim := (g.setting('room_r2_gb', '10')#>>'{}')::numeric;
+  else
+    -- Everything on the shelves, the live app's files too: they share one room.
+    if exists (select 1 from information_schema.columns where table_schema = 'storage' and table_name = 'objects' and column_name = 'metadata') then
+      execute $q$select coalesce(sum((metadata->>'size')::bigint), 0) from storage.objects$q$ into used;
+    else select coalesce(sum(size), 0) into used from g.files where store = 'shelf' and done_at is not null; end if;
+    lim := (g.setting('room_shelf_gb', '1')#>>'{}')::numeric;
+  end if;
+  return jsonb_build_object('used', used, 'all', (lim * 1073741824)::bigint);
+end
+$$;
+create function g.space() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not g.boss(g.me()) then raise exception 'not_you'; end if;
+  return jsonb_build_object('r2', g.room('r2'), 'shelf', g.room('shelf'),
+    'files', (select coalesce(jsonb_agg(jsonb_build_object('month', x.month, 'name', x.name, 'brand', x.brand, 'size', x.size, 'n', x.n) order by x.size desc), '[]') from (
+      select r.month_id as month, max(m.name) as name, max(b.name) as brand, sum(f.size) as size, count(*) as n from g.files f left join g.reels r on r.id = f.reel_id left join g.months m on m.id = r.month_id left join g.brands b on b.id = f.brand_id
+      where f.done_at is not null group by 1) x));
+end
+$$;
+
+-- ---------- who ----------
+create function g.may_put(me g.people, p_kind text, p_on uuid) returns boolean language plpgsql stable security definer set search_path = '' as $$
+declare r g.reels;
+begin
+  if me.id is null or me.gone or me.side <> 'gecko' then return false; end if;
+  if p_kind in ('preview', 'final', 'cover', 'still') then
+    select * into r from g.reels where id = p_on;
+    if r.id is null or r.gone or not g.sees(me, r.brand_id) then return false; end if;
+    return g.boss(me) or p_kind = 'still' or g.cuts_it(me, r);
+  end if;
+  return g.boss(me);
+end
+$$;
+-- 'yes', 'balance_first', or 'not_found'. What isn't yours and what doesn't exist get the same answer.
+create function g.file_right(me g.people, f g.files) returns text language plpgsql stable security definer set search_path = '' as $$
+declare r g.reels; inside text := '%' || f.id || '%';
+begin
+  if me.id is null or me.gone or f.id is null or f.gone or f.done_at is null then return 'not_found'; end if;
+  if g.boss(me) then return 'yes'; end if;
+  if f.reel_id is null then return case when me.side = 'gecko' and f.kind = 'photo' then 'yes' else 'not_found' end; end if;
+  select * into r from g.reels where id = f.reel_id;
+  if r.gone or not g.sees(me, r.brand_id) then return 'not_found'; end if;
+  if me.side = 'gecko' then return 'yes'; end if;
+  if f.kind = 'preview' and exists (select 1 from g.versions v where v.reel_id = r.id and v.what = 'cut' and v.given and v.content::text like inside) then return 'yes'; end if;
+  if f.kind in ('final', 'cover') and r.step in ('ready', 'live') and exists (select 1 from g.versions v where v.reel_id = r.id and v.what = 'final' and v.given and v.content::text like inside) then
+    return case when g.gate_open(r.month_id, 'files') then 'yes' else 'balance_first' end;
+  end if;
+  return 'not_found';
+end
+$$;
+
+-- ---------- a file goes up ----------
+-- Asked again with the same file, by the same person: the same upload, with the parts that have landed.
+create function g.file_start(p_id uuid, p_kind text, p_on uuid, p_store text, p_data jsonb) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare me g.people := g.me(); f g.files; r g.reels; sz bigint; room jsonb; nm text; ty text;
+begin
+  if me.id is null then raise exception 'sign_in'; end if;
+  if p_id is null or p_on is null or jsonb_typeof(p_data) is distinct from 'object' or coalesce(p_store, '') not in ('r2', 'shelf') then raise exception 'bad_call'; end if;
+  if not g.may_put(me, p_kind, p_on) then raise exception 'not_you'; end if;
+  nm := left(trim(regexp_replace(coalesce(p_data->>'name', ''), '[[:cntrl:]/\\]+', ' ', 'g')), 200); ty := lower(coalesce(p_data->>'type', ''));
+  begin sz := (p_data->>'size')::bigint; exception when others then raise exception 'bad_call'; end;
+  if nm = '' or coalesce(sz, 0) <= 0 then raise exception 'bad_call'; end if;
+  if ty !~ '^[a-z0-9.+-]+/[a-z0-9.+-]+$' then ty := 'application/octet-stream'; end if;
+  if (p_kind = 'preview' and ty !~ '^(video/(mp4|quicktime|webm)|image/(jpeg|png|webp))$') or (p_kind in ('cover', 'photo', 'still') and ty !~ '^image/(jpeg|png|webp)$')
+    or (p_kind = 'receipt' and ty !~ '^(image/(jpeg|png|webp)|application/pdf)$') then raise exception 'wrong_kind'; end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('g.files', 12));
+  select * into f from g.files where id = p_id;
+  if f.id is not null and (f.by_id <> me.id or f.kind <> p_kind or f.on_id <> p_on) then raise exception 'bad_call'; end if;
+  if f.id is null then
+    select * into f from g.files x where x.by_id = me.id and x.kind = p_kind and x.on_id = p_on and x.name = nm and x.size = sz and x.mark = left(coalesce(p_data->>'mark', ''), 100) and x.store = p_store
+      and x.done_at is null and not x.gone and x.at > now() - interval '6 days' order by x.at desc limit 1;
+  end if;
+  if f.id is null then
+    if sz > (case p_store when 'r2' then 5368709120 else 52428800 end) then raise exception 'too_big'; end if;
+    room := g.room(p_store);
+    if (room->>'used')::bigint + sz > (room->>'all')::bigint then raise exception 'no_room'; end if;
+    if p_kind in ('preview', 'final', 'cover', 'still') then select * into r from g.reels where id = p_on; end if;
+    insert into g.files (id, kind, on_id, reel_id, brand_id, name, type, size, mark, store, key, by_id)
+      values (p_id, p_kind, p_on, r.id, r.brand_id, nm, ty, sz, left(coalesce(p_data->>'mark', ''), 100), p_store, case p_store when 'r2' then 'next/' else '' end || p_kind || '/' || p_id, me.id) returning * into f;
+  end if;
+  return jsonb_build_object('id', f.id, 'store', f.store, 'key', f.key, 'type', f.type, 'name', f.name, 'size', f.size, 'upload', f.upload, 'done', f.done_at is not null,
+    'parts', (select coalesce(jsonb_agg(p.n order by p.n), '[]') from g.file_parts p where p.file_id = f.id));
+end
+$$;
+create function g.my_file(p_id uuid) returns g.files language plpgsql security definer set search_path = '' as $$
+declare me g.people := g.me(); f g.files;
+begin
+  if me.id is null then raise exception 'sign_in'; end if;
+  select * into f from g.files where id = p_id and by_id = me.id and not gone for update;
+  if f.id is null then raise exception 'not_found'; end if;
+  return f;
+end
+$$;
+-- The worker writes down the upload it opened, and each part that landed. The first upload wins if two were opened at once.
+create function g.file_part(p_id uuid, p_data jsonb) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare f g.files := g.my_file(p_id);
+begin
+  if f.done_at is null then
+    if p_data ? 'upload' then update g.files set upload = coalesce(upload, p_data->>'upload') where id = f.id returning * into f; end if;
+    if p_data ? 'n' then
+      insert into g.file_parts (file_id, n, etag) values (f.id, (p_data->>'n')::int, p_data->>'etag') on conflict (file_id, n) do update set etag = excluded.etag;
+    end if;
+  end if;
+  return jsonb_build_object('id', f.id, 'store', f.store, 'key', f.key, 'size', f.size, 'upload', f.upload, 'done', f.done_at is not null,
+    'parts', (select coalesce(jsonb_agg(jsonb_build_object('partNumber', p.n, 'etag', p.etag) order by p.n), '[]') from g.file_parts p where p.file_id = f.id));
+end
+$$;
+create function g.file_done(p_id uuid) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare f g.files := g.my_file(p_id); here boolean := true;
+begin
+  if f.done_at is null then
+    -- On the shelf, it has to be there before anybody is told that it is.
+    if f.store = 'shelf' and exists (select 1 from information_schema.tables where table_schema = 'storage' and table_name = 'objects') then
+      execute 'select exists (select 1 from storage.objects where bucket_id = $1 and name = $2)' into here using 'files', f.key;
+    end if;
+    if not here then raise exception 'not_now'; end if;
+    update g.files set done_at = clock_timestamp() where id = f.id;
+  end if;
+  return jsonb_build_object('id', f.id, 'name', f.name, 'size', f.size, 'type', f.type);
+end
+$$;
+
+-- ---------- a file is opened ----------
+create function g.file_open(p_id uuid) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare me g.people := g.me(); f g.files; x text;
+begin
+  if me.id is null then raise exception 'sign_in'; end if;
+  select * into f from g.files where id = p_id; x := g.file_right(me, f);
+  if x <> 'yes' then raise exception '%', x; end if;
+  return jsonb_build_object('store', f.store, 'key', f.key, 'name', f.name, 'type', f.type, 'size', f.size);
+end
+$$;
+-- For the shelf: may this person put, or read, what is kept under this name?
+create function g.may_shelf(p_name text, p_put boolean) returns boolean language plpgsql stable security definer set search_path = '' as $$
+declare me g.people := g.me(); f g.files;
+begin
+  select * into f from g.files where key = p_name and store = 'shelf';
+  if f.id is null or me.id is null then return false; end if;
+  return case when p_put then f.by_id = me.id and f.done_at is null and not f.gone and g.may_put(me, f.kind, f.on_id) else g.file_right(me, f) = 'yes' end;
+end
+$$;
+
+-- ---------- the presses that carry files ----------
+-- A file named in a press has to be this reel's, and all there. What is written down about it comes from here, never from the press.
+create function g.reel_file(p_reel uuid, p_id text, p_kinds text[]) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare f g.files;
+begin
+  begin select * into f from g.files where id = p_id::uuid; exception when invalid_text_representation then raise exception 'needs_files'; end;
+  if f.id is null or f.reel_id is distinct from p_reel or f.done_at is null or f.gone or not f.kind = any (p_kinds) then raise exception 'needs_files'; end if;
+  return jsonb_build_object('id', f.id, 'name', f.name, 'size', f.size, 'type', f.type);
+end
+$$;
+create function g.final_content(p_reel uuid, c jsonb) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare fs jsonb := '[]'; x jsonb; link text := trim(coalesce(c->>'link', ''));
+begin
+  if jsonb_typeof(c) is distinct from 'object' then raise exception 'needs_content'; end if;
+  if jsonb_typeof(c->'files') = 'array' then for x in select e from jsonb_array_elements(c->'files') e loop fs := fs || g.reel_file(p_reel, coalesce(x->>'id', x#>>'{}'), array['final']); end loop; end if;
+  if link <> '' and link !~ '^https://[^\s]+\.[^\s]+$' then raise exception 'bad_call'; end if;
+  if jsonb_array_length(fs) = 0 and link = '' then raise exception 'needs_content'; end if;
+  return jsonb_strip_nulls(jsonb_build_object('link', nullif(link, ''), 'files', case when jsonb_array_length(fs) > 0 then fs end, 'caption', nullif(left(trim(coalesce(c->>'caption', '')), 4000), ''),
+    'title', nullif(left(trim(coalesce(c->>'title', '')), 200), ''), 'cover', case when c->>'cover' is not null then g.reel_file(p_reel, coalesce(c->'cover'->>'id', c->>'cover'), array['cover']) end));
+end
+$$;
+
+-- A version somebody watches: {file, seconds, changed}, with a second start of the same video in b, or the pictures of a
+-- carousel or a photo set, in their order: {files: [...], changed}.
+create function g.cut_content(p_reel uuid, c jsonb) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare fs jsonb := '[]'; x jsonb; one jsonb; b jsonb := '{}'; r_kind text;
+begin
+  if jsonb_typeof(c->'title') = 'string' then b := jsonb_build_object('title', left(c->>'title', 300)); end if;
+  if jsonb_typeof(c->'files') = 'array' then
+    select kind into r_kind from g.reels where id = p_reel;
+    if r_kind = 'reel' then raise exception 'wrong_kind'; end if;
+    if jsonb_array_length(c->'files') not between 1 and 60 then raise exception 'needs_files'; end if;
+    for x in select e from jsonb_array_elements(c->'files') e loop
+      one := g.reel_file(p_reel, coalesce(x->>'id', x#>>'{}'), array['preview']);
+      if one->>'type' not like 'image/%' then raise exception 'wrong_kind'; end if;
+      fs := fs || one;
+    end loop;
+    return jsonb_build_object('files', fs, 'changed', left(coalesce(c->>'changed', ''), 500)) || b;
+  end if;
+  -- A video from before this storage has another address. It was checked where it went up.
+  if c->>'file' like 'files/%' then perform g.reel_file(p_reel, substr(c->>'file', 7), array['preview']);
+  elsif coalesce(c->>'file', '') !~ '^(cuts|previews)/' then raise exception 'needs_files'; end if;
+  if jsonb_typeof(c->'b') = 'object' then
+    if coalesce(c->'b'->>'file', '') not like 'files/%' or c->'b'->>'file' = c->>'file' then raise exception 'needs_files'; end if;
+    perform g.reel_file(p_reel, substr(c->'b'->>'file', 7), array['preview']);
+    b := b || jsonb_build_object('b', jsonb_build_object('file', c->'b'->>'file', 'seconds', case when jsonb_typeof(c->'b'->'seconds') = 'number' then c->'b'->'seconds' end));
+  end if;
+  return jsonb_build_object('file', c->>'file', 'seconds', case when jsonb_typeof(c->'seconds') = 'number' then c->'seconds' end, 'changed', left(coalesce(c->>'changed', ''), 500)) || b;
+end
+$$;
+alter table g.tries drop constraint tries_content_check, add constraint tries_content_check check (jsonb_typeof(content) = 'object' and length(content::text) <= 40000);
+
+-- What was handed over can be handed over again: a file was missing, or the wrong one. The client keeps the latest.
+insert into g.rules (what, step, stand, who, needs, goes, then_stand, then_maker) values ('deliver', 'ready', 'sent', 'boss', '{files}', 'same', 'sent', 'gecko');
+
+alter function g.press(uuid, text, uuid, text, jsonb) rename to press_post;
+create function g.press(p_id uuid, p_what text, p_on uuid, p_seen text default null, p_data jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me g.people := g.me(); d jsonb := coalesce(p_data, '{}'); c jsonb; ours boolean := false; r g.reels; t g.tries; j g.events; nw jsonb;
+begin
+  c := case when jsonb_typeof(d->'content') = 'object' then d->'content' end;
+  if p_what in ('send', 'cut_try', 'deliver') and c is not null and me.side = 'gecko' and not exists (select 1 from g.events x where x.id = p_id) then
+    if p_what = 'deliver' then d := d || jsonb_build_object('content', g.final_content(p_on, c));
+    elsif c->>'file' like 'files/%' or c ? 'files' or c ? 'b' then c := g.cut_content(p_on, c); d := d || jsonb_build_object('content', c); ours := true; end if;
+  end if;
+  if p_what is distinct from 'cut_try' or not ours then return g.press_post(p_id, p_what, p_on, p_seen, d); end if;
+
+  -- cut_try, as before, with a file from here.
+  if me.id is null then raise exception 'sign_in'; end if;
+  if p_id is null or p_on is null then raise exception 'bad_call'; end if;
+  if me.side <> 'gecko' or me.gone then raise exception 'not_you'; end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_id::text, 0));
+  select * into j from g.events where id = p_id;
+  if found then if j.person_id <> me.id then raise exception 'bad_call'; end if; return j.now; end if;
+  select * into r from g.reels where id = p_on for update;
+  if r.id is null or r.gone or not g.sees(me, r.brand_id) then raise exception 'not_found'; end if;
+  if r.step <> 'edit' or r.stand = 'sent' then raise exception 'not_now'; end if;
+  if not g.cuts_it(me, r) then raise exception 'not_you'; end if;
+  insert into g.tries (id, reel_id, n, content, by_id) values (p_id, r.id, 1 + coalesce((select max(y.n) from g.tries y where y.reel_id = r.id), 0),
+    c, me.id) returning * into t;
+  update g.reels set cut_on = coalesce(cut_on, clock_timestamp()), editor_id = coalesce(editor_id, me.id) where id = r.id;
+  nw := jsonb_build_object('on', r.id, 'n', t.n);
+  insert into g.events (id, person_id, brand_id, month_id, reel_id, what, data, was, now) values (p_id, me.id, r.brand_id, r.month_id, r.id, p_what, d, '{}', nw);
+  perform g.ping(r.brand_id, array['gecko']);
+  return nw;
+end
+$$;
+
+revoke all on function g.setting(text, jsonb), g.boss(g.people), g.room(text), g.space(), g.may_put(g.people, text, uuid), g.file_right(g.people, g.files), g.file_start(uuid, text, uuid, text, jsonb), g.my_file(uuid), g.file_part(uuid, jsonb), g.file_done(uuid),
+  g.file_open(uuid), g.may_shelf(text, boolean), g.reel_file(uuid, text, text[]), g.final_content(uuid, jsonb), g.cut_content(uuid, jsonb), g.press(uuid, text, uuid, text, jsonb), g.press_post(uuid, text, uuid, text, jsonb) from public, authenticated, anon;
+grant execute on function g.press(uuid, text, uuid, text, jsonb) to authenticated;
+
+create function public.next_file_start(p_id uuid, p_kind text, p_on uuid, p_store text, p_data jsonb) returns jsonb language sql security definer set search_path = '' as $$ select g.file_start(p_id, p_kind, p_on, p_store, p_data) $$;
+create function public.next_file_part(p_id uuid, p_data jsonb) returns jsonb language sql security definer set search_path = '' as $$ select g.file_part(p_id, p_data) $$;
+create function public.next_file_done(p_id uuid) returns jsonb language sql security definer set search_path = '' as $$ select g.file_done(p_id) $$;
+create function public.next_file_open(p_id uuid) returns jsonb language sql stable security definer set search_path = '' as $$ select g.file_open(p_id) $$;
+create function public.next_may_shelf(p_name text, p_put boolean) returns boolean language sql stable security definer set search_path = '' as $$ select g.may_shelf(p_name, p_put) $$;
+create function public.next_space() returns jsonb language sql stable security definer set search_path = '' as $$ select g.space() $$;
+revoke all on function public.next_file_start(uuid, text, uuid, text, jsonb), public.next_file_part(uuid, jsonb), public.next_file_done(uuid), public.next_file_open(uuid), public.next_may_shelf(text, boolean), public.next_space() from public, anon, authenticated;
+grant execute on function public.next_file_start(uuid, text, uuid, text, jsonb), public.next_file_part(uuid, jsonb), public.next_file_done(uuid), public.next_file_open(uuid), public.next_may_shelf(text, boolean), public.next_space() to authenticated;
+
+-- The shelf for the time before R2. Private: an address is asked for each time, and stops after an hour.
+do $do$
+begin
+  if exists (select 1 from information_schema.tables where table_schema = 'storage' and table_name = 'buckets') then
+    insert into storage.buckets (id, name, public, file_size_limit) values ('files', 'files', false, 52428800) on conflict (id) do nothing;
+    execute $p$create policy next_files_insert on storage.objects for insert to authenticated with check (bucket_id = 'files' and public.next_may_shelf(name, true))$p$;
+    execute $p$create policy next_files_read on storage.objects for select to authenticated using (bucket_id = 'files' and public.next_may_shelf(name, false))$p$;
+  end if;
+end
+$do$;
+
+-- ==== 202612290013_next_review.sql ====
+-- The new Gecko app, post-production made whole.
+--
+-- 1. already: a reel that is filmed goes to the edit, wherever its script stands. Nobody has to have said yes to its words.
+-- 2. A client sees a reel once a video of it was given, even if its words never were. Its name is the one it was given with.
+-- 3. Every version can be read, not only the last: two of them stand side by side.
+-- 4. Two starts (A and B) of one video, and the pictures of a carousel or a photo set: part of a version since the files came.
+--    A note stands on a file by that file's id, kept where a line's id would be.
+
+create or replace function g.reels_for(me g.people, p_month uuid) returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'kind', r.kind, 'since', r.since, 'step', r.step, 'stand', r.stand, 'turn', g.turn(r), 'scope', r.scope,
+      'title', coalesce(case when me.side = g.pen(r) then (select l.text from g.lines l where l.reel_id = r.id and l.kind = 'title') else coalesce(x.title, y.title) end, ''))
+    order by r.pos, r.id), '[]')
+  from g.reels r
+  left join lateral (select (select e->>'text' from jsonb_array_elements(v.content) e where e->>'kind' = 'title' limit 1) title
+    from g.versions v where v.reel_id = r.id and v.what = 'words' and v.given order by v.v desc limit 1) x on true
+  left join lateral (select coalesce(v.content->>'title', '') title from g.versions v where v.reel_id = r.id and v.what = 'cut' and v.given order by v.v desc limit 1) y on true
+  where r.month_id = p_month and not r.gone and (me.side = 'gecko' or x.title is not null or y.title is not null or g.pen(r) = me.side)
+$$;
+
+create or replace function g.cut_for(me g.people, r g.reels) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare cuts jsonb; f g.versions; final jsonb;
+begin
+  select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('b', v.content->'b', 'files', v.content->'files')) || jsonb_build_object('v', v.v, 'at', v.at, 'given', v.given, 'file', v.content->>'file',
+      'seconds', v.content->'seconds', 'changed', coalesce(v.content->>'changed', '')) order by v.v desc), '[]') into cuts
+    from g.versions v where v.reel_id = r.id and v.what = 'cut' and (me.side = 'gecko' or v.given);
+  if r.step in ('ready', 'live') then
+    select * into f from g.versions v where v.reel_id = r.id and v.what = 'final' and v.given order by v.v desc limit 1;
+    if f.v is not null then
+      -- Before the balance, a client knows the files are there, and not where.
+      final := case when me.side = 'gecko' or g.gate_open(r.month_id, 'files') then f.content else '{"locked": true}'::jsonb end;
+    end if;
+  end if;
+  return jsonb_build_object('cut', cuts->0, 'cuts', cuts, 'final', final,
+    'notes', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'v', i.v, 'spot', i.spot, 'on', i.line_id, 'text', i.text, 'state', i.state, 'who', p.name, 'mine', p.id = me.id, 'at', i.at) order by i.v desc, i.line_id nulls first, i.spot nulls first, i.at, i.id), '[]')
+      from g.items i join g.people p on p.id = i.by_id where i.reel_id = r.id and i.what = 'cut' and i.state <> 'withdrawn'));
+end
+$$;
+
+alter function g.press(uuid, text, uuid, text, jsonb) rename to press_files;
+create function g.press(p_id uuid, p_what text, p_on uuid, p_seen text default null, p_data jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me g.people := g.me(); d jsonb := coalesce(p_data, '{}'); r g.reels; j g.events; was jsonb; nw jsonb;
+begin
+  if p_what is distinct from 'already' then
+    -- The last thing that happened to a video may be a plan or a try. That isn't a step to take back.
+    if p_what = 'undo' and (select x.was ? 'step' from g.events x where x.reel_id = p_on and not x.undone order by x.n desc limit 1) is false then raise exception 'nothing_to_undo'; end if;
+    -- A video whose words were never given goes to the client with its name, as it is today.
+    if p_what = 'send' and jsonb_typeof(d->'content') = 'object' and me.side = 'gecko' and exists (select 1 from g.reels x where x.id = p_on and x.step = 'edit' and g.sees(me, x.brand_id))
+      and not exists (select 1 from g.versions v where v.reel_id = p_on and v.what = 'words' and v.given) then
+      d := d || jsonb_build_object('content', d->'content' || jsonb_build_object('title', coalesce((select l.text from g.lines l where l.reel_id = p_on and l.kind = 'title'), '')));
+    end if;
+    return g.press_files(p_id, p_what, p_on, p_seen, d);
+  end if;
+  if me.id is null then raise exception 'sign_in'; end if;
+  if p_id is null or p_on is null or jsonb_typeof(d) <> 'object' then raise exception 'bad_call'; end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_id::text, 0));
+  select * into j from g.events where id = p_id;
+  if found then if j.person_id <> me.id then raise exception 'bad_call'; end if; return j.now; end if;
+  select * into r from g.reels where id = p_on for update;
+  if r.id is null or not g.sees(me, r.brand_id) then raise exception 'not_found'; end if;
+  if not g.boss(me) then raise exception 'not_you'; end if;
+  if r.gone or r.step not in ('idea', 'script', 'shoot') then raise exception 'not_now'; end if;
+  was := g.core(r);
+  -- The yes its words had, if they had one, stays with it. What they were still reading stays theirs to read.
+  update g.reels set step = 'edit', stand = 'making', maker = 'gecko', on_table = null, scope = null, if_done = false, with_id = editor_id, since = clock_timestamp() where id = r.id returning * into r;
+  nw := g.core(r);
+  insert into g.events (id, person_id, brand_id, month_id, reel_id, what, data, was, now) values (p_id, me.id, r.brand_id, r.month_id, r.id, p_what, d, was, nw);
+  return nw;
+end
+$$;
+
+revoke all on function g.reels_for(g.people, uuid), g.cut_for(g.people, g.reels), g.press(uuid, text, uuid, text, jsonb), g.press_files(uuid, text, uuid, text, jsonb) from public, authenticated, anon;
+grant execute on function g.press(uuid, text, uuid, text, jsonb) to authenticated;
+
+-- ==== 202612290014_next_days.sql ====
+-- The new Gecko app, shoots: one day, several brands and their reels, from the plan to the wrap.
+--
+-- 1. The shot list is not kept anywhere: it is read off the scripts. What is kept is what somebody did with it: the order they
+--    want, "Got it", "Again", a note for the edit. A shot is a line of a script, a reel without lines, or a shot added to the day.
+-- 2. A phone without signal sends its presses later, in their order, each with the hour it was made. Two phones on the same
+--    shot: the later press counts. Nothing pressed on set is refused because the plan changed meanwhile.
+-- 3. The date a client reads stays where it was (g.shoots, on their month). Planning a day tells nobody anything.
+-- 4. The crew opens one day by its link, until two days after it, without phones (but the ones to call) and without money.
+-- The press learns day, day_reels, day_thing, day_drop, day_link, day_state, shot and shot_note.
+
+create table g.days (
+  id uuid primary key, title text not null default '' check (length(title) <= 120), day date not null, at time, until time,
+  place text not null default '' check (length(place) <= 200), address text not null default '' check (length(address) <= 400),
+  map text not null default '' check (length(map) <= 1000 and (map = '' or map ~ '^https://[^\s"<>]+$')), note text not null default '' check (length(note) <= 4000),
+  sort text not null default 'script' check (sort in ('script', 'place', 'own')), own jsonb not null default '[]' check (jsonb_typeof(own) = 'array' and length(own::text) <= 40000),
+  split text not null default 'even' check (split in ('even', 'reels')), state text not null default 'plan' check (state in ('plan', 'on', 'wrapped')), began timestamptz, wrapped timestamptz,
+  code text unique check (code ~ '^[a-z0-9]{20,40}$'), by_id uuid not null references g.people(id), made_at timestamptz not null default clock_timestamp(), gone boolean not null default false
+);
+create index on g.days (day) where not gone;
+create table g.day_reels (day_id uuid not null references g.days(id), reel_id uuid not null references g.reels(id), pos int not null, gone boolean not null default false, primary key (day_id, reel_id));
+create index on g.day_reels (reel_id);
+create table g.day_things (
+  id uuid primary key, day_id uuid not null references g.days(id), kind text not null check (kind in ('who', 'slot', 'gear', 'bring', 'shot', 'cost')), brand_id uuid references g.brands(id),
+  data jsonb not null, pos double precision not null default 0, gone boolean not null default false, made_at timestamptz not null default clock_timestamp()
+);
+create index on g.day_things (day_id);
+create table g.day_shots (day_id uuid not null references g.days(id), shot_id uuid not null, reel_id uuid references g.reels(id), state text not null default '' check (state in ('', 'got', 'again')), takes int not null default 0,
+  at timestamptz not null, by_id uuid not null references g.people(id), primary key (day_id, shot_id));
+create table g.day_notes (id uuid primary key, day_id uuid not null references g.days(id), shot_id uuid not null, reel_id uuid references g.reels(id), text text not null check (length(trim(text)) between 1 and 2000),
+  at timestamptz not null, by_id uuid not null references g.people(id), gone boolean not null default false);
+create index on g.day_notes (day_id); create index on g.day_notes (reel_id) where not gone;
+create table g.day_log (id uuid primary key, n bigint generated always as identity, at timestamptz not null default clock_timestamp(), day_id uuid not null references g.days(id), person_id uuid not null references g.people(id),
+  what text not null, target text not null, was jsonb, now jsonb, undone boolean not null default false);
+create index on g.day_log (day_id, target, n);
+do $do$ declare t text; begin
+  foreach t in array array['days', 'day_reels', 'day_things', 'day_shots', 'day_notes', 'day_log'] loop
+    execute format('alter table g.%I enable row level security', t); execute format('revoke all on table g.%I from public, authenticated, anon', t);
+  end loop;
+end $do$;
+
+-- ---------- reading ----------
+create function g.day_brands(p_day uuid) returns uuid[] language sql stable security definer set search_path = '' as $$
+  select coalesce(array_agg(b order by first), '{}') from (select r.brand_id b, min(x.pos) first from g.day_reels x join g.reels r on r.id = x.reel_id where x.day_id = p_day and not x.gone and not r.gone group by 1) z
+$$;
+create function g.day_row(d g.days) returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('id', d.id, 'title', d.title, 'day', d.day, 'at', to_char(d.at, 'HH24:MI'), 'until', to_char(d.until, 'HH24:MI'), 'place', d.place, 'state', d.state, 'brands', to_jsonb(g.day_brands(d.id)),
+    'reels', (select count(*) from g.day_reels x join g.reels r on r.id = x.reel_id where x.day_id = d.id and not x.gone and not r.gone))
+$$;
+-- The reels of a day with the lines a shot list is made of. Notes on a script stay in the office.
+create function g.day_script(p_day uuid, p_crew boolean) returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'brand', r.brand_id, 'kind', r.kind,
+      'title', coalesce((select l.text from g.lines l where l.reel_id = r.id and l.kind = 'title' limit 1), ''),
+      'lines', (select coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'kind', l.kind, 'text', l.text, 'pos', l.pos, 'rev', l.rev, 'about', case when p_crew then l.about - 'alts' - 'aloud' else l.about end) order by l.pos, l.id), '[]')
+        from g.lines l where l.reel_id = r.id and not l.gone and l.kind not in ('note', 'caption')))
+      || case when p_crew then '{}'::jsonb else jsonb_build_object('month', r.month_id, 'step', r.step, 'stand', r.stand, 'since', r.since, 'turn', g.turn(r), 'scope', r.scope, 'code', r.code) end order by x.pos, r.id), '[]')
+  from g.day_reels x join g.reels r on r.id = x.reel_id join g.months m on m.id = r.month_id where x.day_id = p_day and not x.gone and not r.gone and not m.gone
+$$;
+create function g.day(p_day uuid) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare me g.people := g.me(); d g.days;
+begin
+  if me.id is null then raise exception 'sign_in'; end if;
+  if not g.boss(me) then raise exception 'not_you'; end if;
+  select * into d from g.days where id = p_day and not gone;
+  if d.id is null then raise exception 'not_found'; end if;
+  return g.day_row(d) || jsonb_build_object('today', g.today(), 'address', d.address, 'map', d.map, 'note', d.note, 'sort', d.sort, 'own', d.own, 'split', d.split, 'began', d.began, 'wrapped', d.wrapped, 'code', d.code,
+    'script', g.day_script(d.id, false),
+    'things', (select coalesce(jsonb_agg(t.data || jsonb_build_object('id', t.id, 'kind', t.kind, 'brand', t.brand_id, 'pos', t.pos) order by t.pos, t.made_at, t.id), '[]') from g.day_things t where t.day_id = d.id and not t.gone),
+    'marks', (select coalesce(jsonb_agg(jsonb_build_object('shot', s.shot_id, 'state', s.state, 'takes', s.takes, 'at', s.at, 'who', p.name) order by s.at, s.shot_id), '[]') from g.day_shots s join g.people p on p.id = s.by_id where s.day_id = d.id),
+    'notes', (select coalesce(jsonb_agg(jsonb_build_object('id', n.id, 'shot', n.shot_id, 'text', n.text, 'at', n.at, 'who', p.name) order by n.at, n.id), '[]') from g.day_notes n join g.people p on p.id = n.by_id where n.day_id = d.id and not n.gone),
+    -- How long the last five wrapped days really took, for the next guess.
+    'past', (select jsonb_build_object('days', count(*), 'shots', coalesce(sum(z.shots), 0), 'minutes', coalesce(round(sum(z.minutes)), 0)) from (
+      select extract(epoch from y.wrapped - y.began) / 60 minutes, (select count(*) from g.day_shots s where s.day_id = y.id and s.state = 'got') shots
+      from g.days y where y.state = 'wrapped' and not y.gone and y.id <> d.id and y.wrapped - y.began between interval '1 hour' and interval '18 hours' order by y.day desc limit 5) z where z.shots > 0),
+    -- What each client reads about their shoot today, and whether their deposit is in.
+    'told', (select coalesce(jsonb_agg(jsonb_build_object('month', m.id, 'brand', m.brand_id, 'name', m.name, 'shoot', g.shoot_of(m.id), 'open', g.gate_open(m.id, 'shoot')) order by m.at), '[]')
+      from g.months m where not m.gone and m.id in (select r.month_id from g.day_reels x join g.reels r on r.id = x.reel_id where x.day_id = d.id and not x.gone and not r.gone)));
+end
+$$;
+create function g.crew_day(p_code text) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare d g.days;
+begin
+  if p_code is null or p_code !~ '^[a-z0-9]{20,40}$' then return null; end if;
+  select * into d from g.days where code = p_code and not gone and day >= g.today() - 2;
+  if d.id is null then return null; end if;
+  return (g.day_row(d) - 'id' - 'brands' - 'reels') || jsonb_build_object('today', g.today(), 'address', d.address, 'map', d.map, 'note', d.note, 'sort', d.sort, 'own', d.own, 'script', g.day_script(d.id, true),
+    'brands', (select coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'name', b.name) order by lower(b.name)), '[]') from g.brands b where b.id = any(g.day_brands(d.id)) or b.id in (select t.brand_id from g.day_things t where t.day_id = d.id and not t.gone and t.kind <> 'cost')),
+    'things', (select coalesce(jsonb_agg((case when t.kind = 'who' and (t.data->>'show')::boolean is not true then t.data - 'phone' else t.data end) - 'book' || jsonb_build_object('id', t.id, 'kind', t.kind, 'brand', t.brand_id, 'pos', t.pos) order by t.pos, t.made_at, t.id), '[]')
+      from g.day_things t where t.day_id = d.id and not t.gone and t.kind <> 'cost'),
+    'marks', (select coalesce(jsonb_agg(jsonb_build_object('shot', s.shot_id, 'state', s.state, 'takes', s.takes, 'at', s.at) order by s.at, s.shot_id), '[]') from g.day_shots s where s.day_id = d.id));
+end
+$$;
+
+alter function g.home() rename to home_today;
+create function g.home() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare x jsonb := g.home_today();
+begin
+  if not g.boss(g.me()) then return x; end if;
+  return x || jsonb_build_object('days', (select coalesce(jsonb_agg(g.day_row(d) order by d.day desc, d.at desc nulls last, d.id), '[]') from (select * from g.days where not gone order by day desc limit 80) d));
+end
+$$;
+-- A day with its own page stands on the calendar once. The date a client was given is behind it, when it is the same one.
+alter function g.calendar(date, date) rename to calendar_cuts;
+create function g.calendar(p_from date, p_to date) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare x jsonb := g.calendar_cuts(p_from, p_to);
+begin
+  if not g.boss(g.me()) then return x; end if;
+  return x || jsonb_build_object(
+    'days', (select coalesce(jsonb_agg(g.day_row(d) order by d.day, d.at nulls first, d.id), '[]') from g.days d where not d.gone and d.day between p_from and p_to),
+    'shoots', (select coalesce(jsonb_agg(s order by o), '[]') from jsonb_array_elements(x->'shoots') with ordinality y(s, o)
+      where not exists (select 1 from g.days d join g.day_reels z on z.day_id = d.id and not z.gone join g.reels r on r.id = z.reel_id where not d.gone and not r.gone and d.day = (s->>'day')::date and r.month_id = (s->>'month')::uuid)));
+end
+$$;
+-- What was said on set about a reel, for whoever cuts it.
+alter function g.cut_for(g.people, g.reels) rename to cut_versions;
+create function g.cut_for(me g.people, r g.reels) returns jsonb language sql stable security definer set search_path = '' as $$
+  select g.cut_versions(me, r) || case when me.side = 'gecko' then jsonb_build_object('set', (select coalesce(jsonb_agg(jsonb_build_object('id', n.id, 'text', n.text, 'who', p.name, 'at', n.at, 'about', coalesce((select l.text from g.lines l where l.id = n.shot_id), '')) order by n.at, n.id), '[]')
+    from g.day_notes n join g.people p on p.id = n.by_id where n.reel_id = r.id and not n.gone)) else '{}'::jsonb end
+$$;
+
+-- ---------- changing ----------
+-- What may stand in a thing of a day, and nothing else.
+create function g.day_thing(p_kind text, d jsonb) returns jsonb language plpgsql stable set search_path = '' as $$
+declare x jsonb; k text;
+  say text := trim(coalesce(d->>'text', ''));
+begin
+  foreach k in array array['name', 'role', 'phone', 'text', 'where', 'label'] loop if length(coalesce(d->>k, '')) > 500 then raise exception 'bad_call'; end if; end loop;
+  if p_kind = 'who' then
+    if trim(coalesce(d->>'name', '')) = '' then raise exception 'needs_words'; end if;
+    x := jsonb_build_object('name', trim(d->>'name'), 'role', trim(coalesce(d->>'role', '')), 'phone', trim(coalesce(d->>'phone', '')), 'at', to_char(nullif(d->>'at', '')::time, 'HH24:MI'), 'show', coalesce((d->>'show')::boolean, false))
+      -- Who it is in the studio's own book, so that day is a busy one there.
+      || jsonb_strip_nulls(jsonb_build_object('book', nullif(d->>'book', '')::uuid));
+  elsif p_kind = 'slot' then
+    x := jsonb_build_object('at', to_char((d->>'at')::time, 'HH24:MI'), 'text', say);
+    if x->>'at' is null then raise exception 'bad_call'; end if;
+  elsif p_kind = 'cost' then
+    if trim(coalesce(d->>'label', '')) = '' then raise exception 'needs_words'; end if;
+    x := jsonb_build_object('label', trim(d->>'label'), 'amount', round((d->>'amount')::numeric, 3));
+    if coalesce((x->>'amount')::numeric, -1) not between 0 and 1000000 then raise exception 'bad_call'; end if;
+  else
+    if say = '' then raise exception 'needs_words'; end if;
+    x := jsonb_build_object('text', say);
+    if p_kind = 'shot' then
+      if coalesce(d->>'what', '') not in ('broll', 'photo') then raise exception 'bad_call'; end if;
+      x := x || jsonb_strip_nulls(jsonb_build_object('what', d->>'what', 'where', nullif(trim(coalesce(d->>'where', '')), ''), 'light', left(nullif(d->>'light', ''), 40), 'lens', (d->>'lens')::int, 'nice', case when (d->>'nice')::boolean then true end));
+    else x := x || jsonb_build_object('ok', coalesce((d->>'ok')::boolean, false)); end if;
+  end if;
+  return x;
+end
+$$;
+
+alter function g.press(uuid, text, uuid, text, jsonb) rename to press_review;
+create function g.press(p_id uuid, p_what text, p_on uuid, p_seen text default null, p_data jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me g.people := g.me(); d jsonb := coalesce(p_data, '{}'); e g.day_log; old g.day_log; x g.days; t g.day_things; s g.day_shots; m g.day_notes; r g.reels; j g.events;
+  was jsonb; nw jsonb; goal text; shot uuid; reel uuid; made timestamptz; list jsonb := '[]'; b uuid; i int; brands uuid[];
+begin
+  if p_what = 'undo' then select * into old from g.day_log where id = p_on; end if;
+  if p_what is null or (p_what not in ('day', 'day_reels', 'day_thing', 'day_drop', 'day_link', 'day_state', 'shot', 'shot_note') and old.id is null) then return g.press_review(p_id, p_what, p_on, p_seen, p_data); end if;
+  if me.id is null then raise exception 'sign_in'; end if;
+  if p_id is null or p_on is null or jsonb_typeof(d) <> 'object' then raise exception 'bad_call'; end if;
+  if not g.boss(me) then raise exception 'not_you'; end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_id::text, 0));
+  select * into e from g.day_log where id = p_id;
+  if found then if e.person_id <> me.id then raise exception 'bad_call'; end if; return e.now; end if;
+  if exists (select 1 from g.events y where y.id = p_id) or exists (select 1 from g.date_log y where y.id = p_id) then raise exception 'bad_call'; end if;
+  -- One at a time on the same day.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(coalesce(old.day_id, p_on)::text, 1));
+  select * into x from g.days where id = coalesce(old.day_id, p_on) for update;
+  if old.id is null and ((x.id is null and p_what <> 'day') or x.gone) then raise exception 'not_found'; end if;
+  brands := g.day_brands(x.id);
+
+  begin
+    made := least(coalesce((d->>'at_time')::timestamptz, clock_timestamp()), clock_timestamp());
+    if p_what = 'day' then
+      goal := 'day'; if x.id is not null then was := to_jsonb(x); end if;
+      if d->>'day' !~ '^\d{4}-\d\d-\d\d$' then raise exception 'bad_call'; end if;  -- a date can also read "tomorrow", and ours are days
+      if x.id is null then insert into g.days (id, day, by_id) values (p_on, (d->>'day')::date, me.id) returning * into x; end if;
+      update g.days y set title = case when d ? 'title' then trim(coalesce(d->>'title', '')) else y.title end, day = coalesce((d->>'day')::date, y.day),
+        at = case when d ? 'at' then nullif(d->>'at', '')::time else y.at end, until = case when d ? 'until' then nullif(d->>'until', '')::time else y.until end,
+        place = case when d ? 'place' then trim(coalesce(d->>'place', '')) else y.place end, address = case when d ? 'address' then trim(coalesce(d->>'address', '')) else y.address end,
+        map = case when d ? 'map' then trim(coalesce(d->>'map', '')) else y.map end, note = case when d ? 'note' then trim(coalesce(d->>'note', '')) else y.note end,
+        sort = coalesce(d->>'sort', y.sort), own = coalesce(d->'own', y.own), split = coalesce(d->>'split', y.split) where y.id = x.id returning * into x;
+      nw := g.day_row(x);
+    elsif p_what = 'day_reels' then
+      goal := 'reels';
+      if jsonb_typeof(d->'reels') is distinct from 'array' or jsonb_array_length(d->'reels') > 100 then raise exception 'bad_call'; end if;
+      select coalesce(jsonb_agg(z.reel_id order by z.pos), '[]') into was from g.day_reels z where z.day_id = x.id and not z.gone;
+      if exists (select 1 from jsonb_array_elements_text(d->'reels') y(id) where not exists (select 1 from g.reels q where q.id = y.id::uuid and not q.gone and q.kind <> 'carousel' and g.sees(me, q.brand_id))) then raise exception 'not_found'; end if;
+      perform g.put_day_reels(x.id, d->'reels'); nw := jsonb_build_object('reels', d->'reels');
+    elsif p_what = 'day_thing' then
+      select * into t from g.day_things where id = (d->>'id')::uuid;
+      goal := 'thing ' || coalesce(d->>'id', ''); if t.id is not null then was := to_jsonb(t); end if;
+      if d->>'id' is null or (t.id is not null and (t.day_id <> x.id or t.kind is distinct from d->>'kind')) then raise exception 'bad_call'; end if;
+      b := nullif(d->>'brand', '')::uuid;
+      if b is not null and not exists (select 1 from g.brands y where y.id = b and not y.gone and g.sees(me, y.id)) then raise exception 'not_found'; end if;
+      if (d->>'gone')::boolean then
+        if t.id is null then raise exception 'not_found'; end if;
+        update g.day_things set gone = true where id = t.id returning * into t;
+      else
+        insert into g.day_things as y (id, day_id, kind, brand_id, data, pos) values ((d->>'id')::uuid, x.id, d->>'kind', b, g.day_thing(d->>'kind', d), coalesce((d->>'pos')::double precision, 0))
+          on conflict (id) do update set brand_id = excluded.brand_id, data = excluded.data, pos = case when d ? 'pos' then excluded.pos else y.pos end, gone = false returning * into t;
+      end if;
+      nw := jsonb_build_object('thing', t.id);
+    elsif p_what = 'day_drop' then
+      goal := 'day'; was := to_jsonb(x); update g.days set gone = true where id = x.id returning * into x; nw := jsonb_build_object('dropped', x.id);
+    elsif p_what = 'day_link' then
+      goal := 'link'; was := jsonb_build_object('code', x.code);
+      begin update g.days set code = nullif(d->>'code', '') where id = x.id returning * into x; exception when unique_violation then raise exception 'bad_call'; end;
+      nw := jsonb_build_object('code', x.code);
+    elsif p_what = 'day_state' then
+      goal := 'state';
+      if d->>'state' = 'on' then
+        was := jsonb_build_object('state', x.state, 'began', x.began, 'wrapped', x.wrapped);
+        update g.days set state = 'on', began = coalesce(x.began, made), wrapped = null where id = x.id;
+      elsif d->>'state' = 'wrapped' then
+        -- What was filmed goes to the edit with the wrap. A reel that is there already, or is gone, is left as it is.
+        for r in select q.* from g.reels q where q.id in (select y::uuid from jsonb_array_elements_text(coalesce(d->'filmed', '[]')) y) and not q.gone and q.step in ('idea', 'script', 'shoot') and q.kind <> 'carousel' and g.sees(me, q.brand_id) order by q.id for update loop
+          insert into g.events (id, person_id, brand_id, month_id, reel_id, what, data, was, now) values (gen_random_uuid(), me.id, r.brand_id, r.month_id, r.id, case when r.step = 'shoot' then 'filmed' else 'already' end, jsonb_build_object('day', x.id), g.core(r),
+            g.film(r.id)) returning * into j;
+          list := list || jsonb_build_object('reel', r.id, 'n', j.n);
+        end loop;
+        was := jsonb_build_object('state', x.state, 'began', x.began, 'wrapped', x.wrapped, 'filmed', list);
+        update g.days set state = 'wrapped', began = coalesce(x.began, made), wrapped = made where id = x.id;
+      else raise exception 'bad_call'; end if;
+      nw := jsonb_build_object('state', d->>'state');
+    elsif p_what in ('shot', 'shot_note') then
+      shot := (d->>'shot')::uuid;
+      -- A line that was taken out, or a reel that moved to another day: it was filmed all the same.
+      select coalesce((select l.reel_id from g.lines l where l.id = shot), (select q.id from g.reels q where q.id = shot)) into reel;
+      if shot is null or (reel is null and not exists (select 1 from g.day_things y where y.id = shot and y.day_id = x.id and y.kind = 'shot')) then raise exception 'not_found'; end if;
+      if reel is not null and not exists (select 1 from g.reels q where q.id = reel and g.sees(me, q.brand_id)) then raise exception 'not_found'; end if;
+      if p_what = 'shot' then
+        goal := 'shot ' || shot; select * into s from g.day_shots where day_id = x.id and shot_id = shot;
+        if s.day_id is not null then was := to_jsonb(s); end if;
+        if coalesce(d->>'state', '?') not in ('', 'got', 'again') then raise exception 'bad_call'; end if;
+        if s.at is null or s.at <= made then
+          insert into g.day_shots as y (day_id, shot_id, reel_id, state, takes, at, by_id) values (x.id, shot, reel, d->>'state', case when d->>'state' = '' then 0 else 1 end, made, me.id)
+            -- Taken back, with what it was before: that many tries, not one more.
+            on conflict (day_id, shot_id) do update set state = excluded.state, takes = case when d ? 'takes' then least(greatest((d->>'takes')::int, 0), y.takes) else y.takes + excluded.takes end, at = excluded.at, by_id = excluded.by_id returning * into s;
+        elsif d->>'state' <> '' and not d ? 'takes' then update g.day_shots y set takes = y.takes + 1 where y.day_id = x.id and y.shot_id = shot returning * into s; end if;
+        nw := jsonb_build_object('shot', shot, 'state', s.state, 'takes', s.takes);
+        if x.state = 'plan' and s.state <> '' then update g.days set state = 'on', began = coalesce(began, made) where id = x.id; end if;
+      else
+        if (d->>'gone')::boolean then
+          goal := 'note ' || (d->>'id'); was := '{"gone": false}'; nw := jsonb_build_object('note', d->>'id');
+          update g.day_notes set gone = true where id = (d->>'id')::uuid and day_id = x.id and not gone;
+          if not found then raise exception 'not_found'; end if;
+        else
+        goal := 'note ' || p_id;
+        if trim(coalesce(d->>'text', '')) = '' then raise exception 'needs_words'; end if;
+        insert into g.day_notes (id, day_id, shot_id, reel_id, text, at, by_id) values (p_id, x.id, shot, reel, trim(d->>'text'), made, me.id); nw := jsonb_build_object('note', p_id);
+        end if;
+      end if;
+    else  -- undo: your own, within ten minutes, if nobody touched the same thing since
+      if old.person_id <> me.id or old.undone or old.what = 'undo' or old.at < clock_timestamp() - interval '10 minutes' or exists (select 1 from g.day_log y where y.day_id = old.day_id and y.target = old.target and y.n > old.n and not y.undone and y.what <> 'undo') then raise exception 'nothing_to_undo'; end if;
+      goal := old.target;
+      if old.what in ('day', 'day_drop') then
+        if old.was is null then update g.days set gone = true where id = x.id;
+        else update g.days y set (title, day, at, until, place, address, map, note, sort, own, split, gone) = (select z.title, z.day, z.at, z.until, z.place, z.address, z.map, z.note, z.sort, z.own, z.split, z.gone from jsonb_populate_record(null::g.days, old.was) z) where y.id = x.id; end if;
+      elsif old.what = 'day_reels' then perform g.put_day_reels(x.id, old.was);
+      elsif old.what = 'day_thing' then
+        if old.was is null then update g.day_things set gone = true where id = (old.now->>'thing')::uuid;
+        else update g.day_things y set (brand_id, data, pos, gone) = (select z.brand_id, z.data, z.pos, z.gone from jsonb_populate_record(null::g.day_things, old.was) z) where y.id = (old.now->>'thing')::uuid; end if;
+      elsif old.what = 'day_link' then update g.days set code = old.was->>'code' where id = x.id;
+      elsif old.what = 'day_state' then
+        for j in select y.* from jsonb_array_elements(coalesce(old.was->'filmed', '[]')) f join g.events y on y.n = (f->>'n')::bigint loop
+          if exists (select 1 from g.events y where y.reel_id = j.reel_id and y.n > j.n and not y.undone) then continue; end if;  -- somebody went on with that one
+          update g.events set undone = true where id = j.id;
+          update g.reels set step = j.was->>'step', stand = j.was->>'stand', maker = j.was->>'maker', on_table = (j.was->>'table')::int, scope = j.was->>'scope', if_done = (j.was->>'if_done')::boolean, ok = j.was->'ok',
+            rounds_used = (j.was->>'rounds')::int, with_id = (j.was->>'with')::uuid, since = clock_timestamp() where id = j.reel_id;
+          perform g.ping(j.brand_id, array['gecko', 'client']);
+        end loop;
+        update g.days set state = old.was->>'state', began = (old.was->>'began')::timestamptz, wrapped = (old.was->>'wrapped')::timestamptz where id = x.id;
+      elsif old.what = 'shot' then
+        shot := (old.now->>'shot')::uuid;
+        if old.was is null then update g.day_shots set state = '', takes = 0 where day_id = x.id and shot_id = shot;
+        else update g.day_shots y set (state, takes, at, by_id) = (select z.state, z.takes, z.at, z.by_id from jsonb_populate_record(null::g.day_shots, old.was) z) where y.day_id = x.id and y.shot_id = shot; end if;
+      elsif old.what = 'shot_note' then update g.day_notes set gone = old.was is null where id = (old.now->>'note')::uuid;
+      end if;
+      update g.day_log set undone = true where id = old.id; nw := jsonb_build_object('undone', old.id);
+    end if;
+  exception when check_violation or not_null_violation or invalid_text_representation or invalid_datetime_format or datetime_field_overflow or numeric_value_out_of_range then raise exception 'bad_call'; end;
+
+  insert into g.day_log (id, day_id, person_id, what, target, was, now) values (p_id, x.id, me.id, p_what, goal, was, nw);
+  for b in select distinct y from unnest(brands || g.day_brands(x.id)) y loop perform g.ping(b, array['gecko']); end loop;
+  perform g.ping_leads();
+  return nw;
+end
+$$;
+create function g.put_day_reels(p_day uuid, p_reels jsonb) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  update g.day_reels set gone = true where day_id = p_day;
+  insert into g.day_reels as y (day_id, reel_id, pos) select p_day, z.id::uuid, min(z.o)::int from jsonb_array_elements_text(p_reels) with ordinality z(id, o) group by 2 on conflict (day_id, reel_id) do update set pos = excluded.pos, gone = false;
+end
+$$;
+-- A reel is in the can: the same place "It's already filmed" puts it.
+create function g.film(p_reel uuid) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare r g.reels;
+begin
+  update g.reels set step = 'edit', stand = 'making', maker = 'gecko', on_table = null, scope = null, if_done = false, with_id = editor_id, since = clock_timestamp() where id = p_reel returning * into r;
+  return g.core(r);
+end
+$$;
+
+revoke all on function g.day_brands(uuid), g.day_row(g.days), g.day_script(uuid, boolean), g.day(uuid), g.crew_day(text), g.home(), g.home_today(), g.calendar(date, date), g.calendar_cuts(date, date), g.cut_for(g.people, g.reels), g.cut_versions(g.people, g.reels),
+  g.day_thing(text, jsonb), g.press(uuid, text, uuid, text, jsonb), g.press_review(uuid, text, uuid, text, jsonb), g.put_day_reels(uuid, jsonb), g.film(uuid) from public, authenticated, anon;
+grant execute on function g.press(uuid, text, uuid, text, jsonb), g.home() to authenticated;
+create function public.next_day(p_day uuid) returns jsonb language sql stable security definer set search_path = '' as $$ select g.day(p_day) $$;
+create function public.crew_day(p_code text) returns jsonb language sql stable security definer set search_path = '' as $$ select g.crew_day(p_code) $$;
+revoke all on function public.next_day(uuid), public.crew_day(text) from public, anon, authenticated;
+grant execute on function public.next_day(uuid) to authenticated;
+grant execute on function public.crew_day(text) to anon, authenticated;
+
+-- ==== 202612290015_next_book.sql ====
+-- The new Gecko app, what the studio keeps: people, places and gear first; money, papers with a number, tasks and results after.
+--
+-- 1. One table for all of it, because all of it behaves the same way: somebody at Gecko writes it down, changes a field, sets it
+--    aside, brings it back. What may stand in each kind is a list of fields (g.thing_spec), and nothing else gets in.
+-- 2. A press carries only the fields it changes, so two people on the same page don't write over each other. It can be taken
+--    back within ten minutes, field by field, and sent twice it counts once.
+-- 3. A client reads none of this. What they are asked about a person or a place is a question of its own (kind 'ask'): they see
+--    the photo, the name and Gecko's words, never the price, the phone or the notes.
+-- The press learns item, item_drop, item_back and ask_answer.
+
+create table g.things (
+  id uuid primary key, kind text not null, brand_id uuid references g.brands(id), month_id uuid references g.months(id), reel_id uuid references g.reels(id),
+  day date, data jsonb not null default '{}' check (jsonb_typeof(data) = 'object' and length(data::text) <= 200000),
+  by_id uuid not null references g.people(id), made_at timestamptz not null default clock_timestamp(), changed_at timestamptz not null default clock_timestamp(), gone boolean not null default false
+);
+create index on g.things (kind, day) where not gone; create index on g.things (month_id) where month_id is not null; create index on g.things (brand_id) where brand_id is not null;
+create table g.thing_log (id uuid primary key, n bigint generated always as identity, at timestamptz not null default clock_timestamp(), item_id uuid not null references g.things(id), person_id uuid not null references g.people(id),
+  what text not null, was jsonb not null, undone boolean not null default false);
+create index on g.thing_log (item_id, n);
+alter table g.things enable row level security; alter table g.thing_log enable row level security;
+revoke all on table g.things, g.thing_log from public, authenticated, anon;
+
+-- ---------- what may stand in a thing ----------
+-- t120: words, up to so many letters. n: a number. i: a whole one. b: yes or nothing. d: a day. h: an hour. u: an id. us: ids. ts: a list of
+-- words. link: https. photo: a small picture. days: from, to, why. lines: what a paper lists. costs: a name and an amount. one:a|b: one of these. some:a|b: any of these. urls: links. script: the lines of a format. A ! at the end: it has to be there.
+create function g.thing_spec(p_kind text) returns jsonb language sql immutable set search_path = '' as $$
+  select case p_kind
+    when 'person' then '{"name": "t120!", "is": "some:model|actor|ugc|voice|host|extra|crew", "gender": "one:woman|man|other", "age": "one:kid|teen|18|25|35|45|60", "speaks": "some:tunisian|french|english|arabic|italian|german|spanish", "craft": "some:camera|direct|edit|light|sound|makeup|hair|style|photo|design|motion|drone|assist|write", "height": "i250", "sizes": "t60", "reach": "i100000000", "rights": "t300", "works": "urls", "stand": "one:new|talking|ready|no", "pic": "link", "old": "ts", "role": "t120", "phone": "t60", "email": "t160", "ig": "t160", "link": "link", "city": "t80", "price": "n", "per": "one:hour|half|day|shoot|week|item", "rating": "i5", "tags": "ts", "note": "t4000", "photo": "photo", "photos": "us", "busy": "days"}'
+    when 'place' then '{"name": "t120!", "type": "one:studio|home|shop|cafe|restaurant|outdoor|office|rental|other", "has": "some:daylight|kitchen|white|green|makeup|parking|quiet|power|garden|sea|lift|wifi", "size": "t60", "hours": "t120", "rules": "t1000", "works": "urls", "stand": "one:new|talking|ready|no", "pic": "link", "old": "ts", "role": "t120", "phone": "t60", "contact": "t120", "ig": "t160", "link": "link", "map": "link", "city": "t80", "address": "t400", "price": "n", "per": "one:hour|half|day|shoot|week|item", "rating": "i5", "light": "t400", "tags": "ts", "note": "t4000", "photo": "photo", "photos": "us", "busy": "days"}'
+    when 'gear' then '{"name": "t120!", "house": "u", "pic": "link", "old": "ts", "role": "t120", "from": "t120", "phone": "t60", "link": "link", "count": "i10000", "price": "n", "per": "one:hour|half|day|shoot|week|item", "rating": "i5", "note": "t4000", "photo": "photo", "photos": "us"}'
+    when 'ask' then '{"who": "u!", "words": "t500", "state": "one:yes|no", "answer": "t1000", "by": "t120", "at": "t40"}'
+  end::jsonb
+$$;
+create function g.clean(d jsonb, spec jsonb) returns jsonb language plpgsql immutable set search_path = '' as $$
+declare x jsonb := '{}'; k text; t text; v jsonb; s text; y text; n numeric; must boolean; e jsonb; list jsonb;
+begin
+  for k, t in select key, value#>>'{}' from jsonb_each(spec) loop
+    must := right(t, 1) = '!'; t := rtrim(t, '!'); v := d->k; s := trim(coalesce(d->>k, ''));
+    if v is null or jsonb_typeof(v) = 'null' or s = '' then
+      if must then raise exception 'needs_words'; end if; continue;
+    end if;
+    if t ~ '^t\d+$' then
+      if jsonb_typeof(v) <> 'string' or length(s) > substr(t, 2)::int then raise exception 'bad_call'; end if; v := to_jsonb(s);
+    elsif t = 'n' then
+      n := round(s::numeric, 3); if n not between 0 and 100000000 then raise exception 'bad_call'; end if; v := to_jsonb(n);
+    elsif t ~ '^i\d+$' then
+      n := s::int; if n not between 0 and substr(t, 2)::int then raise exception 'bad_call'; end if; if n = 0 then continue; end if; v := to_jsonb(n::int);
+    elsif t = 'script' then
+      if jsonb_typeof(v) <> 'array' or jsonb_array_length(v) not between 1 and 200 or length(v::text) > 60000 or exists (select 1 from jsonb_array_elements(v) z where jsonb_typeof(z) <> 'object' or coalesce(z->>'kind', '') not in ('idea', 'hook', 'see', 'say', 'sound', 'screen', 'slide', 'caption') or jsonb_typeof(coalesce(z->'about', '{}')) <> 'object') then raise exception 'bad_call'; end if;
+    elsif t = 'b' then if not s::boolean then continue; end if; v := 'true';
+    elsif t = 'd' then if s !~ '^\d{4}-\d\d-\d\d$' then raise exception 'bad_call'; end if; v := to_jsonb(s::date);
+    elsif t = 'h' then v := to_jsonb(to_char(s::time, 'HH24:MI'));
+    elsif t = 'u' then v := to_jsonb(s::uuid);
+    elsif t = 'link' then if length(s) > 1000 or s !~ '^https://[^\s"<>]+$' then raise exception 'bad_call'; end if; v := to_jsonb(s);
+    elsif t = 'photo' then if length(s) > 60000 or s !~ '^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$' then raise exception 'bad_call'; end if; v := to_jsonb(s);
+    elsif t like 'one:%' then if not s = any (string_to_array(substr(t, 5), '|')) then raise exception 'bad_call'; end if; v := to_jsonb(s);
+    elsif t in ('us', 'ts', 'days', 'lines', 'costs', 'urls') or t like 'some:%' then
+      if jsonb_typeof(v) <> 'array' or jsonb_array_length(v) > 100 then raise exception 'bad_call'; end if;
+      list := '[]';
+      for e in select z from jsonb_array_elements(v) z loop
+        if t = 'us' then list := list || to_jsonb((e#>>'{}')::uuid);
+        elsif t like 'some:%' then y := e#>>'{}'; if not y = any (string_to_array(substr(t, 6), '|')) then raise exception 'bad_call'; end if; if not list @> to_jsonb(y) then list := list || to_jsonb(y); end if;
+        elsif t = 'urls' then y := trim(e#>>'{}'); if y !~ '^https://[^\s"<>]+$' or length(y) > 1000 then raise exception 'bad_call'; end if; list := list || to_jsonb(y);
+        elsif t = 'ts' then y := trim(e#>>'{}'); if length(y) > 500 then raise exception 'bad_call'; end if; if y <> '' then list := list || to_jsonb(y); end if;
+        elsif t in ('lines', 'costs') then
+          y := trim(coalesce(e->>'label', '')); if y = '' and coalesce(e->>'amount', e->>'unit', '') = '' then continue; end if;
+          if y = '' then raise exception 'needs_words'; end if;
+          if length(y) > 200 or length(coalesce(e->>'detail', '')) > 600 then raise exception 'bad_call'; end if;
+          n := round(coalesce(nullif(e->>(case t when 'lines' then 'unit' else 'amount' end), ''), '0')::numeric, 3); if abs(n) > 100000000 then raise exception 'bad_call'; end if;
+          if t = 'costs' then list := list || jsonb_build_object('label', y, 'amount', n);
+          else
+            if coalesce((e->>'qty')::numeric, 1) not between 0 and 100000 then raise exception 'bad_call'; end if;
+            list := list || jsonb_strip_nulls(jsonb_build_object('label', y, 'detail', nullif(trim(coalesce(e->>'detail', '')), ''), 'qty', round(coalesce((e->>'qty')::numeric, 1), 3), 'unit', n));
+          end if;
+        else
+          if e->>'from' is null or (e->>'from')::date > coalesce(e->>'to', e->>'from')::date or length(coalesce(e->>'why', '')) > 200 then raise exception 'bad_call'; end if;
+          list := list || jsonb_strip_nulls(jsonb_build_object('from', (e->>'from')::date, 'to', coalesce(e->>'to', e->>'from')::date, 'why', nullif(trim(coalesce(e->>'why', '')), '')));
+        end if;
+      end loop;
+      if jsonb_array_length(list) = 0 then continue; end if; v := list;
+    else raise exception 'bad_call'; end if;
+    x := x || jsonb_build_object(k, v);
+  end loop;
+  return x;
+end
+$$;
+
+-- ---------- reading ----------
+create function g.thing_row(i g.things) returns jsonb language sql stable security definer set search_path = '' as $$
+  select i.data || jsonb_build_object('id', i.id, 'kind', i.kind, 'brand', i.brand_id, 'month', i.month_id, 'reel', i.reel_id, 'day', i.day, 'made', i.made_at)
+$$;
+-- People, places and gear, with the days that are taken: the ones somebody wrote down, and the shoots they are on.
+create function g.list_book() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare me g.people := g.me();
+begin
+  if me.id is null then raise exception 'sign_in'; end if;
+  if not g.boss(me) then raise exception 'not_you'; end if;
+  return jsonb_build_object('what', 'book', 'today', g.today(),
+    'items', (select coalesce(jsonb_agg(g.thing_row(i) order by lower(i.data->>'name'), i.id), '[]') from g.things i where i.kind in ('person', 'place', 'gear') and not i.gone),
+    'shoots', (select coalesce(jsonb_agg(jsonb_build_object('who', t.data->>'book', 'day', d.day, 'shoot', d.id) order by d.day), '[]') from g.day_things t join g.days d on d.id = t.day_id
+      where t.kind = 'who' and t.data ? 'book' and not t.gone and not d.gone)
+      || (select coalesce(jsonb_agg(jsonb_build_object('who', i.id, 'day', d.day, 'shoot', d.id) order by d.day), '[]') from g.things i join g.days d on lower(d.place) = lower(i.data->>'name')
+      where i.kind = 'place' and not i.gone and not d.gone));
+end
+$$;
+-- The lists of the studio, one door for all of them. Each says itself who may read it.
+create function g.list(p_what text) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if p_what = 'book' then return g.list_book(); end if;
+  raise exception 'bad_call';
+end
+$$;
+-- What a client was asked about who and where. They read what is meant for them and nothing around it.
+create function g.asks_for(me g.people, p_month uuid) returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', a.id, 'who', i.id, 'kind', i.kind, 'name', i.data->>'name', 'role', i.data->>'role', 'photo', i.data->>'photo', 'photos', i.data->'photos',
+    'words', a.data->>'words', 'state', a.data->>'state', 'answer', a.data->>'answer', 'by', a.data->>'by', 'at', coalesce((a.data->>'at')::timestamptz, a.made_at))) order by a.data ? 'state', a.made_at, a.id), '[]')
+  from g.things a join g.things i on i.id = (a.data->>'who')::uuid where a.kind = 'ask' and not a.gone and a.month_id = p_month and (me.side = 'client' or g.boss(me))
+$$;
+alter function g.month(uuid) rename to month_shelf;
+create function g.month(p_month uuid) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare x jsonb := g.month_shelf(p_month);  -- asks who is there, and refuses
+begin
+  return x || jsonb_build_object('asks', g.asks_for(g.me(), p_month));
+end
+$$;
+alter function g.home() rename to home_days;
+create function g.home() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare x jsonb := g.home_days(); me g.people := g.me();
+begin
+  if me.id is null then return x; end if;
+  if me.side = 'client' or g.boss(me) then
+    -- What waits for a client, and for two days what they answered.
+    x := x || jsonb_build_object('asks', (select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'month', a.month_id, 'brand', a.brand_id, 'name', i.data->>'name', 'state', a.data->>'state', 'by', a.data->>'by', 'at', coalesce((a.data->>'at')::timestamptz, a.made_at)) order by a.made_at), '[]')
+      from g.things a join g.things i on i.id = (a.data->>'who')::uuid join g.months m on m.id = a.month_id
+      where a.kind = 'ask' and not a.gone and not m.gone and g.sees(me, a.brand_id) and (not a.data ? 'state' or (a.data->>'at')::timestamptz > now() - interval '2 days')));
+  end if;
+  if g.boss(me) then
+    x := x || jsonb_build_object('book', (select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', i.id, 'kind', i.kind, 'name', i.data->>'name', 'role', i.data->>'role')) order by lower(i.data->>'name'), i.id), '[]')
+      from g.things i where i.kind in ('person', 'place', 'gear') and not i.gone));
+  end if;
+  return x;
+end
+$$;
+-- A photo of somebody a client is asked about.
+alter function g.file_right(g.people, g.files) rename to file_right_reel;
+create function g.file_right(me g.people, f g.files) returns text language plpgsql stable security definer set search_path = '' as $$
+begin
+  if me.id is not null and not me.gone and me.side = 'client' and f.kind = 'photo' and f.done_at is not null and not f.gone
+    and exists (select 1 from g.things a where a.kind = 'ask' and not a.gone and a.data->>'who' = f.on_id::text and g.sees(me, a.brand_id)) then return 'yes'; end if;
+  return g.file_right_reel(me, f);
+end
+$$;
+
+-- ---------- changing ----------
+-- May this person write this? The founder and the producer may write everything there is so far.
+create function g.thing_may(me g.people, i g.things, p_what text, d jsonb) returns boolean language sql stable security definer set search_path = '' as $$ select g.boss(me) $$;
+-- What has to be true of a thing as a whole, once its fields are clean.
+create function g.thing_check(i g.things) returns void language plpgsql stable security definer set search_path = '' as $$
+begin
+  if i.kind = 'ask' and (i.month_id is null or not exists (select 1 from g.things y where y.id = (i.data->>'who')::uuid and y.kind in ('person', 'place'))) then raise exception 'not_found'; end if;
+  if i.data ? 'photos' and exists (select 1 from jsonb_array_elements_text(i.data->'photos') p where not exists (select 1 from g.files f where f.id = p::uuid and f.kind = 'photo' and f.on_id = i.id and f.done_at is not null and not f.gone)) then raise exception 'needs_files'; end if;
+end
+$$;
+-- Who hears about it, besides the screens of Gecko.
+create function g.thing_tell(i g.things) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if i.brand_id is not null then perform g.ping(i.brand_id, case when i.kind = 'ask' then array['gecko', 'client'] else array['gecko'] end); end if;
+  perform g.ping_leads();
+end
+$$;
+
+alter function g.press(uuid, text, uuid, text, jsonb) rename to press_days;
+create function g.press(p_id uuid, p_what text, p_on uuid, p_seen text default null, p_data jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me g.people := g.me(); d jsonb := coalesce(p_data, '{}'); i g.things; old g.things; e g.thing_log; l g.thing_log; was jsonb; spec jsonb; m g.months; r g.reels; k text;
+begin
+  if p_what = 'undo' then select * into l from g.thing_log where id = p_on; end if;
+  if p_what is null or (p_what not in ('item', 'item_drop', 'item_back', 'ask_answer') and l.id is null) then return g.press_days(p_id, p_what, p_on, p_seen, p_data); end if;
+  if me.id is null then raise exception 'sign_in'; end if;
+  if p_id is null or p_on is null or jsonb_typeof(d) <> 'object' then raise exception 'bad_call'; end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_id::text, 0));
+  select * into e from g.thing_log where id = p_id;
+  if found then if e.person_id <> me.id then raise exception 'bad_call'; end if; return jsonb_build_object('item', e.item_id); end if;
+  if exists (select 1 from g.events y where y.id = p_id) or exists (select 1 from g.day_log y where y.id = p_id) then raise exception 'bad_call'; end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(coalesce(l.item_id, p_on)::text, 2));
+  select * into i from g.things where id = coalesce(l.item_id, p_on) for update; old := i;
+
+  if p_what = 'ask_answer' then
+    if i.id is null or i.kind <> 'ask' or i.gone or not g.sees(me, i.brand_id) then raise exception 'not_found'; end if;
+    if me.side <> 'client' or not g.decides(me, i.brand_id) then raise exception 'not_you'; end if;
+    i.data := g.clean(i.data - 'answer' || jsonb_build_object('state', d->>'state', 'answer', d->>'answer', 'by', me.name, 'at', to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')), g.thing_spec('ask'));
+    if not i.data ? 'state' then raise exception 'bad_call'; end if;
+  elsif p_what = 'undo' then  -- your own, within ten minutes, if nobody touched the same thing since
+    if l.person_id <> me.id or l.undone or l.what = 'undo' or l.at < clock_timestamp() - interval '10 minutes' or exists (select 1 from g.thing_log y where y.item_id = l.item_id and y.n > l.n and not y.undone and y.what <> 'undo') then raise exception 'nothing_to_undo'; end if;
+    i.gone := (l.was->>'gone')::boolean; i.day := (l.was->>'day')::date; i.brand_id := (l.was->>'brand')::uuid; i.month_id := (l.was->>'month')::uuid; i.reel_id := (l.was->>'reel')::uuid;
+    for k in select jsonb_object_keys(l.was->'data') loop
+      i.data := case when jsonb_typeof(l.was->'data'->k) = 'null' then i.data - k else i.data || jsonb_build_object(k, l.was->'data'->k) end;
+    end loop;
+    update g.thing_log set undone = true where id = l.id;
+  else
+    if i.id is null then
+      if p_what <> 'item' then raise exception 'not_found'; end if;
+      i.id := p_on; i.kind := d->>'kind'; i.by_id := me.id; i.data := '{}'; i.gone := false; i.made_at := clock_timestamp();
+    end if;
+    spec := g.thing_spec(i.kind);
+    if spec is null or (d ? 'kind' and d->>'kind' <> i.kind) then raise exception 'bad_call'; end if;
+    if not g.thing_may(me, i, p_what, d) then raise exception 'not_you'; end if;
+    begin
+      if p_what = 'item' then
+        if d ? 'month' then i.month_id := nullif(d->>'month', '')::uuid; end if;
+        if d ? 'brand' then i.brand_id := nullif(d->>'brand', '')::uuid; end if;
+        if d ? 'reel' then i.reel_id := nullif(d->>'reel', '')::uuid; end if;
+        if d ? 'day' then if coalesce(d->>'day', '') !~ '^(\d{4}-\d\d-\d\d)?$' then raise exception 'bad_call'; end if; i.day := nullif(d->>'day', '')::date; end if;
+        -- An answer is the client's to give. Asked again, or in other words, the question is open again.
+        if i.kind = 'ask' then d := d - 'state' - 'answer' - 'by' - 'at'; i.data := i.data - 'state' - 'answer' - 'by' - 'at'; end if;
+        i.data := g.clean(i.data || d, spec);
+        -- There is one of each of these, under an id of its own. Written again after it was taken back, it is there again.
+        if i.kind in ('brand', 'report', 'studio') then i.gone := false; end if;
+        if i.reel_id is not null then select * into r from g.reels where id = i.reel_id and not gone; if r.id is null then raise exception 'not_found'; end if; i.month_id := r.month_id; end if;
+        if i.month_id is not null then select * into m from g.months where id = i.month_id and not gone; if m.id is null then raise exception 'not_found'; end if; i.brand_id := m.brand_id; end if;
+        if i.brand_id is not null and not exists (select 1 from g.brands b where b.id = i.brand_id and not b.gone and g.sees(me, b.id)) then raise exception 'not_found'; end if;
+      else i.gone := p_what = 'item_drop'; end if;
+    exception when check_violation or not_null_violation or invalid_text_representation or invalid_datetime_format or datetime_field_overflow or numeric_value_out_of_range then raise exception 'bad_call'; end;
+  end if;
+  if not i.gone then perform g.thing_check(i); end if;
+
+  if old.id is null then insert into g.things (id, kind, brand_id, month_id, reel_id, day, data, by_id) values (i.id, i.kind, i.brand_id, i.month_id, i.reel_id, i.day, i.data, me.id);
+    old := i; old.gone := true;  -- taking back a new thing sets it aside, whole
+  else update g.things set brand_id = i.brand_id, month_id = i.month_id, reel_id = i.reel_id, day = i.day, data = i.data, gone = i.gone, changed_at = clock_timestamp() where id = i.id; end if;
+  -- Only what changed is written down, so taking it back leaves the rest alone.
+  select jsonb_build_object('gone', old.gone, 'day', old.day, 'brand', old.brand_id, 'month', old.month_id, 'reel', old.reel_id,
+    'data', coalesce(jsonb_object_agg(z.key, coalesce(old.data->z.key, 'null')) filter (where z.key is not null), '{}')) into was
+    from (select key from jsonb_object_keys(old.data || i.data) key where old.data->key is distinct from i.data->key) z;
+  insert into g.thing_log (id, item_id, person_id, what, was) values (p_id, i.id, me.id, p_what, was);
+  perform g.thing_tell(i);
+  return jsonb_build_object('item', i.id);
+end
+$$;
+
+revoke all on function g.thing_spec(text), g.clean(jsonb, jsonb), g.thing_row(g.things), g.list_book(), g.list(text), g.asks_for(g.people, uuid), g.month(uuid), g.month_shelf(uuid), g.home(), g.home_days(), g.file_right(g.people, g.files), g.file_right_reel(g.people, g.files),
+  g.thing_may(g.people, g.things, text, jsonb), g.thing_check(g.things), g.thing_tell(g.things), g.press(uuid, text, uuid, text, jsonb), g.press_days(uuid, text, uuid, text, jsonb) from public, authenticated, anon;
+grant execute on function g.press(uuid, text, uuid, text, jsonb), g.home(), g.month(uuid) to authenticated;
+create function public.next_list(p_what text) returns jsonb language sql stable security definer set search_path = '' as $$ select g.list(p_what) $$;
+revoke all on function public.next_list(text) from public, anon, authenticated;
+grant execute on function public.next_list(text) to authenticated;
+
+-- ==== 202612290016_next_money.sql ====
+-- The new Gecko app, finance: what came in and went out, what is owed, quotes and invoices with a number, and what a month leaves.
+--
+-- 1. A client's payments stay where they are (g.money, on their month): they open the shoot and the files. Everything else is a
+--    line the studio writes down: a cost, somebody to pay, money from somewhere else.
+-- 2. A quote or an invoice is a draft until it is given its number. From then on nothing in it changes: it is paid, answered, or
+--    cancelled. Numbers follow each other without a hole, and go on from the live app's.
+-- 3. No tax is worked out here. What the studio wants on a paper, it writes as a line of its own.
+-- 4. Nobody but the founder and the producer reads any of it. A client reads their own papers, if they may see money.
+-- The press learns doc_number and month_price.
+
+create or replace function g.thing_spec(p_kind text) returns jsonb language sql immutable set search_path = '' as $$
+  select case p_kind
+    when 'person' then '{"name": "t120!", "is": "some:model|actor|ugc|voice|host|extra|crew", "gender": "one:woman|man|other", "age": "one:kid|teen|18|25|35|45|60", "speaks": "some:tunisian|french|english|arabic|italian|german|spanish", "craft": "some:camera|direct|edit|light|sound|makeup|hair|style|photo|design|motion|drone|assist|write", "height": "i250", "sizes": "t60", "reach": "i100000000", "rights": "t300", "works": "urls", "stand": "one:new|talking|ready|no", "pic": "link", "old": "ts", "role": "t120", "phone": "t60", "email": "t160", "ig": "t160", "link": "link", "city": "t80", "price": "n", "per": "one:hour|half|day|shoot|week|item", "rating": "i5", "tags": "ts", "note": "t4000", "photo": "photo", "photos": "us", "busy": "days"}'
+    when 'place' then '{"name": "t120!", "type": "one:studio|home|shop|cafe|restaurant|outdoor|office|rental|other", "has": "some:daylight|kitchen|white|green|makeup|parking|quiet|power|garden|sea|lift|wifi", "size": "t60", "hours": "t120", "rules": "t1000", "works": "urls", "stand": "one:new|talking|ready|no", "pic": "link", "old": "ts", "role": "t120", "phone": "t60", "contact": "t120", "ig": "t160", "link": "link", "map": "link", "city": "t80", "address": "t400", "price": "n", "per": "one:hour|half|day|shoot|week|item", "rating": "i5", "light": "t400", "tags": "ts", "note": "t4000", "photo": "photo", "photos": "us", "busy": "days"}'
+    when 'gear' then '{"name": "t120!", "house": "u", "pic": "link", "old": "ts", "role": "t120", "from": "t120", "phone": "t60", "link": "link", "count": "i10000", "price": "n", "per": "one:hour|half|day|shoot|week|item", "rating": "i5", "note": "t4000", "photo": "photo", "photos": "us"}'
+    when 'ask' then '{"who": "u!", "words": "t500", "state": "one:yes|no", "answer": "t1000", "by": "t120", "at": "t40"}'
+    -- day: when it is due. paid: the day it moved. who: from whom or to whom. cost: the cost of a shoot it pays.
+    when 'line' then '{"dir": "one:in|out!", "label": "t200!", "amount": "n!", "paid": "d", "who": "t160", "book": "u", "cost": "u", "cat": "one:shoot|edit|crew|place|gear|travel|food|props|app|ads|office|other", "how": "one:cash|transfer|cheque|card|other", "ref": "t80", "receipt": "u", "note": "t2000", "old": "ts"}'
+    when 'doc' then '{"type": "one:quote|invoice!", "lang": "one:fr|en!", "number": "t20", "state": "one:sent|paid|yes|no|void", "title": "t160!", "to": "t200!", "address": "t400", "contact": "t200", "intro": "t1000", "lines": "lines", "less": "n", "more": "costs", "until": "d", "inside": "t1000", "outside": "t1000", "terms": "t1000", "seller": "t1000", "paid": "d", "money": "u", "costs": "costs", "note": "t2000", "old": "ts"}'
+    when 'plan' then '{"name": "t120!", "name_fr": "t120", "words": "t600", "words_fr": "t600", "price": "n!", "deposit": "n", "reels": "i200", "off": "b"}'
+    when 'rate' then '{"label": "t120!", "amount": "n!", "per": "one:day|reel|month|shoot"}'
+    when 'studio' then '{"goal": "n", "days": "i90", "valid": "i90", "seller": "t1000", "seller_en": "t1000", "terms": "t1000", "terms_en": "t1000"}'
+  end::jsonb
+$$;
+
+-- What the studio starts with, until somebody changes it. The same ids each time, so a change lands on the same thing.
+create function g.usual(p_kinds text[]) returns jsonb language sql stable security definer set search_path = '' as $$
+  with x(n, kind, data) as (values
+    (1, 'plan', '{"name": "The Test", "name_fr": "Le Test", "words": "3 reels and a carousel from one shoot", "words_fr": "3 reels et un carrousel en un tournage", "price": 1290, "deposit": 1290, "reels": 3}'::jsonb),
+    (2, 'plan', '{"name": "Presence", "name_fr": "Présence", "words": "10 reels a month, two hooks each", "words_fr": "10 reels par mois, deux accroches chacun", "price": 2999, "deposit": 1499.5, "reels": 10}'),
+    (3, 'plan', '{"name": "Growth", "name_fr": "Croissance", "words": "15 reels a month, two hooks each", "words_fr": "15 reels par mois, deux accroches chacun", "price": 3799, "deposit": 1899.5, "reels": 15}'),
+    (4, 'plan', '{"name": "Ramadan pack", "name_fr": "Pack Ramadan", "words": "6 reels and 2 carousels from one shoot day", "words_fr": "6 reels et 2 carrousels en une journée", "price": 1990, "deposit": 995, "reels": 6}'),
+    (5, 'plan', '{"name": "A shared shoot day", "name_fr": "Une journée partagée", "words": "2 reels, on a day with other brands", "words_fr": "2 reels, une journée avec d''autres marques", "price": 590, "deposit": 240, "reels": 2}'),
+    (6, 'plan', '{"name": "A collaboration", "name_fr": "Une collaboration", "words": "4 reels, filmed in one morning", "words_fr": "4 reels, filmés en une matinée", "price": 490, "deposit": 490, "reels": 4}'),
+    (11, 'rate', '{"label": "Assistant", "amount": 120, "per": "day"}'), (12, 'rate', '{"label": "Camera or director", "amount": 350, "per": "day"}'), (13, 'rate', '{"label": "Editing", "amount": 60, "per": "reel"}'),
+    (20, 'studio', '{"goal": 3000, "days": 7, "valid": 14, "seller": "GECKO Creative Studio\nTunis", "seller_en": "GECKO Creative Studio\nTunis"}'))
+  select coalesce(jsonb_agg(x.data || jsonb_build_object('id', ('00000000-0000-4000-9000-' || lpad(x.n::text, 12, '0'))::uuid, 'kind', x.kind, 'usual', true) order by x.n), '[]')
+    from x where x.kind = any (p_kinds) and not exists (select 1 from g.things t where t.id = ('00000000-0000-4000-9000-' || lpad(x.n::text, 12, '0'))::uuid and (x.kind <> 'studio' or not t.gone))
+$$;
+
+create function g.doc_total(d jsonb) returns numeric language sql immutable set search_path = '' as $$
+  select round(coalesce((select sum((x->>'qty')::numeric * (x->>'unit')::numeric) from jsonb_array_elements(coalesce(d->'lines', '[]')) x), 0) - coalesce((d->>'less')::numeric, 0)
+    + coalesce((select sum((x->>'amount')::numeric) from jsonb_array_elements(coalesce(d->'more', '[]')) x), 0), 3)
+$$;
+-- The next number: GK-2027-004 for an invoice, GK-D-2027-004 for a quote. The live app's invoices are counted too.
+create function g.doc_next(p_type text, p_day date) returns text language plpgsql stable security definer set search_path = '' as $$
+declare head text := case p_type when 'quote' then 'GK-D-' else 'GK-' end || to_char(p_day, 'YYYY') || '-'; n int; m int;
+begin
+  select coalesce(max(substr(t.data->>'number', length(head) + 1)::int), 0) into n from g.things t where t.kind = 'doc' and t.data->>'number' ~ ('^' || head || '\d+$');
+  if p_type = 'invoice' and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'invoices' and column_name = 'number') then
+    execute 'select max(substr(number, length($1) + 1)::int) from public.invoices where number ~ (''^'' || $1 || ''\d+$'')' into m using head; n := greatest(n, coalesce(m, 0));
+  end if;
+  return head || lpad((n + 1)::text, 3, '0');
+end
+$$;
+
+-- ---------- reading ----------
+create function g.list_money() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare me g.people := g.me();
+begin
+  if me.id is null then raise exception 'sign_in'; end if;
+  if not g.boss(me) then raise exception 'not_you'; end if;
+  return jsonb_build_object('what', 'money', 'today', g.today(),
+    'items', (select coalesce(jsonb_agg(g.thing_row(i) order by i.day desc nulls first, i.made_at desc, i.id), '[]') from g.things i where i.kind in ('line', 'doc', 'plan', 'rate', 'studio') and not i.gone) || g.usual(array['plan', 'rate', 'studio']),
+    'next', jsonb_build_object('invoice', g.doc_next('invoice', g.today()), 'quote', g.doc_next('quote', g.today())),
+    -- What clients pay. A first half is due as soon as the month is open, the rest once there is something ready to take.
+    'payments', (select coalesce(jsonb_agg(jsonb_build_object('id', y.id, 'month', m.id, 'brand', m.brand_id, 'name', m.name, 'label', y.label, 'amount', y.amount, 'paid', y.paid_on, 'made', m.at,
+        'now', y.opens is distinct from 'files' or exists (select 1 from g.reels r where r.month_id = m.id and not r.gone and r.step in ('ready', 'live'))) order by m.at desc, y.opens = 'files', y.label), '[]')
+      from g.money y join g.months m on m.id = y.month_id join g.brands b on b.id = m.brand_id where not m.gone and not b.gone and y.dir = 'in' and y.amount > 0),
+    -- What each shoot costs, and the months that were on it.
+    'shoots', (select coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'day', d.day, 'title', d.title, 'split', d.split,
+        'costs', (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'label', t.data->>'label', 'amount', (t.data->>'amount')::numeric, 'brand', t.brand_id) order by t.pos, t.made_at), '[]') from g.day_things t where t.day_id = d.id and t.kind = 'cost' and not t.gone),
+        'months', (select coalesce(jsonb_agg(jsonb_build_object('month', z.month_id, 'brand', z.brand_id, 'n', z.n)), '[]') from (select r.month_id, r.brand_id, count(*) n from g.day_reels q join g.reels r on r.id = q.reel_id where q.day_id = d.id and not q.gone and not r.gone group by 1, 2) z)) order by d.day desc), '[]')
+      from g.days d where not d.gone and exists (select 1 from g.day_things t where t.day_id = d.id and t.kind = 'cost' and not t.gone)));
+end
+$$;
+create or replace function g.list(p_what text) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if p_what = 'book' then return g.list_book(); end if;
+  if p_what = 'money' then return g.list_money(); end if;
+  raise exception 'bad_call';
+end
+$$;
+-- A payment of nothing is no payment.
+create or replace function g.money_for(me g.people, p_month uuid) returns jsonb language sql stable security definer set search_path = '' as $$
+  select case when me.role in ('founder', 'producer') or exists (select 1 from g.seats s join g.months m on m.brand_id = s.brand_id where m.id = p_month and s.person_id = me.id and s.money and me.side = 'client') then
+    (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'label', x.label, 'amount', x.amount, 'paid_on', x.paid_on, 'opens', x.opens) order by x.opens desc nulls last, x.label), '[]') from g.money x where x.month_id = p_month and x.dir = 'in' and x.amount > 0) end
+$$;
+-- The papers of a month, once they have a number: what they say, and nothing Gecko wrote for itself.
+create function g.docs_for(me g.people, p_month uuid) returns jsonb language sql stable security definer set search_path = '' as $$
+  select case when g.boss(me) or exists (select 1 from g.seats s join g.months m on m.brand_id = s.brand_id where m.id = p_month and s.person_id = me.id and s.money and me.side = 'client') then
+    (select coalesce(jsonb_agg((g.thing_row(i) - 'costs' - 'note' - 'old' - 'made') || jsonb_build_object('total', g.doc_total(i.data), 'paid', coalesce(i.data->>'paid', (select y.paid_on::text from g.money y where y.id = (i.data->>'money')::uuid))) order by i.day desc, i.data->>'number' desc), '[]')
+      from g.things i where i.kind = 'doc' and i.month_id = p_month and not i.gone and i.data ? 'number' and i.data->>'state' is distinct from 'void') end
+$$;
+alter function g.month(uuid) rename to month_asks;
+create function g.month(p_month uuid) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare x jsonb := g.month_asks(p_month);  -- asks who is there, and refuses
+begin
+  return x || jsonb_build_object('docs', g.docs_for(g.me(), p_month));
+end
+$$;
+
+-- ---------- changing ----------
+-- What has a number is out of our hands: it can be paid, answered or cancelled, and that is all.
+create or replace function g.thing_may(me g.people, i g.things, p_what text, d jsonb) returns boolean language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not g.boss(me) then return false; end if;
+  if i.kind = 'doc' then
+    if i.data ? 'number' and (p_what = 'item_drop' or exists (select 1 from jsonb_object_keys(d) k where k not in ('kind', 'state', 'paid', 'note', 'costs', 'money', 'month', 'brand'))) then raise exception 'not_now'; end if;
+    if not i.data ? 'number' and (d ? 'number' or d ? 'state' or d ? 'paid') then raise exception 'bad_call'; end if;
+  end if;
+  return true;
+end
+$$;
+create or replace function g.thing_check(i g.things) returns void language plpgsql stable security definer set search_path = '' as $$
+begin
+  if i.kind = 'ask' and (i.month_id is null or not exists (select 1 from g.things y where y.id = (i.data->>'who')::uuid and y.kind in ('person', 'place'))) then raise exception 'not_found'; end if;
+  if i.data ? 'photos' and exists (select 1 from jsonb_array_elements_text(i.data->'photos') p where not exists (select 1 from g.files f where f.id = p::uuid and f.kind = 'photo' and f.on_id = i.id and f.done_at is not null and not f.gone)) then raise exception 'needs_files'; end if;
+  if i.data ? 'receipt' and not exists (select 1 from g.files f where f.id = (i.data->>'receipt')::uuid and f.kind = 'receipt' and f.on_id = i.id and f.done_at is not null and not f.gone) then raise exception 'needs_files'; end if;
+  if i.data ? 'money' and not exists (select 1 from g.money y where y.id = (i.data->>'money')::uuid and y.month_id = i.month_id) then raise exception 'not_found'; end if;
+end
+$$;
+create or replace function g.thing_tell(i g.things) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if i.brand_id is not null then perform g.ping(i.brand_id, case when i.kind = 'ask' or (i.kind = 'doc' and i.data ? 'number') then array['gecko', 'client'] else array['gecko'] end); end if;
+  perform g.ping_leads();
+end
+$$;
+
+alter function g.press(uuid, text, uuid, text, jsonb) rename to press_things;
+create function g.press(p_id uuid, p_what text, p_on uuid, p_seen text default null, p_data jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me g.people := g.me(); d jsonb := coalesce(p_data, '{}'); i g.things; l g.thing_log; e g.events; m g.months; cost numeric; first numeric; was jsonb; k text; want jsonb; x jsonb; c g.money; undoing boolean := false;
+begin
+  if p_what = 'undo' then
+    select * into l from g.thing_log where id = p_on;
+    if l.what = 'doc_number' then
+      -- A number that another paper came after stays: there would be a hole.
+      select * into i from g.things where id = l.item_id; k := i.data->>'number';
+      if exists (select 1 from g.things t where t.kind = 'doc' and t.id <> i.id and t.data->>'type' = i.data->>'type' and left(t.data->>'number', -3) = left(k, -3) and t.data->>'number' > k) then raise exception 'nothing_to_undo'; end if;
+    end if;
+    select * into e from g.events where id = p_on; undoing := e.what = 'month_price';
+  end if;
+  if p_what is null or (p_what not in ('doc_number', 'month_price') and not coalesce(undoing, false)) then return g.press_things(p_id, p_what, p_on, p_seen, p_data); end if;
+  if me.id is null then raise exception 'sign_in'; end if;
+  if p_id is null or p_on is null then raise exception 'bad_call'; end if;
+  if not g.boss(me) then raise exception 'not_you'; end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_id::text, 0));
+
+  if p_what = 'doc_number' then
+    select * into l from g.thing_log where id = p_id;
+    if found then if l.person_id <> me.id then raise exception 'bad_call'; end if; return jsonb_build_object('item', l.item_id, 'number', (select t.data->>'number' from g.things t where t.id = l.item_id)); end if;
+    -- One paper at a time gets a number.
+    perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('g.numbers', 16));
+    select * into i from g.things where id = p_on and kind = 'doc' and not gone for update;
+    if i.id is null then raise exception 'not_found'; end if;
+    if i.data ? 'number' then raise exception 'not_now'; end if;
+    if jsonb_array_length(coalesce(i.data->'lines', '[]')) = 0 or g.doc_total(i.data) < 0 then raise exception 'needs_content'; end if;
+    was := jsonb_build_object('gone', false, 'day', i.day, 'brand', i.brand_id, 'month', i.month_id, 'reel', i.reel_id, 'data', '{"number": null, "state": null}'::jsonb);
+    k := g.doc_next(i.data->>'type', coalesce(i.day, g.today()));
+    update g.things set data = data || jsonb_build_object('number', k, 'state', 'sent'), day = coalesce(day, g.today()), changed_at = clock_timestamp() where id = i.id returning * into i;
+    insert into g.thing_log (id, item_id, person_id, what, was) values (p_id, i.id, me.id, p_what, was);
+    perform g.thing_tell(i);
+    return jsonb_build_object('item', i.id, 'number', k);
+  end if;
+
+  -- The price of a month, and how it is paid. What has arrived isn't changed by it.
+  if undoing then
+    if e.person_id <> me.id or e.undone or e.at < clock_timestamp() - interval '10 minutes' or exists (select 1 from g.events y where y.month_id = e.month_id and y.n > e.n and not y.undone and y.what in ('month_price', 'paid', 'unpaid', 'open_anyway')) then raise exception 'nothing_to_undo'; end if;
+    if exists (select 1 from g.events y where y.id = p_id) then return '{}'; end if;
+    select * into m from g.months where id = e.month_id for update;
+    want := e.was->'rows'; cost := (e.was->>'price')::numeric;
+  else
+    if exists (select 1 from g.events y where y.id = p_id) then return '{}'; end if;
+    select * into m from g.months where id = p_on and not gone for update;
+    if m.id is null or not g.sees(me, m.brand_id) then raise exception 'not_found'; end if;
+    begin cost := round((d->>'price')::numeric, 3); first := round(coalesce(nullif(d->>'deposit', ''), d->>'price')::numeric, 3); exception when others then raise exception 'bad_call'; end;
+    if cost is null or cost not between 0 and 100000000 or first not between 0 and cost then raise exception 'bad_call'; end if;
+    want := case when cost = 0 then '[]' when first = cost then jsonb_build_array(jsonb_build_object('label', 'full', 'amount', cost, 'opens', 'shoot'))
+      when first = 0 then jsonb_build_array(jsonb_build_object('label', 'balance', 'amount', cost, 'opens', 'files'))
+      else jsonb_build_array(jsonb_build_object('label', 'deposit', 'amount', first, 'opens', 'shoot'), jsonb_build_object('label', 'balance', 'amount', cost - first, 'opens', 'files')) end;
+  end if;
+  was := jsonb_build_object('price', m.price, 'rows', (select coalesce(jsonb_agg(jsonb_build_object('label', y.label, 'amount', y.amount, 'opens', y.opens)), '[]') from g.money y where y.month_id = m.id and y.dir = 'in'));
+  for c in select * from g.money y where y.month_id = m.id and y.dir = 'in' for update loop
+    select z into x from jsonb_array_elements(want) z where z->>'label' = c.label limit 1;
+    if c.paid_on is not null and c.amount > 0 and (x is null or (x->>'amount')::numeric <> c.amount) then raise exception 'paid_already'; end if;
+    update g.money set amount = coalesce((x->>'amount')::numeric, 0), opens = x->>'opens', paid_on = case when x is null or c.amount = 0 then null else c.paid_on end where id = c.id;
+  end loop;
+  insert into g.money (month_id, dir, label, amount, opens) select m.id, 'in', z->>'label', (z->>'amount')::numeric, z->>'opens' from jsonb_array_elements(want) z where not exists (select 1 from g.money y where y.month_id = m.id and y.dir = 'in' and y.label = z->>'label');
+  update g.months set price = cost where id = m.id;
+  if undoing then update g.events set undone = true where id = e.id; end if;
+  insert into g.events (id, person_id, brand_id, month_id, what, data, was, now) values (p_id, me.id, m.brand_id, m.id, p_what, d, was, jsonb_build_object('price', cost));
+  perform g.ping(m.brand_id, array['gecko', 'client']); perform g.ping_leads();
+  return '{}';
+end
+$$;
+
+revoke all on function g.usual(text[]), g.doc_total(jsonb), g.doc_next(text, date), g.list_money(), g.docs_for(g.people, uuid), g.month(uuid), g.month_asks(uuid), g.press(uuid, text, uuid, text, jsonb), g.press_things(uuid, text, uuid, text, jsonb) from public, authenticated, anon;
+grant execute on function g.press(uuid, text, uuid, text, jsonb), g.month(uuid) to authenticated;
+
+-- ==== 202612290017_next_studio.sql ====
+-- The new Gecko app, brands, the website, and tasks.
+--
+-- 1. One page per brand, from the first message to the last month. What the lead already said is read from there until somebody
+--    writes something else: nothing is typed twice.
+-- 2. What the website writes stays where it writes it (public.leads, public.submit_website_lead: neither is touched). It is read
+--    from there and becomes a lead here, once. Somebody already known isn't a second lead: their message goes on the one we have.
+-- 3. A task is somebody's, for a day. One that comes back moves to its next day when it is done.
+-- 4. An editor reads the voice of the brands they cut, and their own tasks. Not who pays, not a phone number.
+-- The press learns brand_name.
+
+create or replace function g.thing_spec(p_kind text) returns jsonb language sql immutable set search_path = '' as $$
+  select case p_kind
+    when 'person' then '{"name": "t120!", "is": "some:model|actor|ugc|voice|host|extra|crew", "gender": "one:woman|man|other", "age": "one:kid|teen|18|25|35|45|60", "speaks": "some:tunisian|french|english|arabic|italian|german|spanish", "craft": "some:camera|direct|edit|light|sound|makeup|hair|style|photo|design|motion|drone|assist|write", "height": "i250", "sizes": "t60", "reach": "i100000000", "rights": "t300", "works": "urls", "stand": "one:new|talking|ready|no", "pic": "link", "old": "ts", "role": "t120", "phone": "t60", "email": "t160", "ig": "t160", "link": "link", "city": "t80", "price": "n", "per": "one:hour|half|day|shoot|week|item", "rating": "i5", "tags": "ts", "note": "t4000", "photo": "photo", "photos": "us", "busy": "days"}'
+    when 'place' then '{"name": "t120!", "type": "one:studio|home|shop|cafe|restaurant|outdoor|office|rental|other", "has": "some:daylight|kitchen|white|green|makeup|parking|quiet|power|garden|sea|lift|wifi", "size": "t60", "hours": "t120", "rules": "t1000", "works": "urls", "stand": "one:new|talking|ready|no", "pic": "link", "old": "ts", "role": "t120", "phone": "t60", "contact": "t120", "ig": "t160", "link": "link", "map": "link", "city": "t80", "address": "t400", "price": "n", "per": "one:hour|half|day|shoot|week|item", "rating": "i5", "light": "t400", "tags": "ts", "note": "t4000", "photo": "photo", "photos": "us", "busy": "days"}'
+    when 'gear' then '{"name": "t120!", "house": "u", "pic": "link", "old": "ts", "role": "t120", "from": "t120", "phone": "t60", "link": "link", "count": "i10000", "price": "n", "per": "one:hour|half|day|shoot|week|item", "rating": "i5", "note": "t4000", "photo": "photo", "photos": "us"}'
+    when 'ask' then '{"who": "u!", "words": "t500", "state": "one:yes|no", "answer": "t1000", "by": "t120", "at": "t40"}'
+    -- day: when it is due. paid: the day it moved. who: from whom or to whom. cost: the cost of a shoot it pays.
+    when 'line' then '{"dir": "one:in|out!", "label": "t200!", "amount": "n!", "paid": "d", "who": "t160", "book": "u", "cost": "u", "cat": "one:shoot|edit|crew|place|gear|travel|food|props|app|ads|office|other", "how": "one:cash|transfer|cheque|card|other", "ref": "t80", "receipt": "u", "note": "t2000", "old": "ts"}'
+    when 'doc' then '{"type": "one:quote|invoice!", "lang": "one:fr|en!", "number": "t20", "state": "one:sent|paid|yes|no|void", "title": "t160!", "to": "t200!", "address": "t400", "contact": "t200", "intro": "t1000", "lines": "lines", "less": "n", "more": "costs", "until": "d", "inside": "t1000", "outside": "t1000", "terms": "t1000", "seller": "t1000", "paid": "d", "money": "u", "costs": "costs", "note": "t2000", "old": "ts"}'
+    when 'plan' then '{"name": "t120!", "name_fr": "t120", "words": "t600", "words_fr": "t600", "price": "n!", "deposit": "n", "reels": "i200", "off": "b"}'
+    when 'rate' then '{"label": "t120!", "amount": "n!", "per": "one:day|reel|month|shoot"}'
+    when 'studio' then '{"goal": "n", "days": "i90", "valid": "i90", "seller": "t1000", "seller_en": "t1000", "terms": "t1000", "terms_en": "t1000"}'
+    -- A brand has the id of its brand: there is one of these each.
+    when 'brand' then '{"who": "t120", "phone": "t60", "email": "t160", "ig": "t160", "site": "link", "city": "t80", "address": "t400", "about": "t2000", "voice": "t2000", "dos": "t2000", "donts": "t2000", "note": "t4000", "logo": "photo"}'
+    -- who: somebody at Gecko. day: by when. last: the day it was done before it came back. nudge: the message to a client it was.
+    when 'task' then '{"title": "t200!", "who": "u", "at": "h", "done": "d", "by": "t120", "every": "one:day|week|two|month", "last": "d", "nudge": "t80", "note": "t2000"}'
+  end::jsonb
+$$;
+
+-- ---------- brands ----------
+-- Who they are, as far as anybody said: their lead, the name behind a yes, and what is written on their page, which wins.
+create function g.brand_facts(p_brand uuid) returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce((select jsonb_strip_nulls(jsonb_build_object('who', nullif(l.who, ''), 'phone', nullif(l.phone, ''), 'email', nullif(l.email, ''), 'ig', nullif(l.ig, ''), 'city', nullif(l.area, ''), 'site', case when l.site ~* '^https?://' then l.site end, 'about', nullif(l.niche, '')))
+      from g.offers o join g.leads l on l.id = o.lead_id where o.brand_id = p_brand and not o.gone order by o.at desc limit 1), '{}')
+    || coalesce((select jsonb_strip_nulls(jsonb_build_object('who', nullif(o.contact->>'name', ''), 'phone', nullif(o.contact->>'phone', ''), 'email', nullif(o.contact->>'email', ''))) from g.offers o where o.brand_id = p_brand and not o.gone and o.contact is not null order by o.yes_at desc nulls last limit 1), '{}')
+    || coalesce((select t.data from g.things t where t.id = p_brand and t.kind = 'brand' and not t.gone), '{}')
+$$;
+create function g.list_brands() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare me g.people := g.me();
+begin
+  if me.id is null then raise exception 'sign_in'; end if;
+  if not g.boss(me) then raise exception 'not_you'; end if;
+  return jsonb_build_object('what', 'brands', 'today', g.today(), 'items', (select coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'name', b.name, 'logo', f->'logo', 'who', f->'who', 'phone', f->'phone', 'city', f->'city',
+      'months', (select count(*) from g.months m where m.brand_id = b.id and not m.gone), 'live', (select count(*) from g.reels r join g.months m on m.id = r.month_id where m.brand_id = b.id and not m.gone and not r.gone and r.step = 'live'),
+      'last', (select max(m.at) from g.months m where m.brand_id = b.id and not m.gone),
+      'offer', (select o.title from g.offers o where o.brand_id = b.id and not o.gone and o.paid_at is null and not o.closed order by o.at desc limit 1),
+      'old', exists (select 1 from g.brought x join g.months m on m.id = x.month_id where m.brand_id = b.id and not m.gone)) order by lower(b.name), b.id), '[]')
+    from g.brands b, lateral g.brand_facts(b.id) f where not b.gone));
+end
+$$;
+create function g.list_brand(p_brand uuid) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare me g.people := g.me(); b g.brands; row jsonb;
+begin
+  if me.id is null then raise exception 'sign_in'; end if;
+  if not g.boss(me) then raise exception 'not_you'; end if;
+  select * into b from g.brands where id = p_brand and not gone;
+  if b.id is null then raise exception 'not_found'; end if;
+  select g.thing_row(t) into row from g.things t where t.id = b.id and t.kind = 'brand' and not t.gone;
+  return jsonb_build_object('what', 'brand ' || b.id, 'today', g.today(), 'name', b.name, 'facts', g.brand_facts(b.id), 'items', case when row is null then '[]' else jsonb_build_array(row) end,
+    'months', (select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name, 'price', m.price, 'at', m.at, 'reels', (select count(*) from g.reels r where r.month_id = m.id and not r.gone), 'live', (select count(*) from g.reels r where r.month_id = m.id and not r.gone and r.step = 'live'),
+        'paid', (select coalesce(sum(y.amount), 0) from g.money y where y.month_id = m.id and y.dir = 'in' and y.paid_on is not null), 'due', (select coalesce(sum(y.amount), 0) from g.money y where y.month_id = m.id and y.dir = 'in' and y.paid_on is null)) order by m.at desc, m.id), '[]') from g.months m where m.brand_id = b.id and not m.gone),
+    'people', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'decides', s.decides, 'money', s.money, 'in', p.user_id is not null) order by lower(p.name), p.id), '[]') from g.seats s join g.people p on p.id = s.person_id where s.brand_id = b.id and p.side = 'client' and not p.gone),
+    'forms', (select coalesce(jsonb_agg(g.form_row(f) order by f.at desc), '[]') from g.forms f join g.months m on m.id = f.month_id where m.brand_id = b.id and not f.gone and not m.gone),
+    'offers', (select coalesce(jsonb_agg(jsonb_build_object('id', o.id, 'code', o.code, 'title', o.title, 'price', o.price, 'at', o.at, 'seen', o.seen, 'yes_at', o.yes_at, 'paid_at', o.paid_at) order by o.at desc), '[]') from g.offers o where o.brand_id = b.id and not o.gone),
+    'papers', g.papers_for(me, b.id),
+    'docs', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'type', i.data->'type', 'number', i.data->'number', 'title', i.data->'title', 'state', i.data->'state', 'day', i.day, 'total', g.doc_total(i.data)) order by i.day desc nulls first), '[]') from g.things i where i.kind = 'doc' and i.brand_id = b.id and not i.gone),
+    'files', (select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'name', f.name, 'size', f.size, 'at', f.done_at, 'month', r.month_id) order by f.done_at desc), '[]') from g.files f join g.reels r on r.id = f.reel_id where r.brand_id = b.id and f.kind = 'final' and f.done_at is not null and not f.gone and not r.gone
+      and exists (select 1 from g.versions v where v.reel_id = r.id and v.what = 'final' and v.given and v.content::text like '%' || f.id || '%')),
+    'lead', (select jsonb_build_object('id', l.id, 'name', l.name, 'stage', l.stage) from g.offers o join g.leads l on l.id = o.lead_id where o.brand_id = b.id and not o.gone and not l.gone order by o.at desc limit 1),
+    -- What happened, from the first message on: the lead's own lines, then everything pressed since.
+    'log', (select coalesce(jsonb_agg(z.j order by z.at desc), '[]') from (select * from (
+        select e.at, jsonb_build_object('id', e.id, 'at', e.at, 'what', e.what, 'who', p.name, 'me', p.id = me.id, 'name', e.data->>'name', 'undone', e.undone, 'month', e.month_id) j from g.events e join g.people p on p.id = e.person_id where e.brand_id = b.id and e.what <> 'undo'
+        union all
+        select x.at, jsonb_build_object('id', x.id, 'at', x.at, 'what', x.what, 'who', case when x.claude then 'Claude' else p.name end, 'me', p.id = me.id and not x.claude, 'text', x.text, 'lead', true, 'undone', x.undone)
+          from g.lead_log x join g.people p on p.id = x.person_id where x.lead_id in (select o.lead_id from g.offers o where o.brand_id = b.id and not o.gone)) y order by at desc limit 120) z));
+end
+$$;
+
+-- ---------- tasks ----------
+create function g.list_tasks() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare me g.people := g.me();
+begin
+  if me.id is null then raise exception 'sign_in'; end if;
+  if me.side <> 'gecko' then raise exception 'not_you'; end if;
+  return jsonb_build_object('what', 'tasks', 'today', g.today(), 'me', me.id,
+    'items', (select coalesce(jsonb_agg(g.thing_row(t) || jsonb_build_object('title_of', (select l.text from g.lines l where l.reel_id = t.reel_id and l.kind = 'title' and not l.gone order by l.pos limit 1)) order by t.day nulls last, t.data->>'at' nulls first, t.made_at, t.id), '[]')
+      from g.things t where t.kind = 'task' and not t.gone and (g.boss(me) or t.data->>'who' = me.id::text) and (not t.data ? 'done' or (t.data->>'done')::date > g.today() - 30)),
+    'people', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'photo', p.photo) order by p.id <> me.id, lower(p.name)), '[]') from g.people p where p.side = 'gecko' and not p.gone and (g.boss(me) or p.id = me.id)));
+end
+$$;
+create or replace function g.list(p_what text) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if p_what = 'book' then return g.list_book(); end if;
+  if p_what = 'money' then return g.list_money(); end if;
+  if p_what = 'tasks' then return g.list_tasks(); end if;
+  if p_what = 'brands' then return g.list_brands(); end if;
+  if p_what ~ '^brand [0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' then return g.list_brand(substr(p_what, 7)::uuid); end if;
+  raise exception 'bad_call';
+end
+$$;
+
+-- An editor has tasks: their own, on brands they cut, and nothing else in here.
+create or replace function g.thing_may(me g.people, i g.things, p_what text, d jsonb) returns boolean language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not g.boss(me) then
+    return coalesce(me.side = 'gecko' and i.kind = 'task' and (case when i.data = '{}' then true else i.data->>'who' = me.id::text end) and (not d ? 'who' or d->>'who' = me.id::text) and (i.data ? 'who' or d ? 'who'), false);
+  end if;
+  if i.kind = 'doc' then
+    if i.data ? 'number' and (p_what = 'item_drop' or exists (select 1 from jsonb_object_keys(d) k where k not in ('kind', 'state', 'paid', 'note', 'costs', 'money', 'month', 'brand'))) then raise exception 'not_now'; end if;
+    if not i.data ? 'number' and (d ? 'number' or d ? 'state' or d ? 'paid') then raise exception 'bad_call'; end if;
+  end if;
+  return true;
+end
+$$;
+create or replace function g.thing_check(i g.things) returns void language plpgsql stable security definer set search_path = '' as $$
+begin
+  if i.kind = 'ask' and (i.month_id is null or not exists (select 1 from g.things y where y.id = (i.data->>'who')::uuid and y.kind in ('person', 'place'))) then raise exception 'not_found'; end if;
+  if i.kind = 'brand' and i.id is distinct from i.brand_id then raise exception 'bad_call'; end if;
+  if i.kind = 'task' and i.data ? 'who' and not exists (select 1 from g.people p where p.id = (i.data->>'who')::uuid and p.side = 'gecko' and not p.gone) then raise exception 'not_found'; end if;
+  if i.data ? 'photos' and exists (select 1 from jsonb_array_elements_text(i.data->'photos') p where not exists (select 1 from g.files f where f.id = p::uuid and f.kind = 'photo' and f.on_id = i.id and f.done_at is not null and not f.gone)) then raise exception 'needs_files'; end if;
+  if i.data ? 'receipt' and not exists (select 1 from g.files f where f.id = (i.data->>'receipt')::uuid and f.kind = 'receipt' and f.on_id = i.id and f.done_at is not null and not f.gone) then raise exception 'needs_files'; end if;
+  if i.data ? 'money' and not exists (select 1 from g.money y where y.id = (i.data->>'money')::uuid and y.month_id = i.month_id) then raise exception 'not_found'; end if;
+end
+$$;
+
+-- What a month says about its brand: the logo for everybody in it, and how it speaks for whoever makes it.
+alter function g.month(uuid) rename to month_docs;
+create function g.month(p_month uuid) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare x jsonb := g.month_docs(p_month); d jsonb;  -- asks who is there, and refuses
+begin
+  select t.data into d from g.things t where t.id = (x->'brand'->>'id')::uuid and t.kind = 'brand' and not t.gone;
+  if d is null then return x; end if;
+  return x || jsonb_build_object('brand', (x->'brand') || jsonb_strip_nulls(jsonb_build_object('logo', d->'logo', 'voice', d->'voice', 'dos', d->'dos', 'donts', d->'donts')));
+end
+$$;
+-- For whoever writes to clients: a number for each brand, wherever somebody left one.
+alter function g.home() rename to home_book;
+create function g.home() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare x jsonb := g.home_book();
+begin
+  if not g.boss(g.me()) then return x; end if;
+  return x || jsonb_build_object('reach', (select coalesce(jsonb_object_agg(b.id, jsonb_strip_nulls(jsonb_build_object('who', f->'who', 'phone', f->'phone', 'logo', f->'logo'))), '{}') from g.brands b, lateral g.brand_facts(b.id) f where not b.gone));
+end
+$$;
+
+-- ---------- the website ----------
+alter table g.leads add column source text not null default '';
+create table g.web (id text primary key, lead_id uuid not null references g.leads(id), at timestamptz not null default clock_timestamp());
+alter table g.web enable row level security;
+revoke all on table g.web from public, authenticated, anon;
+create or replace function g.lead_row(l g.leads) returns jsonb language sql stable set search_path = '' as $$
+  select jsonb_build_object('id', l.id, 'name', l.name, 'kind', l.kind, 'niche', l.niche, 'area', l.area, 'phone', l.phone, 'email', l.email, 'ig', l.ig, 'offer', l.offer, 'rank', l.rank, 'fit', l.fit,
+    'stage', l.stage, 'step', l.step, 'steps', jsonb_array_length(l.words), 'due', l.due, 'owner', l.owner_id, 'moved_at', l.moved_at) || case when l.source = '' then '{}'::jsonb else jsonb_build_object('source', l.source) end
+$$;
+create function g.digits(p text) returns text language sql immutable set search_path = '' as $$ select right(regexp_replace(coalesce(p, ''), '\D', '', 'g'), 8) $$;
+-- Every message the website kept and nobody has here yet. Says how many came in.
+create function g.web_in() returns int language plpgsql security definer set search_path = '' as $$
+declare w record; l g.leads; f uuid; n int := 0; told jsonb; said text; k text; v jsonb;
+begin
+  if to_regclass('public.leads') is null then return 0; end if;
+  select p.id into f from g.people p where p.role = 'founder' and not p.gone order by p.id limit 1;
+  if f is null then return 0; end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('g.web', 17));
+  for w in execute $q$ select x.id, x.brand, x.contact, coalesce(x.whatsapp, x.phone, '') phone, x.sector, x.pack, x.extra, x.created_at from public.leads x
+      where x.channel = 'Website' and x.extra->>'source' = 'website' and x.stage = 'prospect' and x.created_at > now() - interval '60 days' and not exists (select 1 from g.web y where y.id = x.id) order by x.created_at, x.id $q$ loop
+    said := left(trim(coalesce(w.extra->>'message', '')), 2000);
+    told := '[]';
+    if said <> '' then told := told || jsonb_build_object('what', 'Message', 'text', said); end if;
+    if coalesce(w.pack, '') <> '' then told := told || jsonb_build_object('what', 'Plan', 'text', w.pack); end if;
+    if jsonb_typeof(w.extra->'answers') = 'object' then
+      for k, v in select * from jsonb_each(w.extra->'answers') order by 1 limit 20 loop
+        said := left(trim(case jsonb_typeof(v) when 'string' then v#>>'{}' when 'array' then (select string_agg(y#>>'{}', ', ') from jsonb_array_elements(v) y) else v::text end), 600);
+        if coalesce(said, '') <> '' then told := told || jsonb_build_object('what', left(initcap(replace(k, '_', ' ')), 60), 'text', said); end if;
+      end loop;
+    end if;
+    select * into l from g.leads y where not y.gone and y.stage <> 'lost' and ((length(g.digits(w.phone)) = 8 and g.digits(y.phone) = g.digits(w.phone)) or (coalesce(w.contact, '') <> '' and lower(y.email) = lower(w.contact))) order by y.moved_at desc limit 1 for update;
+    if l.id is null then
+      insert into g.leads (id, name, niche, phone, email, who, stage, due, source, facts, at, moved_at)
+        values (gen_random_uuid(), w.brand, coalesce(w.sector, ''), w.phone, coalesce(w.contact, ''), coalesce(w.extra->>'person', ''), 'answered', g.today(), 'website', told, w.created_at, w.created_at) returning * into l;
+    else
+      -- They wrote to us: it is our move now, whatever we were waiting for. A client stays a client.
+      update g.leads set facts = case when length((facts || told)::text) <= 19000 then facts || told else facts end, due = g.today(), source = case when source = '' then 'website' else source end, moved_at = clock_timestamp(), rev = rev + 1,
+        stage = case when stage in ('found', 'ready', 'waiting') then 'answered' else stage end where id = l.id;
+    end if;
+    insert into g.lead_log (id, lead_id, person_id, what, text, at) values (gen_random_uuid(), l.id, f, 'web', left(coalesce(w.extra->>'message', ''), 4000), w.created_at);
+    insert into g.web (id, lead_id) values (w.id, l.id);
+    n := n + 1;
+  end loop;
+  if n > 0 then perform g.ping_leads(); end if;
+  return n;
+end
+$$;
+-- What came from the website: the new ones land now, and how many people looked.
+create function public.next_web() returns jsonb language plpgsql security definer set search_path = '' as $$
+declare me g.people := g.me(); n int; seen jsonb := '{}';
+begin
+  if me.id is null then raise exception 'sign_in'; end if;
+  if not g.boss(me) then raise exception 'not_you'; end if;
+  n := g.web_in();
+  if to_regclass('public.site_events') is not null then
+    execute $q$ select jsonb_build_object('today', coalesce(sum(count) filter (where kind = 'view' and day = current_date), 0), 'week', coalesce(sum(count) filter (where kind = 'view'), 0), 'talks', coalesce(sum(count) filter (where kind = 'wa_click'), 0)) from public.site_events where day > current_date - 7 $q$ into seen;
+  end if;
+  return seen || jsonb_build_object('came', n, 'waiting', (select count(*) from g.leads l where not l.gone and l.source = 'website' and l.stage = 'answered' and l.due <= g.today()));
+end
+$$;
+revoke all on function public.next_web() from public, anon, authenticated;
+grant execute on function public.next_web() to authenticated;
+
+-- ---------- the press ----------
+alter function g.press(uuid, text, uuid, text, jsonb) rename to press_money;
+create function g.press(p_id uuid, p_what text, p_on uuid, p_seen text default null, p_data jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me g.people := g.me(); e g.events; b g.brands; nm text; undoing boolean := false;
+begin
+  if p_what = 'undo' then select * into e from g.events where id = p_on; undoing := coalesce(e.what = 'brand_name', false); end if;
+  if p_what is distinct from 'brand_name' and not undoing then return g.press_money(p_id, p_what, p_on, p_seen, p_data); end if;
+  if me.id is null then raise exception 'sign_in'; end if;
+  if p_id is null or p_on is null then raise exception 'bad_call'; end if;
+  if not g.boss(me) then raise exception 'not_you'; end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_id::text, 0));
+  if exists (select 1 from g.events y where y.id = p_id) then return '{}'; end if;
+  if undoing and (e.person_id <> me.id or e.undone or e.at < clock_timestamp() - interval '10 minutes' or exists (select 1 from g.events y where y.brand_id = e.brand_id and y.what = 'brand_name' and y.n > e.n and not y.undone)) then raise exception 'nothing_to_undo'; end if;
+  select * into b from g.brands where id = case when undoing then e.brand_id else p_on end and not gone for update;
+  if b.id is null then raise exception 'not_found'; end if;
+  nm := case when undoing then e.was->>'name' else trim(coalesce(p_data->>'name', '')) end;
+  if length(nm) not between 1 and 160 then raise exception 'needs_words'; end if;
+  update g.brands set name = nm where id = b.id;
+  if undoing then update g.events set undone = true where id = e.id; end if;
+  insert into g.events (id, person_id, brand_id, what, data, was, now) values (p_id, me.id, b.id, case when undoing then 'undo' else 'brand_name' end, jsonb_build_object('name', nm), jsonb_build_object('name', b.name), jsonb_build_object('name', nm));
+  perform g.ping(b.id, array['gecko', 'client']); perform g.ping_leads();
+  return '{}';
+end
+$$;
+
+revoke all on function g.brand_facts(uuid), g.list_brands(), g.list_brand(uuid), g.list_tasks(), g.web_in(), g.digits(text), g.month(uuid), g.month_docs(uuid), g.home(), g.home_book(), g.press(uuid, text, uuid, text, jsonb), g.press_money(uuid, text, uuid, text, jsonb) from public, authenticated, anon;
+grant execute on function g.press(uuid, text, uuid, text, jsonb), g.home(), g.month(uuid) to authenticated;
+
+-- ==== 202612290018_next_results.sql ====
+-- The new Gecko app, results: what a reel did, what a month did, and what our formats and first lines learn from it.
+--
+-- 1. Numbers are typed or pasted by the founder or the producer, seven and thirty days after a reel went online. One set for each
+--    age, place and start of a reel.
+-- 2. A client reads them once their month's report was given, and never before: until then the month says nothing about them.
+-- 3. A format can be our own: a reel, with its words taken out or left in.
+-- 4. What a client's own page needs besides: the address of their shoot, and who else can open their month.
+
+create or replace function g.thing_spec(p_kind text) returns jsonb language sql immutable set search_path = '' as $$
+  select case p_kind
+    when 'person' then '{"name": "t120!", "is": "some:model|actor|ugc|voice|host|extra|crew", "gender": "one:woman|man|other", "age": "one:kid|teen|18|25|35|45|60", "speaks": "some:tunisian|french|english|arabic|italian|german|spanish", "craft": "some:camera|direct|edit|light|sound|makeup|hair|style|photo|design|motion|drone|assist|write", "height": "i250", "sizes": "t60", "reach": "i100000000", "rights": "t300", "works": "urls", "stand": "one:new|talking|ready|no", "pic": "link", "old": "ts", "role": "t120", "phone": "t60", "email": "t160", "ig": "t160", "link": "link", "city": "t80", "price": "n", "per": "one:hour|half|day|shoot|week|item", "rating": "i5", "tags": "ts", "note": "t4000", "photo": "photo", "photos": "us", "busy": "days"}'
+    when 'place' then '{"name": "t120!", "type": "one:studio|home|shop|cafe|restaurant|outdoor|office|rental|other", "has": "some:daylight|kitchen|white|green|makeup|parking|quiet|power|garden|sea|lift|wifi", "size": "t60", "hours": "t120", "rules": "t1000", "works": "urls", "stand": "one:new|talking|ready|no", "pic": "link", "old": "ts", "role": "t120", "phone": "t60", "contact": "t120", "ig": "t160", "link": "link", "map": "link", "city": "t80", "address": "t400", "price": "n", "per": "one:hour|half|day|shoot|week|item", "rating": "i5", "light": "t400", "tags": "ts", "note": "t4000", "photo": "photo", "photos": "us", "busy": "days"}'
+    when 'gear' then '{"name": "t120!", "house": "u", "pic": "link", "old": "ts", "role": "t120", "from": "t120", "phone": "t60", "link": "link", "count": "i10000", "price": "n", "per": "one:hour|half|day|shoot|week|item", "rating": "i5", "note": "t4000", "photo": "photo", "photos": "us"}'
+    when 'ask' then '{"who": "u!", "words": "t500", "state": "one:yes|no", "answer": "t1000", "by": "t120", "at": "t40"}'
+    -- day: when it is due. paid: the day it moved. who: from whom or to whom. cost: the cost of a shoot it pays.
+    when 'line' then '{"dir": "one:in|out!", "label": "t200!", "amount": "n!", "paid": "d", "who": "t160", "book": "u", "cost": "u", "cat": "one:shoot|edit|crew|place|gear|travel|food|props|app|ads|office|other", "how": "one:cash|transfer|cheque|card|other", "ref": "t80", "receipt": "u", "note": "t2000", "old": "ts"}'
+    when 'doc' then '{"type": "one:quote|invoice!", "lang": "one:fr|en!", "number": "t20", "state": "one:sent|paid|yes|no|void", "title": "t160!", "to": "t200!", "address": "t400", "contact": "t200", "intro": "t1000", "lines": "lines", "less": "n", "more": "costs", "until": "d", "inside": "t1000", "outside": "t1000", "terms": "t1000", "seller": "t1000", "paid": "d", "money": "u", "costs": "costs", "note": "t2000", "old": "ts"}'
+    when 'plan' then '{"name": "t120!", "name_fr": "t120", "words": "t600", "words_fr": "t600", "price": "n!", "deposit": "n", "reels": "i200", "off": "b"}'
+    when 'rate' then '{"label": "t120!", "amount": "n!", "per": "one:day|reel|month|shoot"}'
+    when 'studio' then '{"goal": "n", "days": "i90", "valid": "i90", "seller": "t1000", "seller_en": "t1000", "terms": "t1000", "terms_en": "t1000"}'
+    -- A brand has the id of its brand: there is one of these each.
+    when 'brand' then '{"who": "t120", "phone": "t60", "email": "t160", "ig": "t160", "site": "link", "city": "t80", "address": "t400", "about": "t2000", "voice": "t2000", "dos": "t2000", "donts": "t2000", "note": "t4000", "logo": "photo"}'
+    -- who: somebody at Gecko. day: by when. last: the day it was done before it came back. nudge: the message to a client it was.
+    when 'task' then '{"title": "t200!", "who": "u", "at": "h", "done": "d", "by": "t120", "every": "one:day|week|two|month", "last": "d", "nudge": "t80", "note": "t2000"}'
+    -- What a reel did. at: seven days or thirty after it went online. hook: which of its two starts. day: when it went online.
+    when 'result' then '{"at": "one:7|30!", "views": "i2000000000", "reach": "i2000000000", "likes": "i2000000000", "comments": "i2000000000", "saves": "i2000000000", "shares": "i2000000000", "follows": "i2000000000", "watch": "n", "hook": "one:a|b", "where": "one:instagram|tiktok|facebook|youtube|other", "link": "link", "note": "t1000"}'
+    -- One for each month, with its id. given: the day the client could open it.
+    when 'report' then '{"words": "t4000", "next": "t4000", "given": "d"}'
+    -- A format of ours, made out of a reel.
+    when 'format' then '{"name": "t120!", "line": "t600", "why": "t600", "seconds": "i600", "reel_kind": "one:reel|carousel|photos", "lines": "script!"}'
+  end::jsonb
+$$;
+create or replace function g.thing_check(i g.things) returns void language plpgsql stable security definer set search_path = '' as $$
+begin
+  if i.kind = 'ask' and (i.month_id is null or not exists (select 1 from g.things y where y.id = (i.data->>'who')::uuid and y.kind in ('person', 'place'))) then raise exception 'not_found'; end if;
+  if i.kind = 'brand' and i.id is distinct from i.brand_id then raise exception 'bad_call'; end if;
+  if i.kind = 'task' and i.data ? 'who' and not exists (select 1 from g.people p where p.id = (i.data->>'who')::uuid and p.side = 'gecko' and not p.gone) then raise exception 'not_found'; end if;
+  if i.kind = 'report' and i.id is distinct from i.month_id then raise exception 'bad_call'; end if;
+  if i.kind = 'result' then
+    if i.reel_id is null or not exists (select 1 from g.reels r where r.id = i.reel_id and r.step = 'live') then raise exception 'not_now'; end if;
+    if exists (select 1 from g.things y where y.kind = 'result' and not y.gone and y.id <> i.id and y.reel_id = i.reel_id and y.data->>'at' = i.data->>'at' and coalesce(y.data->>'hook', '') = coalesce(i.data->>'hook', '') and coalesce(y.data->>'where', '') = coalesce(i.data->>'where', '')) then raise exception 'exists'; end if;
+  end if;
+  if i.data ? 'photos' and exists (select 1 from jsonb_array_elements_text(i.data->'photos') p where not exists (select 1 from g.files f where f.id = p::uuid and f.kind = 'photo' and f.on_id = i.id and f.done_at is not null and not f.gone)) then raise exception 'needs_files'; end if;
+  if i.data ? 'receipt' and not exists (select 1 from g.files f where f.id = (i.data->>'receipt')::uuid and f.kind = 'receipt' and f.on_id = i.id and f.done_at is not null and not f.gone) then raise exception 'needs_files'; end if;
+  if i.data ? 'money' and not exists (select 1 from g.money y where y.id = (i.data->>'money')::uuid and y.month_id = i.month_id) then raise exception 'not_found'; end if;
+end
+$$;
+create or replace function g.thing_tell(i g.things) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if i.brand_id is not null then perform g.ping(i.brand_id, case when i.kind in ('ask', 'report', 'brand') or (i.kind = 'doc' and i.data ? 'number') or (i.kind = 'result' and exists (select 1 from g.things p where p.id = i.month_id and p.kind = 'report' and not p.gone and p.data ? 'given')) then array['gecko', 'client'] else array['gecko'] end); end if;
+  perform g.ping_leads();
+end
+$$;
+
+-- What one reel did, for its month's report. The note stays with us.
+create function g.results_for(me g.people, p_month uuid) returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg((case when me.side = 'gecko' then i.data else i.data - 'note' end) || jsonb_build_object('id', i.id, 'reel', i.reel_id, 'day', i.day) order by i.made_at, i.id), '[]') from g.things i where i.kind = 'result' and i.month_id = p_month and not i.gone
+$$;
+-- Every reel that is online, with its first lines, and every number we have.
+create function g.list_results() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare me g.people := g.me();
+begin
+  if me.id is null then raise exception 'sign_in'; end if;
+  if not g.boss(me) then raise exception 'not_you'; end if;
+  return jsonb_build_object('what', 'results', 'today', g.today(),
+    'items', (select coalesce(jsonb_agg(g.thing_row(i) order by i.made_at, i.id), '[]') from g.things i left join g.months m on m.id = i.month_id where i.kind in ('result', 'report') and not i.gone and not coalesce(m.gone, false)),
+    'reels', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'month', m.id, 'month_name', m.name, 'brand', r.brand_id, 'kind', r.kind, 'format', r.format, 'day', (r.since at time zone 'Africa/Tunis')::date,
+        'title', coalesce((select l.text from g.lines l where l.reel_id = r.id and l.kind = 'title' and not l.gone order by l.pos limit 1), ''),
+        'hooks', (select coalesce(jsonb_agg(l.text order by l.pos, l.id), '[]') from g.lines l where l.reel_id = r.id and l.kind = 'hook' and not l.gone and trim(l.text) <> ''),
+        'two', exists (select 1 from g.versions v where v.reel_id = r.id and v.what = 'cut' and v.content ? 'b')) order by r.since desc, r.id), '[]')
+      from g.reels r join g.months m on m.id = r.month_id where r.step = 'live' and not r.gone and not m.gone));
+end
+$$;
+-- Formats of our own, for whoever writes, and what each format did so far: how many reels, and their views.
+create function g.list_formats() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare me g.people := g.me();
+begin
+  if me.id is null then raise exception 'sign_in'; end if;
+  if not g.boss(me) then raise exception 'not_you'; end if;
+  return jsonb_build_object('what', 'formats', 'today', g.today(),
+    'items', (select coalesce(jsonb_agg(g.thing_row(i) order by lower(i.data->>'name'), i.id), '[]') from g.things i where i.kind = 'format' and not i.gone),
+    'did', (select coalesce(jsonb_object_agg(z.format, z.did), '{}') from (select y.format, jsonb_agg(y.views order by y.views) did from (
+        select distinct on (r.id) r.id, r.format, (i.data->>'views')::bigint views from g.things i join g.reels r on r.id = i.reel_id where i.kind = 'result' and not i.gone and not r.gone and r.format is not null and i.data ? 'views' order by r.id, (i.data->>'at')::int desc, (i.data->>'views')::bigint desc) y group by y.format) z));
+end
+$$;
+create or replace function g.list(p_what text) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if p_what = 'book' then return g.list_book(); end if;
+  if p_what = 'money' then return g.list_money(); end if;
+  if p_what = 'tasks' then return g.list_tasks(); end if;
+  if p_what = 'brands' then return g.list_brands(); end if;
+  if p_what = 'results' then return g.list_results(); end if;
+  if p_what = 'formats' then return g.list_formats(); end if;
+  if p_what ~ '^brand [0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' then return g.list_brand(substr(p_what, 7)::uuid); end if;
+  raise exception 'bad_call';
+end
+$$;
+
+alter function g.month(uuid) rename to month_brand;
+create function g.month(p_month uuid) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare x jsonb := g.month_brand(p_month); me g.people := g.me(); r jsonb; d g.days;  -- asks who is there, and refuses
+begin
+  select i.data into r from g.things i where i.id = p_month and i.kind = 'report' and not i.gone;
+  if g.boss(me) or (me.side = 'client' and r ? 'given') then x := x || jsonb_build_object('report', coalesce(r, '{}'), 'results', g.results_for(me, p_month)); end if;
+  -- The day we film them has a page of its own at Gecko. Its address is all a client needs of it.
+  if jsonb_typeof(x->'shoot') = 'object' then
+    select y.* into d from g.days y where not y.gone and y.day = (x->'shoot'->>'day')::date and exists (select 1 from g.day_reels q join g.reels z on z.id = q.reel_id where q.day_id = y.id and not q.gone and z.month_id = p_month) order by y.made_at limit 1;
+    if d.id is not null then x := x || jsonb_build_object('shoot', (x->'shoot') || jsonb_strip_nulls(jsonb_build_object('address', nullif(d.address, ''), 'map', nullif(d.map, '')))); end if;
+  end if;
+  if me.side = 'client' then
+    x := x || jsonb_build_object('with', (select coalesce(jsonb_agg(jsonb_build_object('name', p.name, 'me', p.id = me.id, 'decides', s.decides, 'money', s.money) order by p.id <> me.id, lower(p.name)), '[]') from g.seats s join g.people p on p.id = s.person_id where s.brand_id = (x->'brand'->>'id')::uuid and p.side = 'client' and not p.gone));
+  end if;
+  return x;
+end
+$$;
+
+revoke all on function g.thing_spec(text), g.thing_check(g.things), g.thing_tell(g.things), g.results_for(g.people, uuid), g.list_results(), g.list_formats(), g.list(text), g.month(uuid), g.month_brand(uuid) from public, authenticated, anon;
+grant execute on function g.month(uuid) to authenticated;
+
+-- ==== 202612290019_next_moving.sql ====
+-- The new Gecko app: moving in. What the live app holds for the studio itself comes over with a press, and the press can be made again.
+--
+-- 1. It only reads the live app's tables. Nothing in them is changed.
+-- 2. g.came remembers what came, under the id it had. The same thing comes once, also when it was changed or set aside here since.
+-- 3. A name that is here already isn't added a second time. A payment that a month or an invoice shows isn't a line as well.
+-- 4. What a field here can't hold goes into the note beside it, in words. Nobody's gender is guessed.
+-- 5. The latest of a campaign that was copied before: its new videos, versions, notes and yeses, each on the reel the founder said.
+-- 6. Only the founder, and only from a studio where they are the founder. Ten minutes to take it back.
+
+create table g.came (old text primary key, kind text not null, to_id uuid not null, press uuid not null, month_id uuid, at timestamptz not null default clock_timestamp(), gone boolean not null default false);  -- month_id: a line or an invoice that turned out to be a payment of that month
+create index on g.came (press);
+create table g.moves (id uuid primary key, n bigint generated always as identity, at timestamptz not null default clock_timestamp(), person_id uuid not null references g.people(id), what text not null, was jsonb not null default '{}', now jsonb not null default '{}', undone boolean not null default false);
+alter table g.came enable row level security; alter table g.moves enable row level security;
+revoke all on table g.came, g.moves from public, authenticated, anon;
+
+-- The studios of the live app where this login is the founder.
+create function g.my_old() returns uuid[] language plpgsql stable security definer set search_path = '' as $$
+begin
+  if coalesce((g.me()).role, '') <> 'founder' then raise exception 'not_you'; end if;
+  return array(select w.workspace_id from public.workspace_members w where w.user_id = auth.uid() and w.role = 'founder');
+end
+$$;
+-- The brand here that a client of the live app became.
+create function g.old_brand(p_workspace uuid, p_client text) returns uuid language plpgsql stable security definer set search_path = '' as $$
+declare b uuid;
+begin
+  if p_client is null then return null; end if;
+  select m.brand_id into b from g.brought x join g.months m on m.id = x.month_id where x.workspace_id = p_workspace and x.client_id = p_client and not m.gone order by x.at limit 1;
+  if b is null then select y.id into b from g.brands y join public.clients c on c.workspace_id = p_workspace and c.id = p_client and lower(trim(c.brand)) = lower(y.name) where not y.gone limit 1; end if;
+  return b;
+end
+$$;
+create function g.old_name(p_workspace uuid, p_client text) returns text language plpgsql stable security definer set search_path = '' as $$
+begin return (select nullif(trim(c.brand), '') from public.clients c where c.workspace_id = p_workspace and c.id = p_client); end
+$$;
+-- Words, one under the other, without the empty ones.
+create function g.stack(variadic p text[]) returns text language sql immutable set search_path = '' as $$ select nullif(string_agg(trim(x), e'\n' order by o), '') from unnest(p) with ordinality q(x, o) where trim(coalesce(x, '')) <> '' $$;
+create function g.https(p text) returns text language sql immutable set search_path = '' as $$ select case when trim(coalesce(p, '')) ~ '^https://[^\s"<>]+$' and length(trim(p)) <= 1000 then trim(p) end $$;
+-- "250 a day", "la journée", "par reel": what a price is for, if somebody wrote it.
+create function g.per(p text) returns text language sql immutable set search_path = '' as $$
+  select case when p ~* '(half|demi)' then 'half' when p ~* '(hour|heure|/h\M)' then 'hour' when p ~* '(week|semaine)' then 'week' when p ~* '(shoot|tournage)' then 'shoot' when p ~* '(day|jour)' then 'day' when p ~* '(reel|vid|each|piece|pièce|item|post)' then 'item' end
+$$;
+
+-- One thing, cleaned as if somebody had typed it. True: it came. False: it is here already.
+create function g.move_in(p_press uuid, me g.people, p_old text, p_kind text, d jsonb, p_day date default null, p_brand uuid default null, p_month uuid default null) returns boolean language plpgsql set search_path = '' as $$
+declare i uuid := gen_random_uuid(); c g.came; back boolean;
+begin
+  select * into c from g.came where old = p_old;
+  if c.old is not null and not c.gone then return false; end if;
+  -- It came before and was taken back: the same one is there again. If somebody brought it back by hand, it is theirs, as it is.
+  if c.kind = p_kind and exists (select 1 from g.things t where t.id = c.to_id) then
+    update g.things set gone = false, brand_id = p_brand, month_id = p_month, day = p_day, data = data || g.clean(jsonb_strip_nulls(d), g.thing_spec(p_kind)), changed_at = clock_timestamp() where id = c.to_id and gone;
+    back := found;
+    update g.came set gone = false, press = case when back then p_press else press end, month_id = null, at = clock_timestamp() where old = p_old;
+    return back;
+  end if;
+  insert into g.things (id, kind, brand_id, month_id, day, data, by_id) values (i, p_kind, p_brand, p_month, p_day, g.clean(jsonb_strip_nulls(d), g.thing_spec(p_kind)), me.id);
+  insert into g.came (old, kind, to_id, press) values (p_old, p_kind, i, p_press) on conflict (old) do update set to_id = i, kind = p_kind, press = p_press, gone = false, at = clock_timestamp();
+  return true;
+end
+$$;
+create function g.came_as(p_press uuid, p_old text, p_kind text, p_to uuid) returns void language sql set search_path = '' as $$
+  insert into g.came (old, kind, to_id, press) values (p_old, p_kind, p_to, p_press) on conflict (old) do update set to_id = p_to, kind = p_kind, press = p_press, gone = false, at = clock_timestamp()
+$$;
+create function g.has_come(p_old text) returns boolean language sql stable set search_path = '' as $$ select exists (select 1 from g.came c where c.old = p_old and not c.gone) $$;
+-- Somebody or a place of that name, here already.
+create function g.knows(p_name text, p_kinds text[]) returns uuid language sql stable set search_path = '' as $$
+  select t.id from g.things t where not t.gone and t.kind = any (p_kinds) and lower(regexp_replace(trim(t.data->>'name'), '\s+', ' ', 'g')) = lower(regexp_replace(trim(p_name), '\s+', ' ', 'g')) order by t.made_at limit 1
+$$;
+
+-- ---------- people, places, gear ----------
+create function g.move_people(p_press uuid, me g.people) returns jsonb language plpgsql set search_path = '' as $$
+declare ws uuid[] := g.my_old(); x record; y record; d jsonb; k text; n int := 0; known int := 0; bad jsonb := '[]'; house uuid; busy jsonb; r text;
+begin
+  for x in select * from public.studio_roster t where t.workspace_id = any (ws) order by t.created_at, t.id loop
+    r := lower(trim(x.role)); k := case when x.kind in ('talent', 'creator') then 'person' else 'place' end;
+    if not g.has_come('roster:' || x.id) then
+      house := g.knows(x.name, array[k]);
+      if house is not null then known := known + 1; perform g.came_as(p_press, 'roster:' || x.id, 'known', house);
+      else
+        begin
+          -- Days in a row are one line.
+          select jsonb_agg(jsonb_build_object('from', q.a, 'to', q.b) order by q.a) into busy from (select min(v) a, max(v) b from (select v, v - (row_number() over (order by v))::int g from (select distinct v from unnest(x.busy_on) v where v >= g.today()) u) s group by g order by 1 limit 100) q;
+          d := jsonb_build_object('name', trim(x.name), 'city', x.city, 'phone', x.phone, 'ig', x.instagram, 'price', x.rate, 'per', g.per(x.rate_note), 'rating', x.rating, 'tags', to_jsonb(x.tags), 'busy', busy, 'pic', g.https(x.photo_url),
+            'works', case when g.https(x.link) is not null then jsonb_build_array(g.https(x.link)) end, 'stand', case when x.hidden then 'no' end,
+            'note', left(g.stack(x.notes, x.rate_note, case when g.https(x.link) is null then x.link end, case when g.https(x.photo_url) is null then x.photo_url end, case when k = 'place' then x.email end), 4000));
+          if k = 'person' then
+            d := d || jsonb_build_object('email', x.email, 'is', jsonb_build_array(case when x.kind = 'creator' then 'ugc' when r = 'actor' then 'actor' when r = 'model' then 'model' when r = 'creator' then 'ugc' when r = 'voice' then 'voice' when r = 'extra' then 'extra' when r = 'host' then 'host' when r = '' then 'model' else 'actor' end)
+                || case when x.kind = 'creator' and r = 'voice' then '["voice"]'::jsonb else '[]'::jsonb end,
+              'role', case when r not in ('', 'actor', 'model', 'creator', 'voice', 'extra', 'host', 'ugc creator') then x.role end);
+          else
+            d := d || jsonb_build_object('type', case when r in ('studio', 'photo studio', 'video studio') then 'studio' when r = 'home' then 'home' when r = 'shop' then 'shop' when r in ('café', 'cafe') then 'cafe' when r = 'restaurant' then 'restaurant' when r = 'outdoor' then 'outdoor' when r = 'office' then 'office'
+                when r in ('rental house', 'lighting', 'sound', 'drone') then 'rental' when x.kind = 'studio' then 'studio' else 'other' end,
+              'role', case when r not in ('', 'studio', 'home', 'shop', 'café', 'cafe', 'restaurant', 'outdoor', 'office', 'rental house') then x.role end);
+          end if;
+          if g.move_in(p_press, me, 'roster:' || x.id, k, d) then n := n + 1; end if;
+        exception when others then bad := bad || to_jsonb(x.name); end;
+      end if;
+    end if;
+    -- What a place rents is gear, from that place.
+    select c.to_id into house from g.came c where c.old = 'roster:' || x.id and not c.gone;
+    if house is not null and k = 'place' then
+      for y in select e, o from jsonb_array_elements(x.gear) with ordinality q(e, o) where trim(coalesce(e->>'name', '')) <> '' loop
+        if g.has_come('gear:' || x.id || ':' || lower(trim(y.e->>'name'))) then continue; end if;
+        begin
+          if g.move_in(p_press, me, 'gear:' || x.id || ':' || lower(trim(y.e->>'name')), 'gear', jsonb_build_object('name', left(trim(y.e->>'name'), 120), 'house', house, 'price', y.e->'rate', 'per', g.per(y.e->>'unit'), 'note', case when g.per(y.e->>'unit') is null then y.e->>'unit' end)) then n := n + 1; end if;
+        exception when others then bad := bad || to_jsonb(y.e->>'name'); end;
+      end loop;
+    end if;
+  end loop;
+  -- Faces and places that were proposed to a client, and never put on the studio's own lists.
+  for x in select * from public.production_options t where t.workspace_id = any (ws) and t.kind in ('talent', 'location') order by t.created_at, t.id loop
+    if g.has_come('option:' || x.id) then continue; end if;
+    k := case x.kind when 'talent' then 'person' else 'place' end; house := g.knows(x.name, array[k]);
+    if house is not null then known := known + 1; perform g.came_as(p_press, 'option:' || x.id, 'known', house); continue; end if;
+    begin
+      d := jsonb_build_object('name', trim(x.name), 'price', nullif(x.cost, 0), 'per', g.per(x.cost_note), 'works', case when g.https(x.link) is not null then jsonb_build_array(g.https(x.link)) end,
+        'old', (select jsonb_agg('photo:' || p) from unnest(x.photos) p), 'note', left(g.stack(x.details, x.private_notes, x.cost_note, x.usage_terms, case when g.https(x.link) is null then x.link end), 4000));
+      if k = 'person' then d := d || jsonb_build_object('is', jsonb_build_array(case when x.role ~* 'voi' then 'voice' when x.role ~* 'extra|figur' then 'extra' when x.role ~* 'model|mannequin' then 'model' else 'actor' end), 'role', case when x.role !~* '^(main|extra|voice|model|actor)?$' then x.role end);
+      else d := d || jsonb_build_object('type', case when x.role ~* 'studio' then 'studio' when x.role ~* 'home|house|flat|maison|appart|villa' then 'home' when x.role ~* 'shop|boutique' then 'shop' when x.role ~* 'caf' then 'cafe' else 'other' end, 'city', x.role); end if;
+      if g.move_in(p_press, me, 'option:' || x.id, k, d) then n := n + 1; end if;
+    exception when others then bad := bad || to_jsonb(x.name); end;
+  end loop;
+  -- Whoever worked on a shoot. The same name on two days is one person, with the last number they gave.
+  for x in select distinct on (lower(trim(t.name))) t.*, (select y2.phone from public.shoot_day_people y2 where y2.workspace_id = t.workspace_id and lower(trim(y2.name)) = lower(trim(t.name)) and y2.phone <> '' order by y2.created_at desc limit 1) last_phone
+      from public.shoot_day_people t where t.workspace_id = any (ws) and t.side in ('crew', 'talent') and t.removed_at is null order by lower(trim(t.name)), t.created_at desc loop
+    k := 'crew:' || lower(trim(x.name));
+    if g.has_come(k) then continue; end if;
+    house := g.knows(x.name, array['person']);
+    if house is not null then known := known + 1; perform g.came_as(p_press, k, 'known', house); continue; end if;
+    begin
+      if g.move_in(p_press, me, k, 'person', jsonb_build_object('name', trim(x.name), 'phone', x.last_phone, 'role', x.role, 'is', jsonb_build_array(case x.side when 'crew' then 'crew' else 'actor' end))) then n := n + 1; end if;
+    exception when others then bad := bad || to_jsonb(x.name); end;
+  end loop;
+  return jsonb_build_object('new', n, 'known', known, 'left', bad);
+end
+$$;
+
+-- ---------- money ----------
+-- A delivery says what its client still owes, and it is newer than the old app's pages: a payment of that amount isn't copied as paid.
+-- The one that did arrive (a deposit, or the day the delivery names) is.
+create function g.still_owed(p_brand uuid, p_amount numeric, p_label text, p_on date) returns boolean language sql stable security definer set search_path = '' as $$
+  select p_label is distinct from 'deposit' and exists (select 1 from g.deliveries d join g.brands b on lower(trim(b.name)) = lower(trim(d.name))
+    where b.id = p_brand and d.paid_at is null and d.due = p_amount and (d.had_on is null or p_on is distinct from d.had_on)) $$;
+
+create function g.move_money(p_press uuid, me g.people) returns jsonb language plpgsql set search_path = '' as $$
+declare ws uuid[] := g.my_old(); x record; d jsonb; n int := 0; known int := 0; bad jsonb := '[]'; b uuid; m uuid; pay g.money; tax numeric; paid jsonb := '[]'; s record; way text; owed boolean;
+begin
+  for x in select * from public.invoices t where t.workspace_id = any (ws) order by t.issue_date, t.number nulls last, t.created_at loop
+    if g.has_come('invoice:' || x.id) then continue; end if;
+    b := g.old_brand(x.workspace_id, x.client_id); pay := null; m := null; owed := x.status = 'paid' and g.still_owed(b, x.total, x.kind, x.paid_on);
+    -- An invoice for a payment that a month shows is about that payment. The money is counted there, once.
+    if x.status <> 'void' then
+      select y.* into pay from g.money y join g.months z on z.id = y.month_id join g.brought w on w.month_id = z.id
+        where w.workspace_id = x.workspace_id and w.client_id = x.client_id and not z.gone and y.dir = 'in' and y.amount = x.total and (x.project_id is null or w.project_id = x.project_id)
+          and not exists (select 1 from g.things t where t.kind = 'doc' and not t.gone and t.data->>'money' = y.id::text) order by y.label <> x.kind, z.at limit 1;
+    end if;
+    m := pay.month_id;
+    if m is null then select w.month_id into m from g.brought w join g.months z on z.id = w.month_id where w.workspace_id = x.workspace_id and w.client_id = x.client_id and w.project_id = x.project_id and not z.gone limit 1; end if;
+    begin
+      tax := x.total - coalesce((select sum((l->>'qty')::numeric * (l->>'unit')::numeric) from jsonb_array_elements(x.lines) l), 0);
+      d := jsonb_build_object('type', 'invoice', 'lang', x.lang, 'number', x.number, 'state', case when owed then 'sent' else nullif(x.status, 'draft') end, 'paid', case when not owed then x.paid_on end, 'until', x.due_date, 'money', pay.id,
+        'title', coalesce(nullif(trim(x.title), ''), case x.kind when 'deposit' then case x.lang when 'en' then 'Deposit' else 'Acompte' end when 'balance' then case x.lang when 'en' then 'Balance' else 'Solde' end when 'month' then case x.lang when 'en' then 'A month of reels' else 'Un mois de reels' end else case x.lang when 'en' then 'Invoice' else 'Facture' end end),
+        'to', left(coalesce(nullif(trim(x.bill_to->>'name'), ''), g.old_name(x.workspace_id, x.client_id), x.client_id), 200), 'address', left(g.stack(x.bill_to->>'address', x.bill_to->>'taxId'), 400), 'contact', left(g.stack(x.bill_to->>'contact', x.bill_to->>'email'), 200),
+        'lines', (select jsonb_agg(l - 'taxed' - 'optionId') from jsonb_array_elements(x.lines) l), 'less', case when tax < 0 then -tax end,
+        'more', case when tax > 0 then jsonb_build_array(jsonb_build_object('label', left(coalesce((select string_agg(l->>'label', ', ') from jsonb_array_elements(x.taxes) l), 'Total'), 200), 'amount', tax)) end,
+        'seller', left(g.stack(x.seller->>'legalName', x.seller->>'name', x.seller->>'address', x.seller->>'taxId', x.seller->>'contact'), 1000), 'terms', left(x.seller->>'payment', 1000), 'note', left(g.stack(x.note, x.void_reason, x.paid_how), 2000),
+        -- The tax fields of the live app, as they were.
+        'old', (select jsonb_agg(left(l::text, 500)) from jsonb_array_elements(x.taxes) l));
+      if g.move_in(p_press, me, 'invoice:' || x.id, 'doc', d, x.issue_date, b, m) then
+        n := n + 1;
+        if pay.id is not null and pay.paid_on is null and x.status = 'paid' and not owed and not g.still_owed(b, pay.amount, pay.label, null) then update g.money set paid_on = x.paid_on where id = pay.id; paid := paid || to_jsonb(pay.id); end if;
+      end if;
+    exception when others then bad := bad || to_jsonb(coalesce(x.number, x.title)); end;
+  end loop;
+
+  for x in select * from public.finance_entries t where t.workspace_id = any (ws) order by coalesce(t.done_on, t.due_on), t.created_at loop
+    if g.has_come('entry:' || x.id) then continue; end if;
+    b := g.old_brand(x.workspace_id, x.client_id); pay := null; owed := x.kind = 'in' and x.status = 'done' and g.still_owed(b, x.amount, x.category, x.done_on);
+    -- Written down beside its invoice: the invoice says it already.
+    if x.kind = 'in' and trim(x.reference) <> '' then
+      select t.id into m from g.things t where t.kind = 'doc' and not t.gone and t.data->>'number' = trim(x.reference) limit 1;
+      if m is not null then perform g.came_as(p_press, 'entry:' || x.id, 'known', m); known := known + 1; continue; end if;
+    end if;
+    -- A payment of a month that was copied: it is on the month, and says the day it came.
+    if x.kind = 'in' and x.client_id is not null and x.category in ('client', 'deposit') then
+      select y.* into pay from g.money y join g.months z on z.id = y.month_id join g.brought w on w.month_id = z.id
+        where w.workspace_id = x.workspace_id and w.client_id = x.client_id and not z.gone and y.dir = 'in' and y.amount = x.amount
+          and not exists (select 1 from g.came c where c.kind = 'payment' and c.to_id = y.id and not c.gone)
+          and not exists (select 1 from g.things t where t.kind = 'doc' and not t.gone and t.data->>'money' = y.id::text and x.status = 'planned' and t.data->>'state' = 'paid')
+        order by (x.category = 'deposit') <> (y.label = 'deposit'), (y.paid_on is null) <> (x.status = 'planned'), z.at limit 1;
+      if pay.id is not null then
+        perform g.came_as(p_press, 'entry:' || x.id, 'payment', pay.id); known := known + 1;
+        if pay.paid_on is null and x.status = 'done' and not g.still_owed(b, pay.amount, pay.label, null) then update g.money set paid_on = x.done_on where id = pay.id; paid := paid || to_jsonb(pay.id); end if;
+        continue;
+      end if;
+    end if;
+    begin
+      way := case when x.method in ('d17', 'flouci') then 'other' else nullif(x.method, '') end;
+      d := jsonb_build_object('dir', x.kind, 'label', trim(x.title), 'amount', x.amount, 'paid', case when x.status = 'done' and not owed then x.done_on end, 'who', coalesce(nullif(trim(x.counterparty), ''), case when b is null then left(g.old_name(x.workspace_id, x.client_id), 160) end), 'how', way, 'ref', x.reference,
+        'cat', case x.category when 'talent' then 'crew' when 'location' then 'place' when 'props' then 'props' when 'crew' then 'crew' when 'gear' then 'gear' when 'equipment' then 'gear' when 'transport' then 'travel' when 'food' then 'food' when 'ads' then 'ads' when 'software' then 'app' when 'rent' then 'office' when 'utilities' then 'office' else case when x.kind = 'out' then 'other' end end,
+        'note', left(g.stack(x.note, case when x.method in ('d17', 'flouci') then initcap(x.method) end, case when x.category in ('salaries', 'taxes', 'bank', 'capital', 'refund', 'other-in') then initcap(replace(x.category, '-in', '')) end), 2000),
+        'old', case when x.vat_rate > 0 then jsonb_build_array('TVA ' || trim_scale(x.vat_rate) || ' %') else '[]' end || coalesce((select jsonb_agg('receipt:' || p) from unnest(x.receipts) p), '[]'));
+      if g.move_in(p_press, me, 'entry:' || x.id, 'line', d, case when x.status = 'done' then x.done_on else x.due_on end, b) then n := n + 1; end if;
+    exception when others then bad := bad || to_jsonb(x.title); end;
+  end loop;
+
+  -- What stands on our invoices, if nobody wrote it here yet.
+  select * into s from public.invoice_settings t where t.workspace_id = any (ws) and trim(t.legal_name || t.payment) <> '' limit 1;
+  if s.workspace_id is not null and not exists (select 1 from g.things t where t.id = '00000000-0000-4000-9000-000000000020' and not t.gone) and not g.has_come('details') then
+    begin
+      insert into g.things (id, kind, data, by_id) values ('00000000-0000-4000-9000-000000000020', 'studio', g.clean(jsonb_strip_nulls(jsonb_build_object('goal', 3000, 'valid', 14, 'days', s.due_days, 'seller', left(g.stack(s.legal_name, s.address, s.tax_id, s.contact), 1000), 'seller_en', left(g.stack(s.legal_name, s.address, s.tax_id, s.contact), 1000), 'terms', s.payment, 'terms_en', s.payment)), g.thing_spec('studio')), me.id) on conflict (id) do update set data = excluded.data, gone = false, changed_at = clock_timestamp();
+      perform g.came_as(p_press, 'details', 'studio', '00000000-0000-4000-9000-000000000020'); n := n + 1;
+    exception when others then bad := bad || to_jsonb(s.legal_name); end;
+  end if;
+  return jsonb_build_object('new', n, 'known', known, 'left', bad, 'paid', paid);
+end
+$$;
+
+-- A campaign that comes after its money: what was a line or an invoice by itself is a payment of the month now, and is counted there.
+create function g.settle(p_month uuid) returns void language plpgsql security definer set search_path = '' as $$
+declare b g.brought; pay record; x record;
+begin
+  select * into b from g.brought where month_id = p_month;
+  for pay in select y.*, m.brand_id from g.money y join g.months m on m.id = y.month_id where y.month_id = p_month and y.dir = 'in' and y.amount > 0 order by y.label <> 'deposit' loop
+    -- Its invoice, if there is one that is for no other payment.
+    select t.id, i.paid_on into x from public.invoices i join g.came c on c.old = 'invoice:' || i.id and not c.gone join g.things t on t.id = c.to_id and not t.gone
+      where i.workspace_id = b.workspace_id and i.client_id = b.client_id and i.status <> 'void' and i.total = pay.amount and not t.data ? 'money' order by i.kind <> pay.label, i.issue_date limit 1;
+    if x.id is not null then
+      if g.still_owed(pay.brand_id, pay.amount, pay.label, null) then x.paid_on := null; end if;
+      update g.things set data = data || jsonb_build_object('money', pay.id), month_id = p_month, brand_id = pay.brand_id, changed_at = clock_timestamp() where id = x.id;
+      update g.came set month_id = p_month where to_id = x.id and not gone and kind = 'doc';
+      update g.money set paid_on = coalesce(paid_on, x.paid_on) where id = pay.id;
+    end if;
+    x := null;
+    -- And the line somebody wrote when it came in.
+    select t.id, f.done_on, f.status into x from public.finance_entries f join g.came c on c.old = 'entry:' || f.id and not c.gone and c.kind = 'line' join g.things t on t.id = c.to_id and not t.gone
+      where f.workspace_id = b.workspace_id and f.client_id = b.client_id and f.kind = 'in' and f.category in ('client', 'deposit') and f.amount = pay.amount order by (f.category = 'deposit') <> (pay.label = 'deposit'), f.done_on limit 1;
+    if x.id is not null then
+      update g.things set gone = true, changed_at = clock_timestamp() where id = x.id;
+      update g.came set month_id = p_month where to_id = x.id and not gone and kind = 'line';
+      if x.status = 'done' and not g.still_owed(pay.brand_id, pay.amount, pay.label, null) then update g.money set paid_on = coalesce(paid_on, x.done_on) where id = pay.id; end if;
+    end if;
+    x := null;
+  end loop;
+  -- What a delivery says is newer: this half is still to pay, and that one came on that day.
+  update g.money y set paid_on = null from g.months m where m.id = y.month_id and m.id = p_month and y.dir = 'in' and y.paid_on is not null and g.still_owed(m.brand_id, y.amount, y.label, null);
+  update g.money y set paid_on = d.had_on from g.months m, g.brands r, g.deliveries d where m.id = y.month_id and m.id = p_month and r.id = m.brand_id and lower(trim(r.name)) = lower(trim(d.name))
+    and y.dir = 'in' and y.label = 'deposit' and y.paid_on = g.today() and d.had = y.amount and d.had_on is not null;
+end
+$$;
+-- The campaign was taken back: they stand by themselves again.
+create function g.unsettle(p_month uuid) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  update g.things t set gone = false, changed_at = clock_timestamp() from g.came c where c.month_id = p_month and c.to_id = t.id and c.kind = 'line' and not c.gone;
+  update g.things t set data = data - 'money', month_id = null, changed_at = clock_timestamp() from g.came c where c.month_id = p_month and c.to_id = t.id and c.kind = 'doc' and not c.gone;
+  update g.came set month_id = null where month_id = p_month;
+  -- What had only been marked on its payments can come again by itself.
+  update g.came c set gone = true from g.money y where y.month_id = p_month and c.kind = 'payment' and c.to_id = y.id;
+end
+$$;
+
+-- ---------- open tasks, and what is still to come in the calendar ----------
+create function g.move_tasks(p_press uuid, me g.people) returns jsonb language plpgsql set search_path = '' as $$
+declare ws uuid[] := g.my_old(); x record; n int := 0; bad jsonb := '[]'; b uuid; who uuid;
+begin
+  for x in select t.*, null::text as at_time from public.tasks t where t.workspace_id = any (ws) and t.done_at is null order by t.due nulls last, t.created_at loop
+    if g.has_come('task:' || x.id) then continue; end if;
+    b := g.old_brand(x.workspace_id, x.client_id);
+    select p.id into who from g.people p where p.side = 'gecko' and not p.gone and trim(x.assignee_name) <> '' and split_part(lower(trim(p.name)), ' ', 1) = split_part(lower(trim(x.assignee_name)), ' ', 1) order by lower(p.name) <> lower(trim(x.assignee_name)) limit 1;
+    begin
+      if g.move_in(p_press, me, 'task:' || x.id, 'task', jsonb_build_object('title', trim(x.title), 'who', who, 'note', left(g.stack(x.notes, case when who is null then x.assignee_name end, case when b is null then g.old_name(x.workspace_id, x.client_id) end), 2000)), x.due, b) then n := n + 1; end if;
+    exception when others then bad := bad || to_jsonb(x.title); end;
+  end loop;
+  for x in select * from public.studio_events t where t.workspace_id = any (ws) and t.day >= g.today() order by t.day, t.at_time loop
+    if g.has_come('event:' || x.id) then continue; end if;
+    b := g.old_brand(x.workspace_id, x.client_id);
+    begin
+      if g.move_in(p_press, me, 'event:' || x.id, 'task', jsonb_build_object('title', trim(x.title), 'at', nullif(x.at_time, ''), 'who', me.id, 'note', left(g.stack(x.notes, x.link, case when b is null then g.old_name(x.workspace_id, x.client_id) end), 2000)), x.day, b) then n := n + 1; end if;
+    exception when others then bad := bad || to_jsonb(x.title); end;
+  end loop;
+  return jsonb_build_object('new', n, 'known', 0, 'left', bad);
+end
+$$;
+
+-- ---------- the latest of a campaign ----------
+-- The reel here that shows a video of the live app: its files stand under the video's own id.
+create function g.reel_of(p_cut uuid) returns uuid language sql stable set search_path = '' as $$
+  select v.reel_id from g.versions v join g.reels r on r.id = v.reel_id where v.what = 'cut' and v.content->>'file' like 'previews/%/' || p_cut || '/%' and not r.gone order by r.since limit 1
+$$;
+-- A reel that got a video of its own here is ours now: nothing from the live app goes on it.
+create function g.own_cut(p_reel uuid) returns boolean language sql stable set search_path = '' as $$ select exists (select 1 from g.versions v where v.reel_id = p_reel and v.what = 'cut' and coalesce(v.content->>'file', '') not like 'previews/%') $$;
+create function g.cut_mark(p_cut uuid) returns text language plpgsql stable security definer set search_path = '' as $$
+begin return (select md5(concat_ws('|', c.status, c.version, c.approved_version, c.final_link, exists (select 1 from public.posts p where p.cut_id = c.id), (select string_agg(n.created_at || n.body || n.done, '' order by n.created_at, n.body) from public.cut_notes n where n.cut_id = c.id))) from public.cuts c where c.id = p_cut); end
+$$;
+create function g.latest(p_month uuid) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare b g.brought;
+begin
+  select x.* into b from g.brought x join g.months m on m.id = x.month_id where x.month_id = p_month and not m.gone;
+  if b.month_id is null then raise exception 'not_found'; end if;
+  if not g.may_bring(b.workspace_id) then raise exception 'not_you'; end if;
+  return jsonb_build_object(
+    'videos', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'title', c.title, 'versions', c.version, 'notes', (select count(*) from public.cut_notes n where n.cut_id = c.id and trim(n.body) <> ''), 'status', c.status, 'reel', g.reel_of(c.id),
+        'news', not exists (select 1 from g.came y where y.old = 'cut:' || c.id || ':' || g.cut_mark(c.id) and not y.gone)) order by c.position, c.title), '[]')
+      from public.cuts c where c.workspace_id = b.workspace_id and c.project_id = b.project_id and c.version > 0),
+    'reels', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'title', coalesce((select l.text from g.lines l where l.reel_id = r.id and l.kind = 'title' and not l.gone limit 1), ''), 'own', g.own_cut(r.id)) order by r.pos, r.id), '[]') from g.reels r where r.month_id = p_month and not r.gone));
+end
+$$;
+create function g.bring_latest(p_press uuid, me g.people, p_month uuid, p_pairs jsonb) returns jsonb language plpgsql set search_path = '' as $$
+declare b g.brought; m g.months; c record; r g.reels; x record; to_reel uuid; was jsonb := '{"reels": [], "fresh": [], "versions": [], "given": [], "items": [], "states": [], "paid": [], "events": []}'; ev uuid; n int := 0; notes int := 0; vs int := 0; who uuid; client uuid; it g.items; ti text; st text; sd text; tbl int; yes_ jsonb; opened boolean; p record; left_ jsonb := '[]'; seen uuid[] := '{}'; pos_n int;
+begin
+  select * into m from g.months where id = p_month and not gone; select * into b from g.brought where month_id = p_month;
+  if b.month_id is null or m.id is null then raise exception 'not_found'; end if;
+  if not g.may_bring(b.workspace_id) then raise exception 'not_you'; end if;
+  if jsonb_typeof(p_pairs) is distinct from 'object' then raise exception 'bad_call'; end if;
+  select q.id into client from g.people q join g.seats t on t.person_id = q.id where t.brand_id = m.brand_id and q.side = 'client' and not q.gone order by t.decides desc, q.id limit 1;
+  for c in select * from public.cuts y where y.workspace_id = b.workspace_id and y.project_id = b.project_id and y.version > 0 order by y.position, y.title loop
+    if not p_pairs ? c.id::text then continue; end if;
+    -- Where it came before is where it goes. After that, where the founder said. Two videos don't share a reel.
+    to_reel := g.reel_of(c.id);
+    if to_reel is null then begin to_reel := nullif(p_pairs->>(c.id::text), 'new')::uuid; exception when others then raise exception 'bad_call'; end; end if;
+    if to_reel is null then
+      to_reel := gen_random_uuid(); select count(*) into pos_n from g.reels y where y.month_id = p_month;
+      insert into g.reels (id, month_id, brand_id, kind, pos, step) values (to_reel, p_month, m.brand_id, 'reel', 'n' || lpad((pos_n + 1)::text, 3, '0'), 'edit');
+      perform g.bring_line(to_reel, 'title', c.title, 'm', me.id); was := jsonb_set(was, '{fresh}', was->'fresh' || to_jsonb(to_reel));
+    end if;
+    select * into r from g.reels where id = to_reel and month_id = p_month and not gone for update;
+    if r.id is null then raise exception 'not_found'; end if;
+    if r.id = any (seen) or g.own_cut(r.id) or exists (select 1 from g.versions v where v.reel_id = r.id and v.what = 'cut' and v.content->>'file' not like 'previews/%/' || c.id || '/%') then left_ := left_ || to_jsonb(c.title); continue; end if;
+    seen := seen || r.id; n := n + 1;
+    was := jsonb_set(was, '{reels}', was->'reels' || jsonb_build_object('id', r.id, 'step', r.step, 'stand', r.stand, 'table', r.on_table, 'scope', r.scope, 'ok', r.ok, 'if_done', r.if_done));
+    ti := coalesce((select l.text from g.lines l where l.reel_id = r.id and l.kind = 'title' and not l.gone limit 1), c.title);
+
+    for x in select * from public.cut_versions y where y.cut_id = c.id order by y.version loop
+      opened := c.status <> 'draft' or x.version < c.version;
+      if exists (select 1 from g.versions v where v.reel_id = r.id and v.what = 'cut' and v.v = x.version) then
+        if opened and exists (select 1 from g.versions v where v.reel_id = r.id and v.what = 'cut' and v.v = x.version and not v.given) then
+          update g.versions set given = true where reel_id = r.id and what = 'cut' and v = x.version; was := jsonb_set(was, '{given}', was->'given' || jsonb_build_object('reel', r.id, 'v', x.version)); end if;
+        continue;
+      end if;
+      insert into g.versions (reel_id, what, v, content, side, by_id, at, given) values (r.id, 'cut', x.version, jsonb_build_object('file', 'previews/' || x.path, 'seconds', x.seconds, 'changed', x.what_changed, 'title', ti), 'gecko', me.id, x.created_at, opened);
+      was := jsonb_set(was, '{versions}', was->'versions' || jsonb_build_object('reel', r.id, 'what', 'cut', 'v', x.version)); vs := vs + 1;
+    end loop;
+
+    for x in select * from public.cut_notes y where y.cut_id = c.id and trim(y.body) <> '' order by y.created_at loop
+      opened := x.from_client and not x.done and x.version = c.version and c.status in ('review', 'changes'); it := null;
+      select * into it from g.items i where i.reel_id = r.id and i.what = 'cut' and i.at = x.created_at and i.text = trim(x.body) limit 1;
+      if it.id is null then
+        select q.id into who from g.people q left join g.seats t on t.person_id = q.id and t.brand_id = m.brand_id where not q.gone and lower(q.name) = lower(trim(x.author_name)) and q.side = case when x.from_client then 'client' else 'gecko' end and (q.side = 'gecko' or t.brand_id is not null) limit 1;
+        insert into g.items (id, reel_id, what, v, spot, kind, text, by_id, at, state) values (gen_random_uuid(), r.id, 'cut', x.version, x.at_seconds, 'note', trim(x.body), coalesce(who, case when x.from_client then client end, me.id), x.created_at, case when opened then 'open' else 'taken' end) returning * into it;
+        was := jsonb_set(was, '{items}', was->'items' || to_jsonb(it.id)); notes := notes + 1;
+      elsif it.state = 'open' and not opened then
+        update g.items set state = 'taken' where id = it.id; was := jsonb_set(was, '{states}', was->'states' || jsonb_build_object('id', it.id, 'state', it.state));
+      end if;
+    end loop;
+
+    -- Where it stands. What went further here isn't pulled back.
+    if r.step <> 'live' and not (r.step = 'ready' and c.status <> 'approved') then
+      st := 'edit'; yes_ := r.ok; tbl := case when c.status in ('review', 'changes') then c.version end; sd := case c.status when 'review' then 'sent' when 'changes' then 'change' else 'making' end;
+      if c.status = 'approved' then
+        st := 'ready';
+        if yes_->>'edit' is distinct from c.approved_version::text then
+          yes_ := yes_ || jsonb_build_object('edit', c.approved_version);
+          select q.id into who from g.people q join g.seats t on t.person_id = q.id and t.brand_id = m.brand_id where not q.gone and q.side = 'client' and lower(q.name) = lower(trim(coalesce(c.approved_by, ''))) limit 1;
+          ev := gen_random_uuid(); was := jsonb_set(was, '{events}', was->'events' || to_jsonb(ev));
+          insert into g.events (id, at, person_id, brand_id, month_id, reel_id, what, was, now) values (ev, coalesce(c.approved_at, clock_timestamp()), coalesce(who, client, me.id), m.brand_id, p_month, r.id, 'yes', jsonb_build_object('ok', r.ok), jsonb_build_object('ok', yes_));
+        end if;
+        if c.final_link is not null and not exists (select 1 from g.versions v where v.reel_id = r.id and v.what = 'final') then
+          insert into g.versions (reel_id, what, v, content, side, by_id, at, given) values (r.id, 'final', 1, jsonb_build_object('link', c.final_link, 'note', c.final_note), 'gecko', me.id, coalesce(c.delivered_at, clock_timestamp()), true);
+          was := jsonb_set(was, '{versions}', was->'versions' || jsonb_build_object('reel', r.id, 'what', 'final', 'v', 1));
+        end if;
+        if exists (select 1 from g.versions v where v.reel_id = r.id and v.what = 'final' and v.given) then tbl := (select max(v.v) from g.versions v where v.reel_id = r.id and v.what = 'final' and v.given); sd := 'sent'; end if;
+        if exists (select 1 from public.posts y where y.cut_id = c.id) then st := 'live'; tbl := null; sd := 'making'; end if;
+      end if;
+      if r.step <> 'ready' or st = 'live' then update g.reels set step = st, stand = sd, on_table = tbl, scope = null, if_done = false, ok = yes_, since = case when step = st and stand = sd then since else clock_timestamp() end where id = r.id; end if;
+    end if;
+    perform g.came_as(p_press, 'cut:' || c.id || ':' || g.cut_mark(c.id), 'cut', r.id);
+  end loop;
+
+  -- What was paid there is paid here, on the payment it belongs to.
+  select * into p from public.client_portals y where y.workspace_id = b.workspace_id and y.client_id = b.client_id;
+  for x in select y.* from g.money y where y.month_id = p_month and y.dir = 'in' and y.paid_on is null and y.amount > 0 and ((y.label = 'deposit' and p.deposit_status = 'paid') or (y.label = 'balance' and p.balance_status = 'paid')) and not g.still_owed(m.brand_id, y.amount, y.label, null) for update loop
+    update g.money set paid_on = coalesce((select max(i.paid_on) from public.invoices i where i.workspace_id = b.workspace_id and i.client_id = b.client_id and i.kind = x.label and i.status = 'paid'), g.today()) where id = x.id;
+    was := jsonb_set(was, '{paid}', was->'paid' || to_jsonb(x.id));
+  end loop;
+  perform g.ping(m.brand_id, array['gecko', 'client']);
+  return jsonb_build_object('was', was || jsonb_build_object('month', p_month), 'videos', n, 'versions', vs, 'notes', notes, 'left', left_);
+end
+$$;
+
+-- ---------- the press ----------
+-- move_in: people, money or tasks. latest: on a month that was copied, with {pairs: {video: reel or "new"}}.
+alter function g.press(uuid, text, uuid, text, jsonb) rename to press_studio;
+create function g.press(p_id uuid, p_what text, p_on uuid, p_seen text default null, p_data jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me g.people := g.me(); d jsonb := coalesce(p_data, '{}'); o g.moves; nw jsonb; w jsonb; x jsonb; r uuid; first_ boolean;
+begin
+  if p_what = 'undo' then select * into o from g.moves where id = p_on; end if;
+  if p_what is null or (p_what not in ('move_in', 'latest') and o.id is null) then
+    if p_what = 'undo' then select e.month_id into r from g.events e where e.id = p_on and e.what = 'bring' and not e.undone; end if;
+    first_ := p_what = 'bring' and not exists (select 1 from g.events e where e.id = p_id);
+    nw := g.press_studio(p_id, p_what, p_on, p_seen, p_data);
+    if first_ then perform g.settle(p_on); elsif r is not null then perform g.unsettle(r); end if;
+    return nw;
+  end if;
+  if me.id is null then raise exception 'sign_in'; end if;
+  if me.role is distinct from 'founder' then raise exception 'not_you'; end if;
+  if p_id is null or p_on is null or jsonb_typeof(d) <> 'object' then raise exception 'bad_call'; end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('g.moves', 19));
+  if exists (select 1 from g.moves y where y.id = p_id) then return (select y.now from g.moves y where y.id = p_id); end if;
+
+  if p_what = 'move_in' then
+    nw := case d->>'what' when 'people' then g.move_people(p_id, me) when 'money' then g.move_money(p_id, me) when 'tasks' then g.move_tasks(p_id, me) end;
+    if nw is null then raise exception 'bad_call'; end if;
+    insert into g.moves (id, person_id, what, was, now) values (p_id, me.id, d->>'what', jsonb_build_object('paid', coalesce(nw->'paid', '[]')), nw - 'paid');
+    perform g.ping_leads(); return nw - 'paid';
+  elsif p_what = 'latest' then
+    nw := g.bring_latest(p_id, me, p_on, d->'pairs');
+    insert into g.moves (id, person_id, what, was, now) values (p_id, me.id, 'latest', nw->'was', nw - 'was');
+    perform g.ping_leads(); return nw - 'was';
+  end if;
+
+  w := o.was;
+  if o.person_id <> me.id or o.undone or o.at < clock_timestamp() - interval '10 minutes' or exists (select 1 from g.moves y where y.n > o.n and not y.undone and y.what = o.what and y.was->>'month' is not distinct from o.was->>'month') then raise exception 'nothing_to_undo'; end if;
+  if o.what = 'latest' then
+    if exists (select 1 from jsonb_array_elements(w->'reels') q join g.events e on e.reel_id = (q->>'id')::uuid where e.at > o.at) then raise exception 'nothing_to_undo'; end if;
+    for x in select q from jsonb_array_elements(w->'reels') q loop
+      -- What had come is put on a reel nobody sees. A yes that came with it is no longer a yes.
+      r := gen_random_uuid(); insert into g.reels (id, month_id, brand_id, kind, pos, gone) select r, y.month_id, y.brand_id, 'reel', y.pos, true from g.reels y where y.id = (x->>'id')::uuid;
+      update g.versions v set reel_id = r where v.reel_id = (x->>'id')::uuid and exists (select 1 from jsonb_array_elements(w->'versions') q where q->>'reel' = x->>'id' and q->>'what' = v.what and (q->>'v')::int = v.v);
+      update g.items i set reel_id = r where i.reel_id = (x->>'id')::uuid and w->'items' ? i.id::text;
+      update g.reels set step = x->>'step', stand = x->>'stand', on_table = (x->>'table')::int, scope = x->>'scope', ok = x->'ok', if_done = (x->>'if_done')::boolean, gone = w->'fresh' ? (x->>'id') where id = (x->>'id')::uuid;
+    end loop;
+    update g.events e set undone = true where w->'events' ? e.id::text;
+    update g.versions v set given = false from jsonb_array_elements(w->'given') q where v.reel_id = (q->>'reel')::uuid and v.what = 'cut' and v.v = (q->>'v')::int;
+    update g.items i set state = q->>'state' from jsonb_array_elements(w->'states') q where i.id = (q->>'id')::uuid;
+    perform g.ping((select m.brand_id from g.months m where m.id = (w->>'month')::uuid), array['gecko', 'client']);
+  else
+    update g.things t set gone = true, changed_at = clock_timestamp() from g.came c where c.press = o.id and c.to_id = t.id and c.kind not in ('known', 'payment');
+  end if;
+  update g.money y set paid_on = null where w->'paid' ? y.id::text;
+  update g.came set gone = true where press = o.id;
+  update g.moves set undone = true where id = o.id;
+  nw := jsonb_build_object('undone', o.id);
+  insert into g.moves (id, person_id, what, now) values (p_id, me.id, 'undo', nw); perform g.ping_leads();
+  return nw;
+end
+$$;
+
+-- What there is to move, and what came. For the founder's page.
+create function g.moving() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare ws uuid[] := g.my_old();
+begin
+  return jsonb_build_object(
+    'people', jsonb_build_object('there', (select count(*) + coalesce(sum(jsonb_array_length(t.gear)), 0) from public.studio_roster t where t.workspace_id = any (ws)) + (select count(*) from public.production_options t where t.workspace_id = any (ws) and t.kind in ('talent', 'location')) + (select count(distinct lower(trim(t.name))) from public.shoot_day_people t where t.workspace_id = any (ws) and t.side in ('crew', 'talent') and t.removed_at is null),
+      'here', (select count(*) from g.came c where not c.gone and split_part(c.old, ':', 1) in ('roster', 'gear', 'option', 'crew'))),
+    'money', jsonb_build_object('there', (select count(*) from public.finance_entries t where t.workspace_id = any (ws)) + (select count(*) from public.invoices t where t.workspace_id = any (ws)), 'here', (select count(*) from g.came c where not c.gone and split_part(c.old, ':', 1) in ('entry', 'invoice'))),
+    'tasks', jsonb_build_object('there', (select count(*) from public.tasks t where t.workspace_id = any (ws) and t.done_at is null) + (select count(*) from public.studio_events t where t.workspace_id = any (ws) and t.day >= g.today()),
+      'here', (select count(*) from g.came c where not c.gone and ((split_part(c.old, ':', 1) = 'task' and exists (select 1 from public.tasks t where t.id::text = split_part(c.old, ':', 2) and t.done_at is null)) or (split_part(c.old, ':', 1) = 'event' and exists (select 1 from public.studio_events t where t.id::text = split_part(c.old, ':', 2) and t.day >= g.today()))))),
+    'months', (select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'news', (select count(*) from jsonb_array_elements(g.latest(m.id)->'videos') v where (v->>'news')::boolean)) order by b.at desc), '[]') from g.brought b join g.months m on m.id = b.month_id where not m.gone and b.workspace_id = any (ws)),
+    'campaigns', (select count(*) from jsonb_array_elements(g.old()) q where q->>'brought' is null),
+    -- Whose photo is still only in the live app: a public address, or a path on its private shelf.
+    'photos', (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'kind', t.kind, 'pic', t.data->>'pic', 'shelf', (select substr(p, 7) from jsonb_array_elements_text(coalesce(t.data->'old', '[]')) p where p like 'photo:%' limit 1))), '[]') from g.things t where not t.gone and t.kind in ('person', 'place') and not t.data ? 'photo' and (t.data ? 'pic' or t.data->'old'->>0 like 'photo:%')));
+end
+$$;
+
+-- The pages somebody wrote in the live app, to take along as they are.
+create function g.old_pages() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare ws uuid[] := g.my_old();
+begin
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'title', p.title, 'at', p.updated_at, 'by', p.author_name, 'brand', g.old_name(p.workspace_id, p.client_id), 'blocks', p.blocks) order by p.updated_at desc), '[]') from public.studio_pages p where p.workspace_id = any (ws));
+end
+$$;
+
+revoke all on function g.still_owed(uuid, numeric, text, date), g.my_old(), g.old_brand(uuid, text), g.old_name(uuid, text), g.stack(text[]), g.https(text), g.per(text), g.move_in(uuid, g.people, text, text, jsonb, date, uuid, uuid), g.came_as(uuid, text, text, uuid), g.has_come(text), g.knows(text, text[]),
+  g.move_people(uuid, g.people), g.move_money(uuid, g.people), g.move_tasks(uuid, g.people), g.settle(uuid), g.unsettle(uuid), g.reel_of(uuid), g.own_cut(uuid), g.cut_mark(uuid), g.latest(uuid), g.bring_latest(uuid, g.people, uuid, jsonb), g.moving(), g.old_pages(),
+  g.press(uuid, text, uuid, text, jsonb), g.press_studio(uuid, text, uuid, text, jsonb) from public, authenticated, anon;
+grant execute on function g.press(uuid, text, uuid, text, jsonb) to authenticated;
+create function public.next_moving() returns jsonb language sql stable security definer set search_path = '' as $$ select g.moving() $$;
+create function public.next_latest(p_month uuid) returns jsonb language sql stable security definer set search_path = '' as $$ select g.latest(p_month) $$;
+create function public.next_old_pages() returns jsonb language sql stable security definer set search_path = '' as $$ select g.old_pages() $$;
+revoke all on function public.next_moving(), public.next_latest(uuid), public.next_old_pages() from public, anon, authenticated;
+grant execute on function public.next_moving(), public.next_latest(uuid), public.next_old_pages() to authenticated;
+
+-- ==== 202612290020_next_settings.sql ====
+-- The new Gecko app: what was set aside, in one place, with a way back. And the few numbers the studio sets for itself.
+--
+-- 1. Nothing is destroyed: whatever somebody set aside can come back, from wherever it was, by the founder or the producer.
+-- 2. What came back can be set aside again within ten minutes, like every press.
+-- 3. Settings have an answer when nobody set them. Only the founder changes them.
+
+create function g.aside() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare me g.people := g.me();
+begin
+  if me.id is null then raise exception 'sign_in'; end if;
+  if not g.boss(me) then raise exception 'not_you'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'kind', x.kind, 'name', x.name, 'brand', b.name, 'at', x.at) order by x.at desc nulls last, x.name), '[]') from (
+    select t.id, t.kind, coalesce(t.data->>'name', t.data->>'title', t.data->>'label', '') as name, t.brand_id, t.changed_at as at from g.things t where t.gone and not exists (select 1 from g.came c where c.to_id = t.id and c.month_id is not null and not c.gone) and t.kind in ('person', 'place', 'gear', 'line', 'doc', 'task', 'format', 'plan', 'rate')
+    union all select r.id, 'reel', l.text, r.brand_id, r.since from g.reels r join g.months m on m.id = r.month_id and not m.gone join g.lines l on l.reel_id = r.id and l.kind = 'title' where r.gone and trim(l.text) <> ''
+    union all select m.id, 'month', m.name, m.brand_id, m.at from g.months m where m.gone
+    union all select l.id, 'lead', l.name, null, l.moved_at from g.leads l where l.gone
+    union all select o.id, 'offer', o.title, o.brand_id, o.at from g.offers o where o.gone
+    union all select d.id, 'day', coalesce(nullif(d.title, ''), to_char(d.day, 'YYYY-MM-DD')), null, d.made_at from g.days d where d.gone
+    union all select d.id, 'date', d.title, d.brand_id, d.made_at from g.dates d where d.gone
+    union all select p.id, 'paper', p.title, p.brand_id, p.changed_at from g.papers p where p.gone and (p.who <> 'me' or p.by_id = me.id)
+    union all select f.id, 'ref', left(coalesce(nullif(f.text, ''), f.url), 120), m.brand_id, f.at from g.refs f join g.months m on m.id = f.month_id and not m.gone where f.gone and f.side = 'gecko'
+    order by at desc nulls last limit 400) x left join g.brands b on b.id = x.brand_id);
+end
+$$;
+create function g.settings_now() returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('patience', g.setting('patience', '2'), 'edit_days', g.setting('edit_days', '3'))
+$$;
+
+-- aside_back: with {kind}. aside_again is its undo. settings: {patience, edit_days}.
+alter function g.press(uuid, text, uuid, text, jsonb) rename to press_moving;
+create function g.press(p_id uuid, p_what text, p_on uuid, p_seen text default null, p_data jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me g.people := g.me(); d jsonb := coalesce(p_data, '{}'); o g.moves; k text; away boolean := false; n int; brand uuid; was jsonb := '{}'; x record; v int;
+begin
+  if p_what = 'undo' then select * into o from g.moves where id = p_on and what in ('back', 'settings'); end if;
+  if p_what is null or (p_what not in ('aside_back', 'settings') and o.id is null) then return g.press_moving(p_id, p_what, p_on, p_seen, p_data); end if;
+  if me.id is null then raise exception 'sign_in'; end if;
+  if not g.boss(me) then raise exception 'not_you'; end if;
+  if p_id is null or p_on is null or jsonb_typeof(d) <> 'object' then raise exception 'bad_call'; end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('g.moves', 19));
+  if exists (select 1 from g.moves y where y.id = p_id) then return '{}'; end if;
+
+  if p_what = 'settings' or o.what = 'settings' then
+    if me.role <> 'founder' then raise exception 'not_you'; end if;
+    if o.id is not null then
+      if o.person_id <> me.id or o.undone or o.at < clock_timestamp() - interval '10 minutes' then raise exception 'nothing_to_undo'; end if;
+      d := o.was;
+    end if;
+    was := g.settings_now();
+    for x in select key, value from jsonb_each(d) loop
+      if x.key not in ('patience', 'edit_days') then raise exception 'bad_call'; end if;
+      begin v := (x.value#>>'{}')::int; exception when others then raise exception 'bad_call'; end;
+      if v is null or v not between 1 and 30 then raise exception 'bad_call'; end if;
+      insert into g.settings (what, value, by_id) values (x.key, to_jsonb(v), me.id) on conflict (what) do update set value = excluded.value, by_id = excluded.by_id, at = clock_timestamp();
+    end loop;
+    if o.id is not null then update g.moves set undone = true where id = o.id; end if;
+    insert into g.moves (id, person_id, what, was) values (p_id, me.id, case when o.id is null then 'settings' else 'undo' end, was);
+    perform g.ping_leads(); return '{}';
+  end if;
+
+  if o.id is not null then
+    if o.person_id <> me.id or o.undone or o.at < clock_timestamp() - interval '10 minutes' then raise exception 'nothing_to_undo'; end if;
+    k := o.was->>'kind'; p_on := (o.was->>'id')::uuid; away := true;
+  else k := d->>'kind'; end if;
+  if k = 'month' then
+    select m.brand_id into brand from g.months m where m.id = p_on;
+    if not away and exists (select 1 from g.months a join g.months b on b.brand_id = a.brand_id and b.name = a.name and b.id <> a.id and not b.gone where a.id = p_on) then raise exception 'month_exists'; end if;
+    update g.months set gone = away where id = p_on and gone <> away; get diagnostics n = row_count;
+    if n = 1 and not away then update g.brands set gone = false where id = brand and gone; end if;
+  elsif k = 'reel' then
+    update g.reels r set gone = away where r.id = p_on and r.gone <> away and exists (select 1 from g.lines l where l.reel_id = r.id and l.kind = 'title'); get diagnostics n = row_count;
+    select r.brand_id into brand from g.reels r where r.id = p_on;
+  elsif k = 'lead' then update g.leads set gone = away where id = p_on and gone <> away; get diagnostics n = row_count;
+  elsif k = 'offer' then update g.offers set gone = away where id = p_on and gone <> away returning brand_id into brand; get diagnostics n = row_count; if not away then update g.brands set gone = false where id = brand and gone; end if;
+  elsif k = 'day' then update g.days set gone = away where id = p_on and gone <> away; get diagnostics n = row_count;
+  elsif k = 'date' then update g.dates set gone = away where id = p_on and gone <> away returning brand_id into brand; get diagnostics n = row_count;
+  elsif k = 'paper' then
+    begin update g.papers p set gone = away, changed_at = clock_timestamp() where p.id = p_on and p.gone <> away and (p.who <> 'me' or p.by_id = me.id) returning p.brand_id into brand; get diagnostics n = row_count;
+    exception when unique_violation then raise exception 'exists'; end;
+  elsif k = 'ref' then update g.refs set gone = away where id = p_on and gone <> away and side = 'gecko'; get diagnostics n = row_count;
+  elsif k in ('person', 'place', 'gear', 'line', 'doc', 'task', 'format', 'plan', 'rate') then
+    update g.things set gone = away, changed_at = clock_timestamp() where id = p_on and kind = k and gone <> away returning brand_id into brand; get diagnostics n = row_count;
+  else raise exception 'bad_call'; end if;
+  if n <> 1 then raise exception 'not_found'; end if;
+  if away then update g.moves set undone = true where id = o.id; end if;
+  insert into g.moves (id, person_id, what, was) values (p_id, me.id, case when away then 'undo' else 'back' end, jsonb_build_object('kind', k, 'id', p_on));
+  if brand is not null then perform g.ping(brand, array['gecko', 'client']); end if; perform g.ping_leads();
+  return '{}';
+end
+$$;
+
+alter function g.home() rename to home_studio;
+create function g.home() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare x jsonb := g.home_studio();
+begin
+  if (g.me()).side = 'gecko' then x := x || jsonb_build_object('settings', g.settings_now()); end if;
+  -- Brands whose client still reads in the old portal, so their page there is one press away.
+  if g.boss(g.me()) then x := x || jsonb_build_object('old', (select coalesce(jsonb_agg(distinct jsonb_build_object('brand', m.brand_id, 'client', b.client_id)), '[]') from g.brought b join g.months m on m.id = b.month_id where not m.gone)); end if;
+  return x;
+end
+$$;
+
+revoke all on function g.aside(), g.settings_now(), g.home(), g.home_studio(), g.press(uuid, text, uuid, text, jsonb), g.press_moving(uuid, text, uuid, text, jsonb) from public, authenticated, anon;
+grant execute on function g.press(uuid, text, uuid, text, jsonb), g.home() to authenticated;
+create function public.next_aside() returns jsonb language sql stable security definer set search_path = '' as $$ select g.aside() $$;
+revoke all on function public.next_aside() from public, anon, authenticated;
+grant execute on function public.next_aside() to authenticated;

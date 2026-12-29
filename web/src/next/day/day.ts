@@ -1,4 +1,5 @@
 import type { Stage } from "../leads/leads";
+import type { DayRow } from "../shoot/day";
 
 export const KINDS = ["meeting", "shoot", "deadline", "delivery", "post", "other"] as const;
 export interface DateRow {
@@ -16,6 +17,8 @@ export interface Calendar {
   today: string;
   dates: DateRow[];
   shoots: { month: string; brand: string; day: string; at: string | null; place: string }[];
+  /** The days with a page of their own. For the founder and the producer. */
+  days?: DayRow[];
   /** Videos somebody has to finish. */
   cuts: {
     id: string;

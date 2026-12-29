@@ -159,9 +159,9 @@ export function visit(server: LabServer, { lang, as = null, path, wire }: Visit)
         act(() => {
           // What a page answers to letters, before it writes them.
           const { from, to } = view.state.selection;
-          if (bit === "{/}") {
+          if (bit === "{/}" || bit === "{@}") {
             const heard = view.someProp("handleTextInput", (f) =>
-              f(view, from, to, "/", () => view.state.tr),
+              f(view, from, to, bit[1]!, () => view.state.tr),
             );
             return expect(heard).toBe(true);
           }

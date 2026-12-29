@@ -66,6 +66,7 @@ function Seen({ store }: { store: Store }) {
         <Routes>
           <Route path="/" element={<ClientMonth />} />
           <Route path="/months/:id" element={<ClientMonth />} />
+          <Route path="/months/:id/:part" element={<ClientMonth />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Safe>

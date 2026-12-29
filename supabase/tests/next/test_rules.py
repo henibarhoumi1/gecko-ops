@@ -71,7 +71,7 @@ def model(r0, who, act, seen, data, gates):
     talk = step in ("idea", "script", "edit")
     if not {"send": talk, "take_back": talk and stand == "sent", "yes": talk and stand == "sent", "answer": talk and stand == "sent", "noted_yes": talk and stand == "sent", "handle": talk and stand == "change", "close": talk and stand == "change",
             "fix": step in ("shoot", "edit", "ready"), "ask_again": step in ("shoot", "edit") and stand == "making", "reopen": step in ("shoot", "edit") and stand == "making", "filmed": step == "shoot", "refilm": step == "edit" and stand != "sent",
-            "deliver": step == "ready" and stand == "making", "posted": step == "ready" and stand == "sent", "hand": step != "live" and stand != "sent"}[act]: raise No("not_now")
+            "deliver": step == "ready" and stand in ("making", "sent"), "posted": step == "ready" and stand == "sent", "hand": step != "live" and stand != "sent"}[act]: raise No("not_now")
     mine = side == r["maker"]; cutter = role == "editor" and step == "edit" and who["id"] in (r["editor"], r["with"])
     if not {"send": may and mine, "take_back": may and mine, "close": may and mine, "yes": may and not mine, "answer": may and not mine, "noted_yes": role == "founder", "handle": (may and mine) or cutter,
             "hand": side == "gecko" and ((may and mine) or cutter), "fix": boss, "ask_again": boss, "filmed": boss, "refilm": boss, "deliver": boss, "reopen": may and side == "client", "posted": may}[act]: raise No("not_you")

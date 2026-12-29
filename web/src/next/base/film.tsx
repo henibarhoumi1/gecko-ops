@@ -6,19 +6,11 @@ import { useWords } from "../words";
 export const clock = (s: number) =>
   `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
-export interface FilmHandle {
-  /** Stops, and says where. */
-  hold(): number;
-  go(second: number): void;
-}
-/** A video from a shelf that hands out addresses for an hour. When one has run out, it asks for another and goes on from there. */
-export const Film = forwardRef<FilmHandle, { file: string }>(function Film({ file }, ref) {
+/** An address for a file, good for an hour. When one has run out, `again` asks for another. */
+function useAddress(file: string) {
   const { store } = useApp();
-  const w = useWords();
-  const box = useRef<HTMLVideoElement>(null);
   const [src, setSrc] = useState("");
   const [bad, setBad] = useState(false);
-  const from = useRef(0);
   const tries = useRef(0);
   const ask = useCallback(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -41,10 +33,48 @@ export const Film = forwardRef<FilmHandle, { file: string }>(function Film({ fil
     };
   }, [store, file]);
   useEffect(() => {
-    from.current = 0;
     tries.current = 0;
     return ask();
   }, [ask]);
+  return {
+    src,
+    bad,
+    broke() {
+      if (!src) return;
+      if (tries.current++ > 0) setBad(true);
+      else ask();
+    },
+    again() {
+      tries.current = 0;
+      ask();
+    },
+  };
+}
+function Broken({ text, again }: { text: string; again: () => void }) {
+  const w = useWords();
+  return (
+    <div className="film none">
+      <p>{text}</p>
+      <button type="button" className="btn" onClick={again}>
+        {w.states.again}
+      </button>
+    </div>
+  );
+}
+
+export interface FilmHandle {
+  /** Stops, and says where. */
+  hold(): number;
+  go(second: number): void;
+  play(from: number): void;
+}
+/** A video from a shelf that hands out addresses for an hour. When one has run out, it goes on from there with another. */
+export const Film = forwardRef<FilmHandle, { file: string }>(function Film({ file }, ref) {
+  const w = useWords();
+  const box = useRef<HTMLVideoElement>(null);
+  const from = useRef(0);
+  const { src, bad, broke, again } = useAddress(file);
+  useEffect(() => void (from.current = 0), [file]);
   useImperativeHandle(ref, () => ({
     hold() {
       box.current?.pause();
@@ -52,27 +82,20 @@ export const Film = forwardRef<FilmHandle, { file: string }>(function Film({ fil
     },
     go(second) {
       const v = box.current;
+      // Not there yet: it starts from here once it is.
+      from.current = second;
       if (!v) return;
       v.currentTime = second;
       v.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
     },
+    play(second) {
+      const v = box.current;
+      if (!v) return;
+      v.currentTime = second;
+      void v.play?.()?.catch(() => {});
+    },
   }));
-  if (bad)
-    return (
-      <div className="film none">
-        <p>{w.cut.cantPlay}</p>
-        <button
-          type="button"
-          className="btn"
-          onClick={() => {
-            tries.current = 0;
-            ask();
-          }}
-        >
-          {w.states.again}
-        </button>
-      </div>
-    );
+  if (bad) return <Broken text={w.cut.cantPlay} again={again} />;
   return (
     <video
       ref={box}
@@ -88,14 +111,27 @@ export const Film = forwardRef<FilmHandle, { file: string }>(function Film({ fil
         if (from.current) e.currentTarget.currentTime = from.current;
       }}
       onTimeUpdate={(e) => (from.current = e.currentTarget.currentTime)}
-      onError={() => {
-        if (!src) return;
-        if (tries.current++ > 0) setBad(true);
-        else ask();
-      }}
+      onError={broke}
     />
   );
 });
+/** A picture from the same shelf. */
+export function Picture({ file, name }: { file: string; name: string }) {
+  const w = useWords();
+  const { src, bad, broke, again } = useAddress(file);
+  if (bad) return <Broken text={w.review.cantShow} again={again} />;
+  return src ? (
+    <img
+      src={src}
+      alt={name}
+      draggable={false}
+      onContextMenu={(e) => e.preventDefault()}
+      onError={broke}
+    />
+  ) : (
+    <span className="blank" />
+  );
+}
 
 /** How long a video on this computer lasts, or nothing if the browser can't read it. */
 export function lengthOf(file: File): Promise<number | null> {

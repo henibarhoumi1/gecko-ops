@@ -104,3 +104,28 @@ describe.each(LANGS)("leads, in %s", (lang) => {
     expect(text.value).toMatch(/https?:\/\//);
   });
 });
+
+it("on a phone it is the list or the lead, never both", { timeout: 60_000 }, async () => {
+  const s = await stage("empty");
+  vi.stubGlobal("matchMedia", (q: string) => ({
+    ...{ matches: q.includes("720"), addEventListener: vi.fn(), removeEventListener: vi.fn() },
+  }));
+  const v = visit(s.server, { lang: "en", as: PEOPLE.founder, path: "/next/leads" });
+  const { w, hand } = v;
+  const l = w.leads;
+  await v.press(l.load);
+  const win = await v.window(l.loadTitle);
+  fireEvent.drop(within(win).getByRole("button", { name: l.loadDrop }), {
+    dataTransfer: { files: [file({ leads: LIST })] },
+  });
+  await v.sees(l.loaded(2, 0));
+  await hand.keyboard("{Escape}");
+  await hand.click(await screen.findByRole("tab", { name: new RegExp(l.all) }));
+  expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+  await v.press(/Atelier Deux/);
+  await v.title("Atelier Deux");
+  expect(screen.queryByRole("button", { name: /Atelier Un/ })).toBeNull();
+  await v.press(l.list);
+  expect(await screen.findByRole("button", { name: /Atelier Un/ })).toBeVisible();
+  vi.unstubAllGlobals();
+});

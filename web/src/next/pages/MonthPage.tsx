@@ -14,7 +14,12 @@ import { cursorReel } from "../write/desk";
 import { Day, Design, Reels, type Tab } from "../write/Panel";
 import { Aloud } from "../write/Aloud";
 import { Past } from "../write/Past";
+import { Find } from "../write/Find";
+import { Pick, Pop } from "../write/Pop";
 import { Start } from "../write/Start";
+import { fileSafe, premiere } from "../write/takeout";
+import { pageOf } from "../write/schema";
+import { saveFile } from "../studio/money";
 import { Sync } from "../write/sync";
 import { findReel, schema } from "../write/schema";
 import { answered } from "../offer/questions";
@@ -22,11 +27,12 @@ import { Answers } from "./Answers";
 import { AskForm } from "./AskForm";
 import { HelpPart } from "./Help";
 import { MonthPapers } from "./Papers";
+import { AskPart } from "../studio/Asks";
 import { MonthRefs, RefsTab } from "./Refs";
 import { Invite } from "./Invite";
 import { mayRun } from "./Team";
 import { CutWindow } from "./CutWindow";
-import { MoneyPart } from "./MoneyPart";
+import { MoneyDesk } from "./MoneyPart";
 import { ShootPart } from "./ShootPart";
 import { useTitle } from "./title";
 import { linksIn } from "../base/plays";
@@ -51,6 +57,30 @@ export function MonthPage() {
   const [aloud, setAloud] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const [cut, setCut] = useState<string | null>(null);
+  const [finding, setFinding] = useState(false);
+  // The page is found in by the page, not by the browser: a browser can't write in it.
+  useEffect(() => {
+    if (!view) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "f" || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey)
+        return;
+      if (document.querySelector("dialog[open]")) return;
+      e.preventDefault();
+      setFinding(true);
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [view]);
+  const timeline = () => {
+    const reels: { name: string; page: ReturnType<typeof pageOf> }[] = [];
+    view!.state.doc.forEach((r) => {
+      const page = pageOf(r);
+      if (r.attrs.kind === "reel")
+        reels.push({ name: page[0]!.text.trim() || w.write.untitled, page });
+    });
+    saveFile(`${fileSafe(`${brand}, ${title}`)}.xml`, premiere(reels), "application/xml");
+    store.say("timeline");
+  };
 
   const month = store.month(id);
   const row = store.home()?.months.find((m) => m.id === id);
@@ -118,7 +148,7 @@ export function MonthPage() {
 
   return (
     <div className="mid">
-      <header className="top">
+      <header className="top wr-top">
         <span className="crumb">
           {title ? (
             <>
@@ -175,6 +205,19 @@ export function MonthPage() {
             )}
           </>
         )}
+        {some && view && (
+          <>
+            <IconButton icon="search" label={w.take.find} onClick={() => setFinding(true)} />
+            <Pop label={w.take.menu} button={w.take.menu} quiet>
+              <Pick about={w.take.pdfLead} onPick={() => void go(`/months/${id}/scripts`)}>
+                {w.take.pdf}
+              </Pick>
+              <Pick about={w.take.timelineLead} onPick={timeline}>
+                {w.take.timeline}
+              </Pick>
+            </Pop>
+          </>
+        )}
         {month?.may && add}
       </header>
       {reading && told && <Answers of={told} onClose={() => setReading(false)} />}
@@ -192,7 +235,14 @@ export function MonthPage() {
               month={month}
               two={two}
               onReady={setView}
-              before={<OldCopy copy={state.months[id]} />}
+              before={
+                <>
+                  {finding && view && (
+                    <Find view={view} may={month.may} onClose={() => setFinding(false)} />
+                  )}
+                  <OldCopy copy={state.months[id]} />
+                </>
+              }
               past={setPast}
               aloud={setAloud}
               cut={setCut}
@@ -281,8 +331,9 @@ function About({ month }: { month: Month }) {
     <>
       {mayRun(store.home()?.me) && <MonthPapers month={month} />}
       <ShootPart month={month} may={mayRun(store.home()?.me)} />
-      <MoneyPart month={month} may={mayRun(store.home()?.me)} />
+      {mayRun(store.home()?.me) && <MoneyDesk month={month} />}
       {mayRun(store.home()?.me) && month.people && <People month={month} people={month.people} />}
+      {mayRun(store.home()?.me) && <AskPart month={month} />}
       {mayRun(store.home()?.me) && <AskForm month={month} />}
       {mayRun(store.home()?.me) && <HelpPart month={month} />}
       <section>

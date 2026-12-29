@@ -26,7 +26,9 @@ import { DeskContext, editors, type Desk as DeskOf } from "./desk";
 import { docOf, lineAttrs, pageOf, reelAttrs, schema } from "./schema";
 import { Slots } from "./views";
 import { Sync } from "./sync";
+import { finder } from "./finder";
 import { Foot, Head, LineAround, Under } from "./Around";
+import { Call } from "./Call";
 import { mmss, timeline } from "./page";
 import type { CSSProperties, ReactNode } from "react";
 
@@ -51,6 +53,7 @@ const plugins = [
   keymap(baseKeymap),
   history({ newGroupDelay: 600 }),
   ids,
+  finder,
 ];
 
 /**
@@ -87,6 +90,7 @@ export function Desk({
     null,
   );
   const may = useRef(month.may);
+  const [calling, setCalling] = useState(false);
   const label = w.write.toolbar;
 
   useLayoutEffect(() => {
@@ -119,6 +123,14 @@ export function Desk({
         const room = clear(v.state);
         if (room) v.dispatch(room.insertText(text));
         if (room) return true;
+        // "@" at the start of a word calls somebody, a place, or a thing from the book.
+        const { parent, parentOffset } = v.state.selection.$from;
+        const before = parent.textBetween(Math.max(0, parentOffset - 1), parentOffset, " ", " ");
+        const line = parent.type === schema.nodes.line;
+        if (text === "@" && line && /^\s?$/.test(before) && store.home()?.book?.length) {
+          setCalling(true);
+          return true;
+        }
         // "/" on an empty line opens the list of what a line can be.
         const { $from } = v.state.selection;
         const kind =
@@ -279,6 +291,13 @@ export function Desk({
           style={{ "--name": JSON.stringify(w.write.name) } as CSSProperties}
         />
         {value && around}
+        {value && calling && (
+          <Call
+            view={value.view}
+            names={store.home()?.book ?? []}
+            onClose={() => setCalling(false)}
+          />
+        )}
         {after}
       </main>
       {value && panel}

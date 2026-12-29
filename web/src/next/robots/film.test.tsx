@@ -33,13 +33,15 @@ describe.each(LANGS)("a video, in %s", (lang) => {
       const mine = async (v: typeof g) =>
         await screen
           .findAllByRole("button", {
-            name: new RegExp(`^(${[c.add, c.open, c.give, c.toDo(2)].join("|")})$`),
+            name: new RegExp(
+              `^(${[w.review.add.reel, w.review.open.reel, c.give, c.toDo(2)].join("|")})$`,
+            ),
           })
           .then((all) => (v.hand.click(all.at(-1)!), v.window(NAME)));
       let win = await mine(g);
-      await g.sees(c.none);
+      await g.sees(w.review.none.reel);
       const drop = (at: HTMLElement, f: File) =>
-        fireEvent.drop(at.querySelector("form")!, { dataTransfer: { files: [f] } });
+        fireEvent.drop(at.querySelector(".cut-new .drop-in")!, { dataTransfer: { files: [f] } });
       drop(win, new File(["x"], "a.png", { type: "image/png" }));
       await g.sees(c.onlyVideo);
       drop(win, mp4());
@@ -98,11 +100,11 @@ describe.each(LANGS)("a video, in %s", (lang) => {
 
       g = visit(s.server, { lang, as: PEOPLE.founder, path: month(s) });
       win = await mine(g);
-      await g.hand.type(within(win).getByLabelText(c.files), "drive");
+      await g.hand.type(within(win).getByLabelText(w.files.link), "drive");
       await g.press(c.handOver, win);
       await g.sees(c.badLink);
-      await g.hand.clear(within(win).getByLabelText(c.files));
-      await g.hand.type(within(win).getByLabelText(c.files), "https://drive.test/a");
+      await g.hand.clear(within(win).getByLabelText(w.files.link));
+      await g.hand.type(within(win).getByLabelText(w.files.link), "https://drive.test/a");
       await g.press(c.handOver, win);
       await g.sees(c.handed);
       await g.settled();
@@ -171,7 +173,7 @@ describe.each(LANGS)("a video, in %s", (lang) => {
     );
     v.close();
     const again = visit(s.server, { lang, as: PEOPLE.founder, path: location.pathname });
-    const open = await screen.findAllByRole("button", { name: new RegExp(w.cut.open) });
+    const open = await screen.findAllByRole("button", { name: new RegExp(w.review.open.reel) });
     await again.hand.click(open[0]!);
     const win = await again.window("V01");
     await again.hand.selectOptions(

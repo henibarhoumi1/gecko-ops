@@ -1,23 +1,25 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
-import type { FullReel, Month, Reel, Shoot } from "../data/types";
+import type { FullReel, Month, Shoot } from "../data/types";
 import { Face } from "../base/Face";
 import { useApp } from "../base/context";
+import { useOpen } from "../base/open";
 import { Button, Icon, Languages, Logo, Menu, Said, Window, isArabic } from "../base/pieces";
 import { writeTo } from "../base/studio";
 import { NoCopy, OldCopy } from "../base/Trouble";
 import { calendarDay, dayName, monthName, useLang, useWords, type Words } from "../words";
 import { HelpCard } from "./Help";
-import { MoneyPart } from "./MoneyPart";
+import { MoneyPart, PaperRead } from "./MoneyPart";
 import { ClientReel } from "./ClientReel";
-import { PaperPage, YourPapers } from "./Papers";
-import { GeckoRefs, YourRefs } from "./Refs";
+import { AskCards } from "../studio/Asks";
+import { GeckoRefs } from "./Refs";
+import { ClientNav, ClientPart, partsOf } from "./ClientParts";
 import { TellCard, TellUs } from "./TellUs";
 import { useTitle } from "./title";
 
 /** A client's month: what needs their yes first, then the month as a list, in plain words. */
 export function ClientMonth() {
-  const { id } = useParams();
+  const { id, part } = useParams();
   const { store, state } = useApp();
   const w = useWords();
   const lang = useLang();
@@ -28,6 +30,8 @@ export function ClientMonth() {
   useEffect(() => (at ? store.look(at) : undefined), [store, at]);
   const month = at ? store.month(at) : undefined;
   const brand = (b: string) => home.brands.find((x) => x.id === b)?.name ?? "";
+  // An address of a page this month doesn't have yet opens the month.
+  const shown = month && partsOf(month).find((p) => p === part);
   useTitle(month && monthName(month.name, lang), month?.brand.name);
 
   // An old address, or a month that was taken back: the first one is where they belong.
@@ -83,13 +87,18 @@ export function ClientMonth() {
           </>
         ) : month ? (
           <>
-            {home?.host && (
+            <ClientNav month={month} part={shown} />
+            {home?.host && !shown && (
               <p className="host">
                 <Face name={home.host.name} photo={home.host.photo} />
                 <Said>{w.face.host(home.host.name)}</Said>
               </p>
             )}
-            <Inside month={month} name={me.name} />
+            {shown ? (
+              <ClientPart key={shown} month={month} part={shown} />
+            ) : (
+              <Inside month={month} name={me.name} />
+            )}
           </>
         ) : (
           <NoCopy copy={state.months[at]} />
@@ -115,19 +124,15 @@ function Inside({ month, name }: { month: Month; name: string }) {
   const w = useWords();
   const lang = useLang();
   const title = monthName(month.name, lang);
-  const [reading, setReading] = useState<string | null>(null);
-  const [telling, setTelling] = useState(false);
-  const [paper, setPaper] = useState<string | null>(null);
+  const [reading, go] = useOpen("reel");
+  const [telling, tell] = useOpen("form");
+  const [paper, show] = useOpen("paper");
   const asks = month.may ? store.home()?.forms?.find((f) => f.month === month.id) : undefined;
   const ready = (r: FullReel) =>
     r.turn === "client" &&
     r.stand === "sent" &&
     (r.step === "idea" || r.step === "script" || (r.step === "edit" && !!r.cut));
   const readable = (r: FullReel) => ready(r) || !!r.cut || !!r.agreed;
-  const go = (id: string | null) => {
-    setReading(id);
-    document.scrollingElement?.scrollTo?.(0, 0);
-  };
   const waiting = month.reels.filter((r) => r.turn === "client").length;
   const reel = month.reels.find((r) => r.id === reading && readable(r));
   if (reel) {
@@ -140,29 +145,24 @@ function Inside({ month, name }: { month: Month; name: string }) {
         reel={reel}
         next={!!next}
         onBack={() => go(null)}
-        onNext={() => go(next?.id ?? null)}
+        onNext={() => go(next?.id ?? null, true)}
       />
     );
   }
-  const tell = (on: boolean) => {
-    setTelling(on);
-    document.scrollingElement?.scrollTo?.(0, 0);
-  };
-  if (telling && asks) return <TellUs month={month} kind={asks.kind} onBack={() => tell(false)} />;
-  const show = (id: string | null) => {
-    setPaper(id);
-    document.scrollingElement?.scrollTo?.(0, 0);
-  };
-  if (paper && month.papers?.some((p) => p.id === paper))
-    return <PaperPage id={paper} onBack={() => show(null)} />;
-  const card = asks && <TellCard asks={asks} brand={month.brand.name} onOpen={() => tell(true)} />;
+  if (telling && asks) return <TellUs month={month} kind={asks.kind} onBack={() => tell(null)} />;
+  if (paper && month.docs?.some((d) => d.id === paper))
+    return <PaperRead month={month} id={paper} onBack={() => show(null)} />;
+  const card = asks && (
+    <TellCard asks={asks} brand={month.brand.name} onOpen={() => tell(month.id)} />
+  );
+  // Who and where: with the rest when it was answered, before it while it waits.
+  const asking = month.asks?.some((a) => !a.state);
   const around = (
     <>
+      {!asking && <AskCards month={month} />}
       <GeckoRefs month={month} reel={null} />
-      <YourRefs month={month} reel={null} />
-      <YourPapers papers={month.papers ?? []} onRead={show} />
       {month.shoot && <TheShoot shoot={month.shoot} />}
-      <MoneyPart month={month} />
+      {month.money?.some((p) => !p.paid_on) && <MoneyPart month={month} onRead={show} />}
       <p className="cl-wa">
         <a
           className="btn"
@@ -180,6 +180,7 @@ function Inside({ month, name }: { month: Month; name: string }) {
       <>
         <h1 className="h1 big">{w.client.emptyTitle(title)}</h1>
         <p className="lead">{w.client.empty}</p>
+        {asking && <AskCards month={month} />}
         {card}
         <HelpCard month={month} />
         {around}
@@ -187,7 +188,13 @@ function Inside({ month, name }: { month: Month; name: string }) {
     );
   return (
     <>
-      <h1 className="h1 big">{waiting ? w.client.waitingTitle(waiting) : w.client.nothingTitle}</h1>
+      <h1 className="h1 big">
+        {waiting
+          ? w.client.waitingTitle(waiting)
+          : asking
+            ? w.book.clientTitle
+            : w.client.nothingTitle}
+      </h1>
       <p className="lead">
         <Said>{w.client.hello(name, month.brand.name)}</Said>
       </p>
@@ -202,6 +209,7 @@ function Inside({ month, name }: { month: Month; name: string }) {
           {w.read.open}
         </Button>
       )}
+      {asking && <AskCards month={month} />}
       <HelpCard month={month} />
       <h2 className="h2">{w.client.list(title)}</h2>
       <ul className="list">
@@ -240,7 +248,6 @@ function Inside({ month, name }: { month: Month; name: string }) {
           </li>
         )}
       </ul>
-      {asks?.form_done && card}
       {around}
     </>
   );
@@ -276,12 +283,14 @@ function TheShoot({ shoot }: { shoot: Shoot }) {
   );
 }
 
-const clientWord = (r: Reel, w: Words): string => {
+const clientWord = (r: FullReel, w: Words): string => {
   if (r.step === "live") return w.client.live;
   if (r.stand === "change") return w.client.answered;
   if (r.turn === "client") {
-    if (r.step === "edit") return w.client.toWatch;
+    if (r.step === "edit") return r.kind === "reel" ? w.client.toWatch : w.review.toSee;
     return r.step === "ready" ? w.client.toTake : w.client.toRead;
   }
-  return r.step === "idea" || r.step === "script" ? w.client.written : w.client.yes;
+  if (r.step === "idea" || r.step === "script") return w.client.written;
+  // Filmed before its words were agreed: nobody said yes to anything yet.
+  return r.step === "edit" && !r.agreed ? w.review.editing : w.client.yes;
 };

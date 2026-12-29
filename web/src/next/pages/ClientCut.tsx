@@ -2,14 +2,15 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { FullReel, Month } from "../data/types";
 import { useApp } from "../base/context";
 import { Button, Said } from "../base/pieces";
-import { Film, clock, type FilmHandle } from "../base/film";
 import { useWords } from "../words";
+import { Beside } from "./Beside";
 import { Notes, Spot } from "./CutWindow";
+import { Look, placeName, type LookHandle, type Place } from "./LookAt";
+import { Handed } from "./HandOver";
 
-interface Mine {
+interface Mine extends Place {
   id: string;
   text: string;
-  spot: number | null;
 }
 /** What somebody has written and not sent yet stays on this device, even if the page closes. */
 function kept(key: string): Mine[] {
@@ -33,12 +34,16 @@ export function ClientCut({
   const { store } = useApp();
   const w = useWords();
   const c = w.cut;
-  const film = useRef<FilmHandle>(null);
+  const film = useRef<LookHandle>(null);
   const cut = reel.cut!;
+  const cuts = reel.cuts ?? [cut];
+  const set = !!cut.files;
+  const [beside, setBeside] = useState(false);
+  const name = (at: Place) => placeName(at, cut, reel.kind, w);
   const key = `gecko-notes-${reel.id}-${cut.v}`;
   const [mine, setMine] = useState<Mine[]>(() => kept(key));
   const [text, setText] = useState("");
-  const [spot, setSpot] = useState<number | null>(null);
+  const [place, setPlace] = useState<Place>({ on: null, spot: null });
   const [writing, setWriting] = useState(false);
   const asks = reel.step === "edit" && reel.stand === "sent" && reel.turn === "client" && month.may;
   useEffect(() => {
@@ -51,15 +56,14 @@ export function ClientCut({
   }, [mine, key]);
 
   const stop = () => {
-    const at = film.current?.hold() ?? 0;
-    setSpot(at > 0.3 ? Math.round(at * 10) / 10 : null);
+    setPlace(film.current?.hold() ?? { on: null, spot: null });
     setWriting(true);
   };
   const add = (e: FormEvent) => {
     e.preventDefault();
     if (text.trim())
       setMine((all) =>
-        [...all, { id: crypto.randomUUID(), text: text.trim(), spot }].sort(
+        [...all, { id: crypto.randomUUID(), text: text.trim(), ...place }].sort(
           (a, b) => (a.spot ?? -1) - (b.spot ?? -1),
         ),
       );
@@ -74,7 +78,12 @@ export function ClientCut({
   };
   return (
     <div className="cc">
-      {cut.file && <Film ref={film} file={cut.file} />}
+      {cuts.length > 1 && (
+        <Button look="quiet" className="beside-go" onClick={() => setBeside(!beside)}>
+          {beside ? w.review.one : w.review.beside}
+        </Button>
+      )}
+      {beside ? <Beside reel={reel} /> : <Look ref={film} shown={cut} kind={reel.kind} />}
       {cut.v > 1 && (
         <p className="mt">
           {c.version(cut.v)}
@@ -86,13 +95,13 @@ export function ClientCut({
           )}
         </p>
       )}
-      {asks && (
+      {asks && !beside && (
         <>
           {mine.length > 0 && (
             <ul className="cc-mine">
               {mine.map((n) => (
                 <li key={n.id}>
-                  <Spot at={n.spot} film={film} />
+                  <Spot name={name(n)} onGo={() => film.current?.go(n)} />
                   <Said>{n.text}</Said>
                   <Button
                     look="quiet"
@@ -108,9 +117,15 @@ export function ClientCut({
           {writing ? (
             <form className="cr-e" onSubmit={add}>
               <p className="cc-at">
-                {spot === null ? c.onWhole : c.onSpot(clock(spot))}
-                {spot !== null && (
-                  <Button look="quiet" onClick={() => setSpot(null)}>
+                {!name(place)
+                  ? set
+                    ? w.review.onAll
+                    : c.onWhole
+                  : place.spot === null
+                    ? w.review.onPicture(name(place))
+                    : c.onSpot(name(place))}
+                {name(place) && (
+                  <Button look="quiet" onClick={() => setPlace({ on: null, spot: null })}>
                     {c.notASpot}
                   </Button>
                 )}
@@ -140,7 +155,7 @@ export function ClientCut({
                   tall
                   onClick={() =>
                     say("answer", {
-                      items: mine.map((n) => ({ ...n, kind: "note" })),
+                      items: mine.map(({ on, ...n }) => ({ ...n, line: on, kind: "note" })),
                       if_done: false,
                     })
                   }
@@ -149,19 +164,19 @@ export function ClientCut({
                 </Button>
               ) : (
                 <Button look="main" tall onClick={() => say("yes", {})}>
-                  {c.yes}
+                  {set ? w.review.yes : c.yes}
                 </Button>
               )}
               <Button tall onClick={stop}>
                 {mine.length ? c.another : c.change}
               </Button>
-              <p className="mt">{mine.length ? c.once : c.lead}</p>
+              <p className="mt">{mine.length ? c.once : set ? w.review.lead : c.lead}</p>
             </div>
           )}
         </>
       )}
       {reel.step === "ready" && <Files reel={reel} />}
-      <Notes notes={reel.notes ?? []} film={film} />
+      {!beside && <Notes notes={reel.notes ?? []} cuts={cuts} kind={reel.kind} film={film} />}
     </div>
   );
 }
@@ -173,9 +188,7 @@ function Files({ reel }: { reel: FullReel }) {
   if (reel.final.locked) return <p className="mt">{c.balance}</p>;
   return (
     <div className="cr-f">
-      <a className="btn main tall" href={reel.final.link} target="_blank" rel="noreferrer">
-        {c.openFiles}
-      </a>
+      <Handed final={reel.final} />
       <Button tall onClick={() => store.press("posted", reel.id)}>
         {c.posted}
       </Button>

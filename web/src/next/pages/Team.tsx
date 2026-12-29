@@ -1,15 +1,26 @@
-import { useState, type ReactNode } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import type { Home, Me } from "../data/types";
 import { useApp } from "../base/context";
 import { Face } from "../base/Face";
+import { useNarrow } from "../base/narrow";
 import { Icon, Languages, Logo, Menu } from "../base/pieces";
+import { PAGES } from "../studio/cast";
 import { monthName, useLang, useWords } from "../words";
+import { Box } from "./Box";
 import { NewMonth } from "./NewMonth";
 import { People } from "./People";
 import { Photo } from "./Photo";
 import { Problems } from "./Problems";
 
+const BOOK_ICONS = {
+  models: "who",
+  ugc: "phone",
+  crew: "team",
+  studios: "lamp",
+  locations: "pin",
+  gear: "box",
+} as const;
 export const mayRun = (me: Me | null | undefined) =>
   me?.role === "founder" || me?.role === "producer";
 
@@ -22,19 +33,42 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
     what: "month" | "broke" | "team" | "photo";
     still: boolean;
   } | null>(null);
+  const [box, setBox] = useState(false);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "k" || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey)
+        return;
+      // One window at a time: a box over a form would lose what is in it.
+      if (document.querySelector("dialog[open]")) return;
+      e.preventDefault();
+      setBox(true);
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, []);
+  const narrow = useNarrow();
+  const [open, setOpen] = useState(false);
+  const { key } = useLocation();
+  // On a phone the menu covers the page, so choosing one closes it.
+  useEffect(() => setOpen(false), [key]);
   const brand = (id: string) => home.brands.find((b) => b.id === id)?.name ?? "";
   const yeses = home.offers?.filter((o) => o.yes_at && !o.paid_at).length ?? 0;
   const role = me.role ? w.me.role[me.role] : "";
 
   return (
     <div className="team">
-      <aside className="nav">
+      <aside className="nav" hidden={narrow && !open}>
         <div className="nav-in">
           <div className="nav-top">
             <Link to="/" aria-label={w.app}>
               <Logo />
             </Link>
           </div>
+          <button type="button" className="row find" onClick={() => setBox(true)}>
+            <Icon name="search" />
+            <span>{w.box.open}</span>
+            <kbd aria-hidden="true">{/Mac|iP/.test(navigator.platform) ? "⌘K" : "Ctrl K"}</kbd>
+          </button>
           <nav aria-label={w.nav.pages}>
             <NavLink to="/" end className="row">
               <Icon name="sun" />
@@ -44,6 +78,16 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
               <Icon name="months" />
               <span>{w.calendar.title}</span>
             </NavLink>
+            <NavLink to="/tasks" className="row">
+              <Icon name="check" />
+              <span>{w.tasks.title}</span>
+            </NavLink>
+            {mayRun(me) && (
+              <NavLink to="/brands" className="row">
+                <Icon name="two" />
+                <span>{w.brands.title}</span>
+              </NavLink>
+            )}
             {mayRun(me) && <h2 className="nav-h">{w.today.sales}</h2>}
             {mayRun(me) && (
               <NavLink to="/leads" className="row">
@@ -97,6 +141,20 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
                 <span>{w.months.new}</span>
               </button>
             )}
+            {mayRun(me) && (
+              <NavLink to="/shoots" className="row">
+                <Icon name="camera" />
+                <span>{w.shoots.title}</span>
+              </NavLink>
+            )}
+            {mayRun(me) && <h2 className="nav-h">{w.cast.menu}</h2>}
+            {mayRun(me) &&
+              PAGES.map((p) => (
+                <NavLink key={p} to={`/book/${p}`} className="row">
+                  <Icon name={BOOK_ICONS[p]} />
+                  <span>{w.cast.pages[p]}</span>
+                </NavLink>
+              ))}
             <h2 className="nav-h">{w.post.title}</h2>
             <NavLink to="/post" className="row">
               <Icon name="film" />
@@ -106,6 +164,19 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
               <NavLink to="/deliveries" className="row">
                 <Icon name="check" />
                 <span>{w.delivery.title}</span>
+              </NavLink>
+            )}
+            {mayRun(me) && (
+              <NavLink to="/results" className="row">
+                <Icon name="chart" />
+                <span>{w.results.title}</span>
+              </NavLink>
+            )}
+            {mayRun(me) && <h2 className="nav-h">{w.finance.studio}</h2>}
+            {mayRun(me) && (
+              <NavLink to="/finance" className="row">
+                <Icon name="money" />
+                <span>{w.finance.title}</span>
               </NavLink>
             )}
           </nav>
@@ -139,6 +210,11 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
             >
               {w.face.yours}
             </button>
+            {mayRun(me) && (
+              <Link to="/settings" className="pick" data-close>
+                {w.set.title}
+              </Link>
+            )}
             {me.role === "founder" && (
               <button
                 type="button"
@@ -168,10 +244,57 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
         </div>
       </aside>
       {children}
+      {narrow && (
+        <Tabs boss={mayRun(me)} due={home.due} open={open} onMenu={() => setOpen(!open)} />
+      )}
+      {box && <Box onClose={() => setBox(false)} />}
       {win?.what === "month" && <NewMonth still={win.still} onClose={() => setWin(null)} />}
       {win?.what === "photo" && <Photo still={win.still} onClose={() => setWin(null)} />}
       {win?.what === "team" && <People still={win.still} onClose={() => setWin(null)} />}
       {win?.what === "broke" && <Problems still={win.still} onClose={() => setWin(null)} />}
     </div>
+  );
+}
+
+/** A phone: the pages of every day under the thumb, and the rest behind one press. */
+function Tabs({
+  boss,
+  due,
+  open,
+  onMenu,
+}: {
+  boss: boolean;
+  due?: number;
+  open: boolean;
+  onMenu: () => void;
+}) {
+  const w = useWords();
+  const pages = [
+    { to: "/", icon: "sun", name: w.today.title },
+    { to: "/calendar", icon: "months", name: w.calendar.title },
+    ...(boss
+      ? ([
+          { to: "/leads", icon: "lead", name: w.leads.title },
+          { to: "/shoots", icon: "camera", name: w.shoots.title },
+        ] as const)
+      : ([
+          { to: "/months", icon: "reels", name: w.nav.months },
+          { to: "/post", icon: "film", name: w.post.menu },
+        ] as const)),
+  ] as const;
+  return (
+    <nav className="tabs" aria-label={w.nav.quick}>
+      {pages.map((p) => (
+        <NavLink key={p.to} to={p.to} end={p.to === "/"}>
+          <Icon name={p.icon} />
+          <span>{p.name}</span>
+          {p.to === "/leads" && !!due && <i>{due}</i>}
+        </NavLink>
+      ))}
+      <button type="button" aria-expanded={open} onClick={onMenu}>
+        <Icon name={open ? "x" : "page"} />
+        <span>{w.nav.menu}</span>
+      </button>
+    </nav>
   );
 }

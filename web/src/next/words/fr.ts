@@ -1,7 +1,18 @@
+import { moveFr, setFr } from "./move";
 import { claudeFr, leadsFr, teamFr } from "./leads";
 import { postFr } from "./post";
 import { calendarFr, faceFr, joinFr, todayFr } from "./today";
 import { leadFr, offerFr } from "./sell";
+import { filesFr } from "./files";
+import { reviewFr } from "./review";
+import { shootsFr } from "./shoots";
+import { yoursFr } from "./yours";
+import { resultsFr } from "./results";
+import { boxFr, takeFr } from "./take";
+import { brandsFr, deskFr, nudgeFr, tasksFr, webFr } from "./run";
+import { castFr } from "./cast";
+import { financeFr, paperFr } from "./finance";
+import { bookFr, studioFr } from "./studio";
 import { formFr } from "./form";
 import { shelfFr } from "./shelf";
 import { deliveryFr, finalFr } from "./delivery";
@@ -67,7 +78,14 @@ export const fr: Words = {
     },
   },
 
-  nav: { pages: "Pages", months: "Mois", running: "Mois en cours", you: "Vous et vos réglages" },
+  nav: {
+    pages: "Pages",
+    months: "Mois",
+    running: "Mois en cours",
+    you: "Vous et vos réglages",
+    quick: "Tous les jours",
+    menu: "Plus",
+  },
   me: {
     role: { founder: "Fondateur", producer: "Production", editor: "Montage" },
     out: "Se déconnecter",
@@ -270,6 +288,11 @@ export const fr: Words = {
     answer: (who) =>
       who === "Vous" ? "Vous avez répondu sur un reel" : `${who} a répondu sur un reel`,
     filmed: (who) => (who === "Vous" ? "Vous avez tourné un reel" : `${who} a tourné un reel`),
+    already: (who) =>
+      who === "Vous"
+        ? "Vous avez dit qu’un reel était déjà tourné"
+        : `${who} a dit qu’un reel était déjà tourné`,
+    brand_name: (who) => `${who === "Vous" ? "Vous avez" : `${who} a`} changé le nom de la marque`,
     other: (who) => (who === "Vous" ? "Vous avez modifié un reel" : `${who} a modifié un reel`),
   },
   done: {
@@ -280,6 +303,25 @@ export const fr: Words = {
   },
 
   cut: cutFr,
+  files: filesFr,
+  review: reviewFr,
+  shoots: shootsFr,
+  studio: studioFr,
+  book: bookFr,
+  cast: castFr,
+  tasks: tasksFr,
+  results: resultsFr,
+  yours: yoursFr,
+  take: takeFr,
+  box: boxFr,
+  move: moveFr,
+  set: setFr,
+  brands: brandsFr,
+  nudge: nudgeFr,
+  web: webFr,
+  desk: deskFr,
+  finance: financeFr,
+  paper: paperFr,
   money: moneyFr,
   bring: bringFr,
   today: todayFr,
@@ -311,7 +353,10 @@ export const fr: Words = {
       "Vous avez été déconnecté. Ce que vous avez fait est gardé ici, et partira à votre retour.",
     not_found: "Ce n’est plus là.",
     not_you: "Ce n’est pas à vous de le faire.",
+    paid_already:
+      "Une partie est déjà arrivée. Ce qui est payé ne change plus, seulement le reste.",
     only_looking: "Vous regardez seulement. Rien n’a été envoyé.",
+    exists: "C’est déjà noté.",
     not_now: "Impossible maintenant. Quelqu’un a peut-être été plus rapide.",
     needs_words: "Il manque un mot.",
     needs_content: "Il n’y a encore rien à envoyer.",
@@ -325,6 +370,11 @@ export const fr: Words = {
     month_exists: "Cette marque a déjà ce mois.",
     not_ready: "La base de données n’est pas encore prête pour cette version.",
     email_unknown: "Aucun accès Gecko pour cet e-mail.",
+    too_big:
+      "Ce fichier est trop lourd. La limite est de 5 Go, ou 50 Mo tant que le grand stockage n’est pas activé.",
+    no_room: "Il n’y a plus de place pour les fichiers. Prévenez le fondateur.",
+    wrong_kind: "Ce genre de fichier ne va pas ici.",
+    needs_files: "Le fichier n’est pas arrivé en entier. Choisissez-le à nouveau.",
     slow_down: "Trop d’e-mails d’un coup. Attendez une minute.",
     offline: "Pas de réseau. Réessayez dans un instant.",
     broken: "Quelque chose a cassé de notre côté. C’est signalé.",

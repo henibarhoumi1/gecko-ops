@@ -92,6 +92,9 @@ describe("keepAliveRequest", () => {
     expect(url).toBe("https://abc.supabase.co/rest/v1/rpc/peek_client_invite");
     expect(init.method).toBe("POST");
     expect(init.headers).toMatchObject({ apikey: "anon-key", authorization: "Bearer anon-key" });
+    // The newer kind of key is refused as a bearer.
+    const newer = keepAliveRequest("https://abc.supabase.co", "sb_publishable_x").init.headers;
+    expect(newer).toEqual({ apikey: "sb_publishable_x", "content-type": "application/json" });
     const token = JSON.parse(String(init.body)).p_token as string;
     // The database only looks up 64-character hex codes, so this one is refused before any lookup.
     expect(token).not.toMatch(/^[0-9a-f]{64}$/);

@@ -25,6 +25,11 @@ export function lookWire(wire: Wire, person: string): Wire {
     openLink: no,
     leave: no,
     put: no,
+    start: no,
+    part: no,
+    done: no,
+    keep: no,
+    space: no,
     // Their line isn't ours to hear. Gecko's rings each time theirs does, with a number of its own: any ring means read again.
     hear: (topic, news, joined) =>
       wire.hear(topic.replace(/:client$/, ":gecko"), () => news(Infinity), joined),

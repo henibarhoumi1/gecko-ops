@@ -1,3 +1,7 @@
+import type { DayRow } from "../shoot/day";
+import type { Paper as Invoice } from "../studio/money";
+import type { Report, Result } from "../studio/results";
+
 export type Side = "gecko" | "client";
 export type Role = "founder" | "producer" | "editor";
 export type Step = "idea" | "script" | "shoot" | "edit" | "ready" | "live";
@@ -56,6 +60,8 @@ export interface About {
   where?: string;
   who?: string[];
   bring?: string[];
+  /** A file: a picture of how it should look. */
+  still?: string;
   alts?: string[];
   /** Read aloud: how long it took, and the mark of the words it was read for. */
   aloud?: { sec: number; of: string };
@@ -92,22 +98,48 @@ export interface FullReel extends Reel {
   code?: string | null;
   /** The latest version of its video this side may watch. */
   cut?: Cut | null;
+  /** Every version this side may watch, the latest first. */
+  cuts?: Cut[];
   /** The clean files. Locked: they are there, and wait for the balance. */
-  final?: { link?: string; locked?: boolean } | null;
+  final?: Final | null;
   notes?: CutNote[];
+  /** What was said on set, for the edit. Gecko's alone. */
+  set?: { id: string; text: string; who: string; at: string; about: string }[];
 }
-export interface Cut {
+export interface Kept {
+  id: string;
+  name: string;
+  size: number;
+  type: string;
+}
+export interface Final {
+  locked?: boolean;
+  files?: Kept[];
+  link?: string;
+  caption?: string;
+  /** The words on the cover. */
+  title?: string;
+  cover?: Kept;
+}
+/** What there is to look at in a version: a video, maybe with a second start, or the pictures of a set. */
+export interface Shown {
+  file?: string | null;
+  seconds?: number | null;
+  b?: { file: string; seconds: number | null };
+  files?: Kept[];
+  changed: string;
+}
+export interface Cut extends Shown {
   v: number;
   at: string;
   given: boolean;
-  file: string | null;
-  seconds: number | null;
-  changed: string;
 }
-/** Something said about a video, on a second of it or on the whole. */
+/** Something said about a version: on a second, on the second start, on a picture, or on the whole. */
 export interface CutNote {
   id: string;
   v: number;
+  /** The file it is about, when a version has more than one. */
+  on?: string | null;
   spot: number | null;
   text: string;
   state: "open" | "taken" | "left";
@@ -137,6 +169,10 @@ export interface Home {
   problems: number | null;
   /** Leads waiting for today. */
   due?: number;
+  /** What the studio sets for itself, in days. */
+  settings?: { patience: number; edit_days: number };
+  /** Brands whose client still reads in the old portal, by the name they have there. */
+  old?: { brand: string; client: string }[];
   /** Who works here. Only for the founder. */
   team?: {
     id: string;
@@ -150,6 +186,22 @@ export interface Home {
   host?: { name: string; photo: string | null } | null;
   /** Only for whoever sells: the founder and the producer. */
   offers?: Offer[];
+  /** People, places and gear by name, for the same two. */
+  book?: { id: string; kind: "person" | "place" | "gear"; name: string; role?: string }[];
+  /** Who and where a client is asked about, and for two days what they said. */
+  asks?: {
+    id: string;
+    month: string;
+    brand: string;
+    name: string;
+    state?: "yes" | "no";
+    by?: string;
+    at: string;
+  }[];
+  /** For whoever writes to clients: a name, a number and a logo for each brand. */
+  reach?: Record<string, { who?: string; phone?: string; logo?: string }>;
+  /** The shoot days, the latest first. For the same two. */
+  days?: DayRow[];
   /** The months whose client is asked about the brand. Gecko's founder and producer, and the client. */
   forms?: MonthForm[];
   /** Months where a client added ideas nobody at Gecko has read. */
@@ -216,11 +268,21 @@ export interface Shoot {
   at: string | null;
   place: string;
   ready: string[];
+  /** From the page of the day, when it has one. */
+  address?: string;
+  map?: string;
 }
 export interface Month {
   id: string;
   name: string;
-  brand: { id: string; name: string };
+  brand: {
+    id: string;
+    name: string;
+    logo?: string;
+    voice?: string;
+    dos?: string;
+    donts?: string;
+  };
   n: number;
   reels: FullReel[];
   /** How many hooks of each reel get filmed. */
@@ -233,12 +295,36 @@ export interface Month {
   money?: Payment[] | null;
   people: Person[] | null;
   log: LogLine[] | null;
+  /** Who and where, for the client to say yes to. */
+  asks?: Ask[];
+  /** Quotes and invoices that have their number. Only for whoever may see money. */
+  docs?: (Invoice & { total: number })[] | null;
   /** What to look at, and ideas, from both sides. */
   refs?: Ref[];
   /** What is kept about this brand, as far as this person may open it. */
   papers?: Paper[];
+  /** What the month did. For a client, once Gecko gave it. */
+  report?: Report;
+  results?: Result[];
+  /** For a client: who else can open this. */
+  with?: { name: string; me: boolean; decides: boolean; money: boolean }[];
   /** An invitation to help with the day of a collaboration. A wish, never a payment. */
   help?: Help | null;
+}
+/** One question to a client: is this person, or this place, right? They see this and nothing else about them. */
+export interface Ask {
+  id: string;
+  who: string;
+  kind: "person" | "place";
+  name: string;
+  role?: string;
+  photo?: string;
+  photos?: string[];
+  words?: string;
+  state?: "yes" | "no";
+  answer?: string;
+  by?: string;
+  at: string;
 }
 export interface Help {
   amount: number;

@@ -5,6 +5,8 @@ import { Button, Icon, IconButton, Said, Stateful, Waiting } from "../base/piece
 import { Saved } from "../base/Trouble";
 import { here, monthBy, weeks, type Calendar as All, type DateRow } from "../day/day";
 import { useAsked } from "../leads/leads";
+import type { Tasks } from "../studio/tasks";
+import { useList } from "../studio/things";
 import { calendarDay, monthName, useLang, useWords } from "../words";
 import { DateWindow } from "./DateWindow";
 import { mayRun } from "./Team";
@@ -24,6 +26,7 @@ export function Calendar() {
     p_from: grid[0]![0]!,
     p_to: grid.at(-1)![6]!,
   });
+  const { list: tasks } = useList<Tasks>("tasks");
   const [win, setWin] = useState<{ date?: DateRow; day?: string } | null>(null);
   const [whole, setWhole] = useState<string | null>(null);
   useTitle(c.title);
@@ -34,6 +37,14 @@ export function Calendar() {
   const names = grid[0]!.map((d) => calendarDay(d, lang).split(/[ ,]/)[0]!);
 
   const things = (day: string) => [
+    ...(value?.days ?? [])
+      .filter((d) => d.day === day)
+      .map((d) => (
+        <Link key={d.id} className="ca-i shoot" to={`/shoots/${d.id}`}>
+          {d.at && <time>{d.at}</time>}{" "}
+          <Said>{c.shoot(d.title || d.brands.map(brand).filter(Boolean).join(", "))}</Said>
+        </Link>
+      )),
     ...(value?.shoots ?? [])
       .filter((s) => s.day === day)
       .map((s) => (
@@ -65,6 +76,13 @@ export function Calendar() {
             </span>
           )}
         </button>
+      )),
+    ...(tasks?.items ?? [])
+      .filter((t) => t.day === day && !t.nudge)
+      .map((t) => (
+        <Link key={t.id} className={`ca-i task${t.done ? " done" : ""}`} to={`/tasks?id=${t.id}`}>
+          {t.at && <time>{t.at}</time>} <Said>{t.title}</Said>
+        </Link>
       )),
   ];
   return (
@@ -129,7 +147,7 @@ export function Calendar() {
                         {may ? (
                           <button
                             type="button"
-                            aria-label={c.on(calendarDay(day, lang))}
+                            aria-label={c.on(calendarDay(day, lang, true))}
                             onClick={() => setWin({ day })}
                           >
                             <b>{Number(day.slice(8))}</b>

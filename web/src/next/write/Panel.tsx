@@ -2,8 +2,9 @@ import { useState, type ReactNode } from "react";
 import type { About } from "../data/types";
 import { TextSelection } from "prosemirror-state";
 import { Button, Icon, Ring, Said, stageOf } from "../base/pieces";
-import { useWords } from "../words";
-import { CAMERAS, FORMATS, LENSES, LIGHTS, SIZES } from "./formats";
+import { useLang, useWords } from "../words";
+import { CAMERAS, LENSES, LIGHTS, SIZES, formatsOf } from "./formats";
+import { Still } from "./Still";
 import { cursorLine, cursorReel, setAbout, setReel, setWords, useDesk } from "./desk";
 import { lasts, mmss, timeline, type PageLine } from "./page";
 import { findLine, findReel, lineAttrs, pageOf, plain, reelAttrs } from "./schema";
@@ -121,7 +122,8 @@ function Names({
 }
 
 export function Design() {
-  const { state, view, still } = useDesk();
+  const lang = useLang();
+  const { store, state, view, still } = useDesk();
   const all = useWords();
   const w = all.write;
   const id = cursorLine(state);
@@ -130,7 +132,7 @@ export function Design() {
   const f = findLine(state.doc, id);
   const page = pageOf(reel.node);
   const a = reelAttrs(reel.node);
-  const format = FORMATS.find((x) => x.id === a.format);
+  const format = formatsOf(lang).find((x) => x.id === a.format);
   if (!f)
     return (
       <>
@@ -161,8 +163,10 @@ export function Design() {
   const line = id!;
   const text = plain(f.node);
   const set = (part: Partial<About>) => setAbout(view, line, part);
-  const everywhere = (pick: (a: About) => string[]) => {
-    const out = new Set<string>();
+  const book = (kind: string) =>
+    (store.home()?.book ?? []).filter((x) => x.kind === kind).map((x) => x.name);
+  const everywhere = (pick: (a: About) => string[], kind: string) => {
+    const out = new Set<string>(book(kind));
     state.doc.forEach((r) =>
       pageOf(r).forEach((l: PageLine) => pick(l.about).forEach((x) => out.add(x))),
     );
@@ -246,23 +250,33 @@ export function Design() {
             label={w.where}
             single
             now={about.where ? [about.where] : []}
-            known={everywhere((x) => (x.where ? [x.where] : []))}
+            known={everywhere((x) => (x.where ? [x.where] : []), "place")}
             set={([where]) => set({ where })}
           />
           <Names
             key={`${line} who`}
             label={w.who}
             now={about.who ?? []}
-            known={everywhere((x) => x.who ?? [])}
+            known={everywhere((x) => x.who ?? [], "person")}
             set={(who) => set({ who })}
           />
           <Names
             key={`${line} bring`}
             label={w.bring}
             now={about.bring ?? []}
-            known={everywhere((x) => x.bring ?? [])}
+            known={everywhere((x) => x.bring ?? [], "gear")}
             set={(bring) => set({ bring })}
           />
+          <Part label={all.take.still}>
+            <Still
+              key={line}
+              reel={a.id}
+              file={about.still}
+              name={text.trim().slice(0, 60) || w.kind.see}
+              still={still}
+              set={(file) => set({ still: file })}
+            />
+          </Part>
           <One
             label={w.onDay}
             of={["must", "nice"] as const}

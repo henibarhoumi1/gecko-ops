@@ -1,11 +1,11 @@
-import type { Role, Stand, Step } from "../data/types";
+import type { Reel, Role, Shown, Stand, Step } from "../data/types";
 
 export interface Try {
   id: string;
   n: number;
   at: string;
   by: string;
-  content: { file: string; seconds: number | null; changed: string };
+  content: Shown;
   /** Why it isn't ready yet. Empty: nobody has looked. */
   back: string | null;
 }
@@ -14,7 +14,7 @@ export interface Card {
   month: string;
   month_name: string;
   brand: string;
-  kind: string;
+  kind: Reel["kind"];
   step: Step;
   stand: Stand;
   since: string;

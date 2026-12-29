@@ -4,47 +4,77 @@ import type { Store } from "../data/store";
 import { StoreContext, useApp } from "../base/context";
 import { Button, Languages, Logo, Stateful, Waiting } from "../base/pieces";
 import { NoCopy } from "../base/Trouble";
+import { Going } from "../base/Going";
 import { Notes } from "../base/Notes";
 import { Safe } from "../base/Safe";
+import { got } from "../base/part";
 import { useWords } from "../words";
 import { Begin } from "./Begin";
 import { ClientMonth } from "./ClientMonth";
 import { Months } from "./Months";
+import { MovingIn } from "./Moving";
+import { Settings } from "./Settings";
 import { OpenLink } from "./OpenLink";
 import { SignIn } from "./SignIn";
+import { Book } from "./Book";
+import { BrandPage } from "./BrandPage";
+import { Brands } from "./Brands";
+import { ReportPage } from "./ReportPage";
+import { Tasks } from "./Tasks";
 import { Calendar } from "./Calendar";
+import { Finance } from "./Finance";
 import { Leads } from "./Leads";
 import { Today } from "./Today";
 import { Post } from "./Post";
 import { Docs, DocPage } from "./Docs";
 import { Deliveries, DeliveryDesk } from "./Deliveries";
 import { Sell } from "./Sell";
+import { Shoots } from "./Shoots";
+import { DayPage } from "./DayPage";
+import { PaperDesk } from "./PaperDesk";
 import { Team } from "./Team";
 import { codeIn, isDelivery } from "../offer/address";
+import { crewIn } from "../shoot/address";
 import { lookedAt } from "../data/look";
 import { Look } from "./Look";
 
 // The page to write on is heavy, and a client never needs it. Gecko gets it as soon as the first screen is there.
 const write = () => import("./MonthPage");
-const MonthPage = lazy(() => write().then((m) => ({ default: m.MonthPage })));
+const MonthPage = lazy(() => got(write).then((m) => ({ default: m.MonthPage })));
 // A lead opens this and nothing else, on a phone. The rest of the app doesn't come with it.
-const OfferPage = lazy(() => import("./OfferPage").then((m) => ({ default: m.OfferPage })));
+const Results = lazy(() => got(() => import("./Results")).then((m) => ({ default: m.Results })));
+const ScriptsPage = lazy(() =>
+  got(() => import("./ScriptsPage")).then((m) => ({ default: m.ScriptsPage })),
+);
+const OfferPage = lazy(() =>
+  got(() => import("./OfferPage")).then((m) => ({ default: m.OfferPage })),
+);
+const CrewPage = lazy(() => got(() => import("./CrewPage")).then((m) => ({ default: m.CrewPage })));
 
 const DeliveryPage = lazy(() =>
-  import("./DeliveryPage").then((m) => ({ default: m.DeliveryPage })),
+  got(() => import("./DeliveryPage")).then((m) => ({ default: m.DeliveryPage })),
 );
 
 export function App({ store, tryIt }: { store: Store; tryIt?: () => void }) {
   const person = lookedAt(location.pathname);
   useEffect(() => (person ? undefined : store.start()), [store, person]);
   const code = codeIn(location.pathname);
+  const crew = crewIn(location.pathname);
   if (person) return <Look store={store} person={person} />;
-  if (code)
+  if (code || crew)
     return (
       <StoreContext.Provider value={store}>
         <Safe store={store}>
           <Suspense fallback={<Waiting />}>
-            {isDelivery(code) ? <DeliveryPage code={code} /> : <OfferPage code={code} />}
+            {code ? (
+              isDelivery(code) ? (
+                <DeliveryPage code={code} />
+              ) : (
+                <OfferPage code={code} />
+              )
+            ) : (
+              <CrewPage code={crew!} />
+            )}
           </Suspense>
         </Safe>
       </StoreContext.Provider>
@@ -59,6 +89,7 @@ export function App({ store, tryIt }: { store: Store; tryIt?: () => void }) {
           </Routes>
         </Safe>
         <Notes />
+        <Going />
       </BrowserRouter>
     </StoreContext.Provider>
   );
@@ -116,6 +147,7 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
         <Routes>
           <Route path="/" element={<ClientMonth />} />
           <Route path="/months/:id" element={<ClientMonth />} />
+          <Route path="/months/:id/:part" element={<ClientMonth />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Safe>
@@ -136,9 +168,37 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
               </Suspense>
             }
           />
+          <Route path="/shoots" element={<Shoots />} />
+          <Route path="/shoots/:id" element={<DayPage />} />
+          <Route
+            path="/months/:id/scripts"
+            element={
+              <Suspense fallback={<Waiting />}>
+                <ScriptsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/results"
+            element={
+              <Suspense fallback={<Waiting />}>
+                <Results />
+              </Suspense>
+            }
+          />
+          <Route path="/results/:month" element={<ReportPage />} />
+          <Route path="/tasks" element={<Tasks />} />
+          <Route path="/brands" element={<Brands />} />
+          <Route path="/brands/:brand" element={<BrandPage />} />
+          <Route path="/book" element={<Book />} />
+          <Route path="/book/:page" element={<Book />} />
+          <Route path="/finance" element={<Finance />} />
+          <Route path="/finance/:id" element={<PaperDesk />} />
           <Route path="/leads" element={<Leads />} />
           <Route path="/docs" element={<Docs />} />
           <Route path="/docs/:id" element={<DocPage />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/moving" element={<MovingIn />} />
           <Route path="/sell" element={<Sell />} />
           <Route path="/deliveries" element={<Deliveries />} />
           <Route path="/deliveries/:id" element={<DeliveryDesk />} />

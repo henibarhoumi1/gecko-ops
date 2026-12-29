@@ -4,7 +4,7 @@ import {
   type SupabaseClient,
 } from "@supabase/supabase-js";
 import type { BackendConfig } from "@/lib/env";
-import { Offline, Refused, reason, type Wire } from "./wire";
+import { Offline, Refused, reason, type Going, type Space, type Wire } from "./wire";
 
 const LAST = "gecko-next-who";
 
@@ -42,6 +42,41 @@ export function supabaseWire(config: BackendConfig): Wire {
       }
     }
     return null;
+  };
+
+  /** Our worker's side of the files. It asks the database with this person's own login. */
+  const worker = async <T>(method: string, path: string, body?: object): Promise<T> => {
+    const { data } = await db.auth.getSession();
+    let res: Response;
+    try {
+      res = await fetch(`/api/next/files${path}`, {
+        method,
+        headers: {
+          "content-type": "application/json",
+          ...(data.session && { authorization: `Bearer ${data.session.access_token}` }),
+        },
+        body: body && JSON.stringify(body),
+      });
+    } catch {
+      throw new Offline();
+    }
+    const answer = (await res.json().catch(() => ({}))) as { error?: string };
+    if (res.ok) return answer as T;
+    throw filesNo(res.status, answer.error);
+  };
+  const address = async (id: string, keep: boolean) => {
+    const at = await worker<{ url?: string; key?: string; name?: string }>("POST", `/${id}/open`, {
+      keep,
+    });
+    if (at.url) return at.url;
+    const { data, error } = await db.storage
+      .from("files")
+      .createSignedUrl(at.key ?? "", 3600, keep ? { download: at.name } : undefined);
+    if (data) return data.signedUrl;
+    throw reason({
+      status: Number((error as { status?: number }).status ?? 0),
+      message: error.message,
+    });
   };
 
   return {
@@ -100,7 +135,42 @@ export function supabaseWire(config: BackendConfig): Wire {
       const status = Number((error as { status?: number }).status ?? 0);
       throw reason({ status, message: error.message });
     },
+    start: (file) => worker<Going>("POST", "", file),
+    async part(going, n, piece, sent) {
+      if (going.store === "shelf") {
+        const { error } = await db.storage
+          .from("files")
+          .upload(going.key, piece, { contentType: piece.type });
+        const status = Number((error as { status?: number } | null)?.status ?? 0);
+        // It was there already: the last answer got lost, the file didn't.
+        if (!error || status === 409 || /already exists/i.test(error.message))
+          return sent(piece.size);
+        throw reason({ status, message: error.message });
+      }
+      const { data } = await db.auth.getSession();
+      await sendPart(
+        `/api/next/files/${going.id}/${n}`,
+        piece,
+        data.session?.access_token ?? "",
+        sent,
+      );
+    },
+    done: async (going) => void (await worker("POST", `/${going.id}/done`)),
+    keep: (id) => address(id, true),
+    async space() {
+      type All = Record<Space["store"], { used: number; all: number }> & {
+        files: Space["months"];
+      };
+      const [{ data, error, status }, { store }] = await Promise.all([
+        db.rpc("next_space"),
+        worker<{ store: Space["store"] }>("GET", ""),
+      ]);
+      if (error) throw reason({ status, code: error.code, message: error.message });
+      const all = data as All;
+      return { ...all[store], store, months: all.files };
+    },
     async watch(file) {
+      if (file.startsWith("files/")) return address(file.slice(6), false);
       const [shelf = "", ...path] = file.split("/");
       const { data, error } = await db.storage.from(shelf).createSignedUrl(path.join("/"), 3600);
       if (data) return data.signedUrl;
@@ -130,6 +200,40 @@ export function supabaseWire(config: BackendConfig): Wire {
       return () => void db.removeChannel(line);
     },
   };
+}
+
+const filesNo = (status: number, said = "") =>
+  // Something in the middle got lost. Asking again from the start puts it right.
+  status === 409 || said === "no_answer"
+    ? new Offline()
+    : reason({ status, code: said && status !== 401 ? "P0001" : "", message: said });
+
+/** One part, with how much of it has left. A line that stands still for half a minute counts as cut. */
+function sendPart(to: string, piece: Blob, token: string, sent: (bytes: number) => void) {
+  return new Promise<void>((yes, no) => {
+    const x = new XMLHttpRequest();
+    let quiet = setTimeout(() => x.abort(), 30_000);
+    const alive = () => {
+      clearTimeout(quiet);
+      quiet = setTimeout(() => x.abort(), 30_000);
+    };
+    x.open("PUT", to);
+    x.setRequestHeader("authorization", `Bearer ${token}`);
+    x.upload.onprogress = (e) => (alive(), sent(e.loaded));
+    x.onerror = x.onabort = () => (clearTimeout(quiet), no(new Offline()));
+    x.onload = () => {
+      clearTimeout(quiet);
+      if (x.status < 300) return yes();
+      let said = "";
+      try {
+        said = (JSON.parse(x.responseText) as { error?: string }).error ?? "";
+      } catch {
+        // not one of ours: a page from something in between
+      }
+      no(filesNo(x.status, said));
+    };
+    x.send(piece);
+  });
 }
 
 /** Tells the server that it is the same device asking again, when the first answer got lost. */

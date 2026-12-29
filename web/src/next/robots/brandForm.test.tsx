@@ -57,6 +57,7 @@ describe.each(LANGS)("the questions in a month, in %s", (lang) => {
     await v.press(f.send);
     await v.sees(f.sent);
     await v.press(f.tellBack);
+    await v.hand.click(await screen.findByRole("link", { name: v.w.yours.brand }));
     await v.press(f.tellSee);
     expect(await screen.findByLabelText(f.ask.baker)).toHaveValue("Leïla");
     v.close();

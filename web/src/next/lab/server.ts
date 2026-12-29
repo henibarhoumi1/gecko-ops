@@ -16,6 +16,15 @@ import brandForm from "../../../../supabase/migrations/202612260012_next_brand_f
 import shelf from "../../../../supabase/migrations/202612260013_next_shelf.sql?raw";
 import look from "../../../../supabase/migrations/202612260014_next_look.sql?raw";
 import delivery from "../../../../supabase/migrations/202612290001_next_delivery.sql?raw";
+import filesSql from "../../../../supabase/migrations/202612290012_next_files.sql?raw";
+import reviewSql from "../../../../supabase/migrations/202612290013_next_review.sql?raw";
+import daysSql from "../../../../supabase/migrations/202612290014_next_days.sql?raw";
+import bookSql from "../../../../supabase/migrations/202612290015_next_book.sql?raw";
+import moneySql from "../../../../supabase/migrations/202612290016_next_money.sql?raw";
+import studioSql from "../../../../supabase/migrations/202612290017_next_studio.sql?raw";
+import resultsSql from "../../../../supabase/migrations/202612290018_next_results.sql?raw";
+import movingSql from "../../../../supabase/migrations/202612290019_next_moving.sql?raw";
+import settingsSql from "../../../../supabase/migrations/202612290020_next_settings.sql?raw";
 import base from "./base.sql?raw";
 import { fingerprint } from "../data/secret";
 import { Refused, reason } from "../data/wire";
@@ -26,6 +35,7 @@ const CAST: Record<string, string> = {
   p_month: "uuid",
   p_reel: "uuid",
   p_lead: "uuid",
+  p_day: "uuid",
   p_from: "date",
   p_to: "date",
   p_user: "uuid",
@@ -35,6 +45,7 @@ const CAST: Record<string, string> = {
   p_ops: "jsonb",
   p_n: "bigint",
   p_done: "boolean",
+  p_put: "boolean",
   p_take: "boolean",
 };
 
@@ -70,6 +81,15 @@ export class LabServer {
           shelf,
           look,
           delivery,
+          filesSql,
+          reviewSql,
+          daysSql,
+          bookSql,
+          moneySql,
+          studioSql,
+          resultsSql,
+          movingSql,
+          settingsSql,
         ])
           await tx.exec(sql);
       });
@@ -91,7 +111,7 @@ export class LabServer {
 
   /** One request, as the API makes it: its own transaction, with the rights of whoever asks. */
   async call(user: string | null, door: string, args: Args = {}, role: Role = "authenticated") {
-    if (!/^(next|lead|form|claude)_[a-z_]+$/.test(door)) throw new Refused("not_ready");
+    if (!/^(next|lead|form|crew|claude)_[a-z_]+$/.test(door)) throw new Refused("not_ready");
     const names = Object.keys(args);
     const list = names.map((n, i) => `${n} => $${i + 1}::${CAST[n] ?? "text"}`).join(", ");
     const values = names.map((n) => {

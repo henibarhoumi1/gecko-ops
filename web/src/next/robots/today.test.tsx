@@ -65,7 +65,7 @@ describe.each(LANGS)("the day, in %s", (lang) => {
       await v.press(w.done.undo, said.closest<HTMLElement>(".note")!);
       expect(await screen.findByRole("button", { name: /Call Ines/ })).toBeInTheDocument();
       // Any day opens a new date on itself.
-      await v.press(w.calendar.on(calendarDay(here(), lang)));
+      await v.press(w.calendar.on(calendarDay(here(), lang, true)));
       win = await v.window(w.calendar.add);
       expect(within(win).getByLabelText<HTMLInputElement>(w.calendar.day).value).toBe(here());
     },

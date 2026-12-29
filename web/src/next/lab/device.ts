@@ -1,4 +1,4 @@
-import { Offline, Refused, type Wire } from "../data/wire";
+import { Offline, Refused, type Going, type Space, type Wire } from "../data/wire";
 import * as files from "./files";
 import type { LabServer } from "./server";
 
@@ -64,8 +64,50 @@ export function labDevice(host: Host, start: Start = {}): Device {
     leave: async () => be(null),
     put: (shelf, path, file) =>
       through(() => files.put(shelf === "offers" ? path : `${shelf}/${path}`, file)),
+    // What the worker does with R2, with the browser's own cache as the bucket.
+    start: ({ id, kind, on, ...file }) =>
+      through(async () => {
+        const args = { p_id: id, p_kind: kind, p_on: on, p_store: "r2", p_data: file };
+        const row = (await host.call(user, "next_file_start", args)) as Going;
+        return { ...row, part: 8 * 1024 * 1024 };
+      }),
+    part: (going, n, piece, sent) =>
+      through(async () => {
+        sent(Math.floor(piece.size / 2));
+        await files.put(`${going.key}.${n}`, piece);
+        const args = { p_id: going.id, p_data: { n, etag: `${n}` } };
+        await host.call(user, "next_file_part", args);
+        sent(piece.size);
+      }),
+    done: (going) =>
+      through(async () => {
+        const row = (await host.call(user, "next_file_part", {
+          p_id: going.id,
+          p_data: {},
+        })) as { parts: unknown[]; done: boolean };
+        if (!row.done) await files.join(going.key, row.parts.length);
+        await host.call(user, "next_file_done", { p_id: going.id });
+      }),
+    keep: (id) =>
+      through(async () => {
+        const row = (await host.call(user, "next_file_open", { p_id: id })) as { key: string };
+        return files.read(row.key);
+      }),
+    space: () =>
+      through(async () => {
+        const x = (await host.call(user, "next_space")) as {
+          r2: { used: number; all: number };
+          files: Space["months"];
+        };
+        return { ...x.r2, store: "r2", months: x.files };
+      }),
     watch: (file) =>
       through(async () => {
+        if (file.startsWith("files/")) {
+          const args = { p_id: file.slice(6) };
+          const row = (await host.call(user, "next_file_open", args)) as { key: string };
+          return files.read(row.key);
+        }
         const paper = /^papers\/(.+)$/.exec(file)?.[1];
         const may = paper
           ? host.call(user, "next_may_paper", { p_name: paper })

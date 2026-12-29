@@ -33,7 +33,18 @@ export function Logo() {
 }
 
 const ICONS = {
+  search: "M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10ZM10.7 10.7 14 14",
+  chart: "M2.5 13.5h11M4.5 11V8M8 11V3.5M11.5 11V6",
+  pin: "M8 14s4.75-4.2 4.75-7.6a4.75 4.75 0 0 0-9.5 0C3.25 9.8 8 14 8 14zM8 8a1.75 1.75 0 1 0 0-3.5A1.75 1.75 0 0 0 8 8z",
+  lamp: "M5.5 2.5h5l1.75 4.5h-8.5zM8 7v6.5M5.75 13.5h4.5",
+  box: "M2.75 5.25 8 2.5l5.25 2.75v5.5L8 13.5l-5.25-2.75zM2.75 5.25 8 8l5.25-2.75M8 8v5.5",
+  phone: "M5 2.5h6v11H5zM7.25 11.5h1.5",
+  team: "M6 7.5A2.25 2.25 0 1 0 6 3a2.25 2.25 0 0 0 0 4.5zM2 13c0-2.2 1.8-3.75 4-3.75S10 10.8 10 13M10.5 3.2a2.25 2.25 0 0 1 0 4.1M11.75 9.6c1.4.5 2.25 1.8 2.25 3.4",
   left: "M9.75 3.5L5.25 8l4.5 4.5",
+  up: "M3.5 9.75L8 5.25l4.5 4.5",
+  down: "M3.5 6.25L8 10.75l4.5-4.5",
+  camera:
+    "M2.5 5h2.75l1-1.5h3.5l1 1.5h2.75v7.5h-11zM8 6.5a2.1 2.1 0 1 0 0 4.2 2.1 2.1 0 0 0 0-4.2z",
   right: "M6.25 3.5l4.5 4.5-4.5 4.5",
   months: "M2.75 4.25h10.5v9H2.75zM2.75 7h10.5M5.5 2.5v2.5M10.5 2.5v2.5",
   plus: "M8 3v10M3 8h10",
@@ -48,6 +59,8 @@ const ICONS = {
   undo: "M5.75 3.5 2.75 6.5l3 3M2.75 6.5h6.75a3.25 3.25 0 0 1 0 6.5H7.5",
   redo: "M10.25 3.5l3 3-3 3M13.25 6.5H6.5a3.25 3.25 0 0 0 0 6.5h2",
   check: "M3.5 8.4l3 3 6-6.8",
+  who: "M8 3a2.4 2.4 0 1 0 0 4.8A2.4 2.4 0 0 0 8 3zM3.25 13a4.75 4.75 0 0 1 9.5 0",
+  money: "M2.25 4.25h11.5v7.5H2.25zM8 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM4.5 8h.1M11.4 8h.1",
   out: "M9.5 2.75h-6v10.5h6M7 8h6.5M11 5.5 13.5 8 11 10.5",
   broke: "M8 2.75 14 13H2zM8 6.75v2.75M8 11.4v.1",
 };
@@ -175,6 +188,8 @@ export function Choice<T extends string>({
     onPick(options[at]!.value);
     (box.current?.children[at] as HTMLElement | undefined)?.focus();
   };
+  // Nothing chosen yet: the first one can still be reached.
+  const none = !options.some((o) => o.value === value);
   return (
     <div className="field">
       <span id={id}>{label}</span>
@@ -190,13 +205,13 @@ export function Choice<T extends string>({
           move(by);
         }}
       >
-        {options.map((o) => (
+        {options.map((o, i) => (
           <button
             key={o.value}
             type="button"
             role="radio"
             aria-checked={o.value === value}
-            tabIndex={o.value === value ? 0 : -1}
+            tabIndex={o.value === value || (none && !i) ? 0 : -1}
             onClick={() => onPick(o.value)}
           >
             <bdi>{o.label}</bdi>

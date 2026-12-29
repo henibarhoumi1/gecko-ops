@@ -1,9 +1,17 @@
 import { useMemo, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { useApp } from "../base/context";
+import { useNarrow } from "../base/narrow";
 import { Button, Icon, Said, Stateful, Waiting } from "../base/pieces";
 import { Saved } from "../base/Trouble";
-import { STAGES, useAsked, type LeadRow, type Leads as List, type Stage } from "../leads/leads";
+import {
+  STAGES,
+  useAsked,
+  type LeadRow,
+  type Leads as List,
+  type Stage,
+  type Web,
+} from "../leads/leads";
 import { calendarDay, dayName, useLang, useWords } from "../words";
 import { ClaudeKey } from "./ClaudeKey";
 import { EditLead } from "./EditLead";
@@ -12,6 +20,8 @@ import { LoadLeads } from "./LoadLeads";
 import { mayRun } from "./Team";
 import { useTitle } from "./title";
 
+/** Somebody who wrote to us by themselves, and hasn't heard back. */
+const first = (x: LeadRow) => Number(x.source === "website" && x.stage === "answered");
 const OPEN = new Set<Stage>(["answered", "meeting", "proposal"]);
 
 /** From a name on a list to a client. Today says who is next, and the lead beside it says with which words. */
@@ -21,7 +31,10 @@ export function Leads() {
   const l = w.leads;
   const lang = useLang();
   const { value, trouble, again } = useAsked<List>("next_leads");
+  // What the website kept since comes in now, and the list hears of it.
+  const { value: web } = useAsked<Web>(mayRun(store.home()?.me) ? "next_web" : null);
   const [params, setParams] = useSearchParams();
+  const narrow = useNarrow();
   const [tab, setTab] = useState<"today" | "all">("today");
   const [find, setFind] = useState("");
   const [niche, setNiche] = useState("");
@@ -34,7 +47,9 @@ export function Leads() {
       all
         .filter((x) => x.due && x.due <= value!.today && x.stage !== "won" && x.stage !== "lost")
         // Whoever answered comes before anybody new.
-        .sort((a, b) => Number(OPEN.has(b.stage)) - Number(OPEN.has(a.stage))),
+        .sort(
+          (a, b) => Number(OPEN.has(b.stage)) - Number(OPEN.has(a.stage)) || first(b) - first(a),
+        ),
     [all, value],
   );
   const me = store.home()?.me;
@@ -50,7 +65,10 @@ export function Leads() {
   const shown = tab === "today" ? due : inNiche.filter((x) => !stage || x.stage === stage);
   const picked = params.get("l");
   const here = picked ?? shown[0]?.id;
-  const open = (id: string | null) => setParams(id ? { l: id } : {}, { replace: true });
+  // On a phone it is the list or the lead, and the phone's own way back works.
+  const open = (id: string | null) =>
+    setParams(id ? { l: id } : {}, { replace: !narrow || !!picked });
+  const one = narrow && !!picked;
   // Once somebody is done with, the next one is there.
   const next = () => {
     const i = shown.findIndex((x) => x.id === here);
@@ -72,7 +90,13 @@ export function Leads() {
           </b>
           <span className={`where${OPEN.has(x.stage) ? " now" : ""}`}>{l.stage[x.stage]}</span>
           <span className="mt">
-            {[x.kind === "partner" ? l.partner : x.niche, x.area].filter(Boolean).join(", ")}
+            {[
+              x.source === "website" && w.web.source,
+              x.kind === "partner" ? l.partner : x.niche,
+              x.area,
+            ]
+              .filter(Boolean)
+              .join(", ")}
           </span>
           {x.due && x.stage !== "won" && (
             <span className="mt">
@@ -101,9 +125,12 @@ export function Leads() {
             <Button look="quiet" onClick={() => setWin({ what: "load" })}>
               {l.load}
             </Button>
-            <Button onClick={() => setWin({ what: "add" })}>
+            <Button
+              {...(narrow && { "aria-label": l.add })}
+              onClick={() => setWin({ what: "add" })}
+            >
               <Icon name="plus" />
-              {l.add}
+              {narrow ? w.studio.add : l.add}
             </Button>
           </>
         )}
@@ -150,7 +177,7 @@ export function Leads() {
         </main>
       ) : (
         <div className="leads">
-          <aside aria-label={l.title}>
+          <aside aria-label={l.title} hidden={one}>
             <div className="w-tabs" role="tablist">
               {(["today", "all"] as const).map((t) => (
                 <button
@@ -167,6 +194,7 @@ export function Leads() {
             {tab === "today" ? (
               <p className="mt le-lead">
                 {calendarDay(value.today, lang)}. {l.dueNow(due.length)}.
+                {!!web?.week && ` ${w.web.line(web.today, web.week)}.`}
               </p>
             ) : (
               <div className="le-find">
@@ -214,7 +242,13 @@ export function Leads() {
               tab === "all" && <p className="mt le-lead">{l.none}</p>
             )}
           </aside>
-          <main>
+          <main hidden={narrow && !one && shown.length > 0}>
+            {one && (
+              <Button look="quiet" onClick={() => open(null)}>
+                <Icon name="left" />
+                {l.list}
+              </Button>
+            )}
             {here ? (
               <LeadPage key={here} id={here} today={value.today} onNext={next} moved={again} />
             ) : (

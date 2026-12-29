@@ -1,20 +1,24 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Root } from "react-dom/client";
 import { Store } from "../data/store";
 import { codeIn } from "../offer/address";
+import { crewIn } from "../shoot/address";
 import { App } from "../pages/App";
 import { labDevice, type Device } from "./device";
 import { aDelivery } from "./aDelivery";
 import { joinHub, startAgain } from "./hub";
-import { PEOPLE, doing, emptyMonth, fullMonth, newStudio, oldCampaign } from "./people";
+import { PEOPLE, doing, emptyMonth, fullMonth, newStudio, oldCampaign, oldStudio } from "./people";
+import { studioLife } from "./life";
 import "./tryIt.css";
 
 const WHO = "gecko-next-try-who";
 const WAY = "gecko-next-try-way";
+const SMALL = "gecko-next-try-phone";
 
 const WHOS = [
   [PEOPLE.founder, "Heni, founder"],
   [PEOPLE.client, "Yasmine, client"],
+  [PEOPLE.producer, "Nadia, producer"],
   [PEOPLE.editor, "Sami, editor"],
   ["", "Nobody"],
 ] as const;
@@ -26,9 +30,12 @@ export async function tryIt(root: Root, leave: () => void): Promise<Store> {
     if (rows.length) return;
     await newStudio(server);
     await oldCampaign(server);
+    await oldStudio(server);
     if (localStorage.getItem(WAY) === "first") return;
     const at = await emptyMonth(server);
-    await fullMonth(server, await doing(server).month(at.brand, "2027-02"));
+    const month = await doing(server).month(at.brand, "2027-02");
+    await fullMonth(server, month);
+    await studioLife(server, { brand: at.brand, month, before: at.month });
     await aDelivery(server);
   });
   const device = labDevice(host, {
@@ -39,7 +46,9 @@ export async function tryIt(root: Root, leave: () => void): Promise<Store> {
   root.render(
     <>
       <App store={store} />
-      {!codeIn(location.pathname) && <Bar device={device} leave={leave} />}
+      {!codeIn(location.pathname) && !crewIn(location.pathname) && (
+        <Bar device={device} leave={leave} />
+      )}
     </>,
   );
   return store;
@@ -48,6 +57,14 @@ export async function tryIt(root: Root, leave: () => void): Promise<Store> {
 function Bar({ device, leave }: { device: Device; leave: () => void }) {
   const [who, setWho] = useState(sessionStorage.getItem(WHO) ?? PEOPLE.founder);
   const [signal, setSignal] = useState(true);
+  const [small, setSmall] = useState(() => !!sessionStorage.getItem(SMALL));
+  // A narrow window, drawn as if it were 390 wide. No window of a computer goes that small by itself.
+  useEffect(() => {
+    sessionStorage.setItem(SMALL, small ? "1" : "");
+    const { style } = document.documentElement;
+    style.zoom = small && innerWidth < 900 ? String(innerWidth / 390) : "";
+    style.setProperty("--zoom", style.zoom || "1");
+  }, [small]);
   device.wire.onWho((id) => setWho(id ?? ""));
   const again = async (way: "full" | "first") => {
     localStorage.setItem(WAY, way);
@@ -85,6 +102,10 @@ function Bar({ device, leave }: { device: Device; leave: () => void }) {
           }}
         />
         Signal
+      </label>
+      <label>
+        <input type="checkbox" checked={small} onChange={(e) => setSmall(e.target.checked)} />
+        On a phone
       </label>
       <a href="/next/" target="_blank" rel="opener">
         Second window

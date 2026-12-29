@@ -4,7 +4,10 @@ import { Outbox, type Outcome } from "./outbox";
 import { openShelf, type Parcel, type Shelf } from "./shelf";
 import { overHome, overMonth } from "./overlay";
 import { Typist, type Op } from "./typist";
+import { Uploads } from "./upload";
 import type { Home, Month } from "./types";
+import { dayPresses, overDay, type Day } from "../shoot/day";
+import { overList, type List } from "../studio/things";
 
 /** What the last asking gave: the thing itself, how old it is, and what went wrong since. */
 export interface Copy<T> {
@@ -19,6 +22,9 @@ export interface State {
   phase: "starting" | "out" | "in";
   home: Copy<Home>;
   months: Record<string, Copy<Month>>;
+  days: Record<string, Copy<Day>>;
+  /** What the studio keeps: "book", "money"... (studio/things.ts). */
+  lists: Record<string, Copy<List>>;
   waiting: number;
   /** The last try to send got no answer. */
   silent: boolean;
@@ -33,6 +39,8 @@ export interface Note {
   undo?: () => void;
 }
 
+const NOTHING = { home: {}, months: {}, days: {}, lists: {}, waiting: 0, silent: false };
+
 interface Options {
   shelf?: (person: string) => Promise<Shelf>;
   pause?: (ms: number, wake: AbortSignal) => Promise<void>;
@@ -41,12 +49,16 @@ interface Options {
   looking?: boolean;
 }
 
+const isDay = (what: string) => what.startsWith("day ");
+const isList = (what: string) => what.startsWith("list ");
+const shelfName = (what: string) => (isDay(what) || isList(what) ? what : `month ${what}`);
+
 /**
  * Everything the screens show, and the only way they change anything. Reads come from the server and stay on the device for
  * when it can't be reached. Presses go to the outbox and show at once. A live number says when to read again: no timers.
  */
 export class Store {
-  #state: State = { phase: "starting", home: {}, months: {}, waiting: 0, silent: false };
+  #state: State = { ...NOTHING, phase: "starting" };
   #listeners = new Set<() => void>();
   #notes = new Set<(n: Note) => void>();
   #person: string | null = null;
@@ -67,10 +79,14 @@ export class Store {
     () => this.#set({}), // "Saved" stops being true with the first letter
   );
 
+  readonly uploads: Uploads;
+
   constructor(
     readonly wire: Wire,
     private o: Options = {},
-  ) {}
+  ) {
+    this.uploads = new Uploads(wire, o.pause);
+  }
 
   get looking(): boolean {
     return !!this.o.looking;
@@ -106,6 +122,20 @@ export class Store {
   month(id: string): Month | undefined {
     const h = this.home();
     return h && overMonth(this.#state.months[id]?.value, h, id, this.#onTop(), this.typist.pending);
+  }
+
+  day(id: string): Day | undefined {
+    const h = this.home();
+    const all = this.#onTop();
+    const words = all.flatMap((p) => (p.door === "next_type" ? (p.args.p_ops as Op[]) : []));
+    const typing = [...words, ...this.typist.pending];
+    return h && overDay(this.#state.days[id]?.value, id, h, dayPresses(all), typing);
+  }
+
+  /** What the studio keeps under one name, with what was just pressed on it. */
+  list<T extends List>(what: string): T | undefined {
+    const value = this.#state.lists[what]?.value as T | undefined;
+    return value && overList(value, this.#onTop());
   }
 
   // ---------- starting and leaving ----------
@@ -148,7 +178,7 @@ export class Store {
       this.typist.flush();
       this.#close();
       this.#person = id;
-      if (!id) return this.#set({ phase: "out", home: {}, months: {}, waiting: 0, silent: false });
+      if (!id) return this.#set({ ...NOTHING, phase: "out" });
       const shelf = await (this.o.shelf ?? openShelf)(id);
       this.#shelf = shelf;
       const outbox = new Outbox(shelf, {
@@ -168,7 +198,7 @@ export class Store {
       });
       this.#outbox = outbox;
       const home = await shelf.kept<Copy<Home>>("home").catch(() => undefined);
-      this.#set({ phase: "in", home: home ?? {}, months: {}, waiting: 0, silent: false });
+      this.#set({ ...NOTHING, phase: "in", home: home ?? {} });
       await outbox.start();
       void this.refresh();
     }));
@@ -185,7 +215,7 @@ export class Store {
   }
 
   // ---------- reading ----------
-  /** A screen says which month it shows. */
+  /** A screen says which month it shows, which day ("day <id>"), or which list ("list <name>"). */
   look(id: string): () => void {
     this.#open.add(id);
     void this.#look(id);
@@ -195,9 +225,11 @@ export class Store {
     };
   }
   async #look(id: string) {
-    const now = () => this.#state.months[id];
+    const now = () => this.#copy(id);
     if (!now()?.value) {
-      const kept = await this.#shelf?.kept<Copy<Month>>(`month ${id}`).catch(() => undefined);
+      const kept = await this.#shelf
+        ?.kept<Copy<Month & Day & List>>(shelfName(id))
+        .catch(() => undefined);
       // "No signal" can come back faster than the device finds its own copy. A no from the server stands.
       const trouble = now()?.trouble;
       if (kept && !now()?.value && (!trouble || trouble === "offline"))
@@ -209,8 +241,15 @@ export class Store {
     if (this.#state.phase !== "in") return;
     await Promise.all([this.#read("home"), ...[...this.#open].map((id) => this.#read(id))]);
   }
-  #put(id: string, copy: Copy<Month>) {
-    this.#set({ months: { ...this.#state.months, [id]: copy } });
+  #copy(what: string): Copy<Month | Day | List> | undefined {
+    if (isList(what)) return this.#state.lists[what.slice(5)];
+    return isDay(what) ? this.#state.days[what.slice(4)] : this.#state.months[what];
+  }
+  #put(what: string, copy: Copy<unknown>) {
+    const { days, months, lists } = this.#state;
+    if (isList(what)) this.#set({ lists: { ...lists, [what.slice(5)]: copy as Copy<List> } });
+    else if (isDay(what)) this.#set({ days: { ...days, [what.slice(4)]: copy as Copy<Day> } });
+    else this.#set({ months: { ...months, [what]: copy as Copy<Month> } });
   }
   /** One question at a time about the same thing. Asked again meanwhile: it asks once more when the first is back. */
   #read(what: string): Promise<void> {
@@ -242,31 +281,34 @@ export class Store {
         this.#set({ home: { value, at: Date.now() } });
         this.#listen(value);
       } else {
-        const value = await this.wire.call<Month>("next_month", { p_month: what });
+        const value = isList(what)
+          ? await this.wire.call<List>("next_list", { p_what: what.slice(5) })
+          : isDay(what)
+            ? await this.wire.call<Day>("next_day", { p_day: what.slice(4) })
+            : await this.wire.call<Month>("next_month", { p_month: what });
         if (this.#person !== person) return;
         this.#put(what, { value, at: Date.now() });
       }
       this.#clear(what, asked);
-      const copy = what === "home" ? this.#state.home : this.#state.months[what];
-      void this.#shelf?.keep(what === "home" ? "home" : `month ${what}`, copy).catch(() => {});
+      const copy = what === "home" ? this.#state.home : this.#copy(what);
+      void this.#shelf?.keep(what === "home" ? "home" : shelfName(what), copy).catch(() => {});
     } catch (e) {
       if (this.#person !== person) return;
       const trouble = e instanceof Offline ? "offline" : e instanceof Refused ? e.code : "broken";
       if (trouble === "broken" || (e instanceof Refused && !isKnown(e.code))) this.report(e);
       if (what === "home") this.#set({ home: { ...this.#state.home, trouble } });
       // Not theirs any more, or never was: nothing of it stays on the screen.
-      else
-        this.#put(
-          what,
-          trouble === "offline" ? { ...this.#state.months[what], trouble } : { trouble },
-        );
+      else this.#put(what, trouble === "offline" ? { ...this.#copy(what), trouble } : { trouble });
     }
   }
-  #unsent = (month: string) =>
-    (this.#outbox?.waiting ?? []).some(
-      ({ args: { p_what: what, p_on: on, p_data } }) =>
-        (what === "month" && on === month) ||
-        (what === "offer_paid" && (p_data as { month: string }).month === month),
+  #unsent = (id: string) =>
+    (this.#outbox?.waiting ?? []).some(({ args: { p_what: what, p_on: on, p_data } }) =>
+      isDay(id)
+        ? what === "day" &&
+          on === id.slice(4) &&
+          !this.#state.home.value?.days?.some((d) => d.id === on)
+        : (what === "month" && on === id) ||
+          (what === "offer_paid" && (p_data as { month: string }).month === id),
     );
   /** A copy asked for after a press landed has that press in it. Once every open screen has one, the press can go. */
   #clear(what: string, asked = Infinity) {
@@ -281,6 +323,8 @@ export class Store {
   #listen(home: Home) {
     const side = home.me?.side;
     const wanted = new Set(side ? home.brands.map((b) => `g:${b.id}:${side}`) : []);
+    // What belongs to no brand, or to all of them.
+    if (home.me?.role === "founder" || home.me?.role === "producer") wanted.add("g:leads:gecko");
     for (const [topic, off] of this.#hearing)
       if (!wanted.has(topic)) {
         off();
@@ -369,7 +413,7 @@ export class Store {
     if (this.#state.silent || this.#state.home.trouble === "offline") return;
     this.typist.flush();
     await this.#shelf?.forget().catch(() => {});
-    this.#set({ months: {} });
+    this.#set({ months: {}, days: {}, lists: {} });
     await this.refresh();
   }
 

@@ -1,4 +1,4 @@
-import type { About, Cut, FullReel, GivenLine, Item, Line, Side } from "./types";
+import type { About, Cut, Final, FullReel, GivenLine, Item, Line, Shown, Side } from "./types";
 import type { Op } from "./typist";
 import { changes } from "../write/page";
 
@@ -88,6 +88,16 @@ const ROAD: Record<FullReel["kind"], FullReel["step"][]> = {
   photos: ["idea", "shoot", "edit", "ready", "live"],
 };
 
+/** Two versions that show the same files. */
+const alike = (a: Shown, b: Shown) =>
+  (a.file ?? null) === (b.file ?? null) &&
+  (a.b?.file ?? null) === (b.b?.file ?? null) &&
+  (a.files ?? []).map((f) => f.id).join() === (b.files ?? []).map((f) => f.id).join();
+const latest = (r: FullReel, cut: Cut) => ({
+  cut,
+  cuts: [cut, ...(r.cuts ?? []).filter((c) => c.v !== cut.v)],
+});
+
 /** What a press on a reel looks like before the server has answered. Only what a screen shows at once; the server decides. */
 export function pressed(reels: FullReel[], press: Press, side: Side): FullReel[] {
   const { p_what: what, p_on: on, p_data: d } = press;
@@ -108,38 +118,37 @@ export function pressed(reels: FullReel[], press: Press, side: Side): FullReel[]
     if (film)
       switch (what) {
         case "send":
-          if (r.cut?.given && r.cut.file === (d.content as Cut).file) return r;
+          if (r.cut?.given && alike(r.cut, d.content as Shown)) return r;
           return {
             ...after("edit", "sent", "client"),
-            cut: {
-              ...(d.content as Pick<Cut, "file" | "seconds" | "changed">),
+            ...latest(r, {
+              ...(d.content as Shown),
               v: r.cut?.given === false ? r.cut.v : (r.cut?.v ?? 0) + 1,
               at: new Date().toISOString(),
               given: true,
-            },
+            }),
           };
         case "take_back":
           return {
             ...after("edit", "making", "gecko"),
-            cut: r.cut && { ...r.cut, given: false },
+            ...(r.cut && latest(r, { ...r.cut, given: false })),
           };
         case "yes":
           return after("ready", "making", "gecko");
         case "deliver":
           return {
             ...after("ready", "sent", "client"),
-            final: d.content as { link: string },
+            final: d.content as Final,
           };
         case "posted":
           return after("live", "making", "nobody");
         case "answer": {
           const at = new Date().toISOString();
-          const said = (d.items as { id: string; spot: number | null; text: string }[]).map(
-            ({ id, spot, text }) => ({
-              ...{ id, spot, text, at, v: r.cut?.v ?? 0 },
-              ...{ state: "open" as const, who: "", mine: true },
-            }),
-          );
+          type Sent = { id: string; spot: number | null; line?: string | null; text: string };
+          const said = (d.items as Sent[]).map(({ id, spot, line, text }) => ({
+            ...{ id, spot, on: line ?? null, text, at, v: r.cut?.v ?? 0 },
+            ...{ state: "open" as const, who: "", mine: true },
+          }));
           return { ...after("edit", "change", "gecko"), notes: [...said, ...(r.notes ?? [])] };
         }
         case "handle":
@@ -150,6 +159,10 @@ export function pressed(reels: FullReel[], press: Press, side: Side): FullReel[]
             ),
           };
       }
+    if (what === "already")
+      return film || r.step === "live"
+        ? r
+        : { ...after("edit", "making", "gecko"), given: null, scope: null, if_done: false };
     if (what === "filmed") return r.step !== "shoot" ? r : after("edit", "making", "gecko");
     const agree = (given: GivenLine[] | null): FullReel => ({
       ...r,

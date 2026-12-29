@@ -5,6 +5,7 @@ export const leadsEn = {
   title: "Leads",
   today: "Today",
   all: "All",
+  list: "The list",
   dueNow: (n: number) => (n ? s(n, "One to do today", "to do today") : "Nothing left today"),
   doneTitle: "Today is done",
   done: "Whoever answers comes back here by itself. Tomorrow has its own names.",
@@ -78,6 +79,7 @@ export const leadsEn = {
   logOf: {
     sent: "sent a message",
     answered: "they answered",
+    web: "they wrote on the website",
     meeting: "a meeting",
     back: "to try again",
     no: "a no",
@@ -140,6 +142,7 @@ export const leadsFr: typeof leadsEn = {
   title: "Prospects",
   today: "Aujourd’hui",
   all: "Tous",
+  list: "La liste",
   dueNow: (n) =>
     n ? s(n, "Un à faire aujourd’hui", "à faire aujourd’hui") : "Plus rien aujourd’hui",
   doneTitle: "Aujourd’hui, c’est fait",
@@ -214,6 +217,7 @@ export const leadsFr: typeof leadsEn = {
   logOf: {
     sent: "a envoyé un message",
     answered: "ils ont répondu",
+    web: "ils ont écrit sur le site",
     meeting: "un rendez-vous",
     back: "à réessayer",
     no: "un non",
