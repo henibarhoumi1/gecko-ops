@@ -9,6 +9,7 @@ import { shootsFr } from "./shoots";
 import { yoursFr } from "./yours";
 import { resultsFr } from "./results";
 import { boxFr, takeFr } from "./take";
+import { spaceFr } from "./space";
 import { brandsFr, deskFr, nudgeFr, tasksFr, webFr } from "./run";
 import { castFr } from "./cast";
 import { financeFr, paperFr } from "./finance";
@@ -281,7 +282,8 @@ export const fr: Words = {
       who === "Vous" ? "Vous avez mis un reel en ligne" : `${who} a mis un reel en ligne`,
     brand_form: (who) => `${who} a répondu à vos questions`,
     client_idea: (who) => `${who} a ajouté une idée`,
-    offer_paid: (who) => (who === "Vous" ? "Vous avez ouvert ce projet" : `${who} a ouvert ce projet`),
+    offer_paid: (who) =>
+      who === "Vous" ? "Vous avez ouvert ce projet" : `${who} a ouvert ce projet`,
     you: "Vous",
     undone: "annulé",
     send: (who) => (who === "Vous" ? "Vous avez envoyé un reel" : `${who} a envoyé un reel`),
@@ -317,6 +319,7 @@ export const fr: Words = {
   box: boxFr,
   move: moveFr,
   set: setFr,
+  space: spaceFr,
   brands: brandsFr,
   nudge: nudgeFr,
   web: webFr,

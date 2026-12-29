@@ -45,6 +45,9 @@ const SAME = [
   "paper.all",
   "results.sheet.reels",
   "brands.title",
+  "space.menu",
+  "space.part.production",
+  "space.part.documents",
   "box.brands",
 ];
 

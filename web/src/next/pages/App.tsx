@@ -17,7 +17,6 @@ import { Settings } from "./Settings";
 import { OpenLink } from "./OpenLink";
 import { SignIn } from "./SignIn";
 import { Book } from "./Book";
-import { BrandPage } from "./BrandPage";
 import { Brands } from "./Brands";
 import { ReportPage } from "./ReportPage";
 import { Tasks } from "./Tasks";
@@ -43,6 +42,9 @@ const write = () => import("./MonthPage");
 const MonthPage = lazy(() => got(write).then((m) => ({ default: m.MonthPage })));
 // A lead opens this and nothing else, on a phone. The rest of the app doesn't come with it.
 const Results = lazy(() => got(() => import("./Results")).then((m) => ({ default: m.Results })));
+const BrandPage = lazy(() =>
+  got(() => import("./BrandPage")).then((m) => ({ default: m.BrandPage })),
+);
 const ScriptsPage = lazy(() =>
   got(() => import("./ScriptsPage")).then((m) => ({ default: m.ScriptsPage })),
 );
@@ -189,7 +191,14 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
           <Route path="/results/:month" element={<ReportPage />} />
           <Route path="/tasks" element={<Tasks />} />
           <Route path="/brands" element={<Brands />} />
-          <Route path="/brands/:brand" element={<BrandPage />} />
+          <Route
+            path="/brands/:brand/:part?"
+            element={
+              <Suspense fallback={<Waiting />}>
+                <BrandPage />
+              </Suspense>
+            }
+          />
           <Route path="/book" element={<Book />} />
           <Route path="/book/:page" element={<Book />} />
           <Route path="/finance" element={<Finance />} />

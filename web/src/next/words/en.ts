@@ -11,6 +11,7 @@ import { shootsEn } from "./shoots";
 import { yoursEn } from "./yours";
 import { resultsEn } from "./results";
 import { boxEn, takeEn } from "./take";
+import { spaceEn } from "./space";
 import { brandsEn, deskEn, nudgeEn, tasksEn, webEn } from "./run";
 import { castEn } from "./cast";
 import { financeEn, paperEn } from "./finance";
@@ -293,6 +294,7 @@ export const en = {
   box: boxEn,
   move: moveEn,
   set: setEn,
+  space: spaceEn,
   brands: brandsEn,
   nudge: nudgeEn,
   web: webEn,

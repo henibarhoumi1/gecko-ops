@@ -166,7 +166,7 @@ export function Post() {
 }
 
 /** The window of a video needs its reel, and that comes with its month. */
-function Opened({ card, onClose }: { card: Card; onClose: () => void }) {
+export function Opened({ card, onClose }: { card: Card; onClose: () => void }) {
   const { store } = useApp();
   useEffect(() => store.look(card.month), [store, card.month]);
   const reels = store.month(card.month)?.reels;

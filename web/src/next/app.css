@@ -4127,6 +4127,135 @@ video.pl-f {
   flex: none;
   max-width: 40%;
 }
+/* ---------- the space of one client ---------- */
+.page-in.to.sp-in {
+  max-width: 1120px;
+}
+.sp-rooms {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  margin: 26px 0 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--ln);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sp-rooms a {
+  flex: none;
+  padding: 8px 15px;
+  border-radius: 99px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.sp-rooms a[aria-current="page"] {
+  background: var(--ink);
+  color: #fff;
+}
+.sp-which {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+.sp-none {
+  margin-top: 28px;
+}
+.sp-n {
+  gap: 14px 56px;
+}
+.sp-next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin-top: 18px;
+}
+.sp-next li {
+  padding: 6px 14px;
+  border-radius: 99px;
+  background: var(--w2);
+  font-weight: 500;
+}
+.sp-next li:first-child:not(:has(a))::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 8px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+.sp-road > li {
+  padding: 16px 0;
+  border-top: 1px solid var(--ln);
+}
+.sp-road > li:first-child {
+  border-top: 0;
+  padding-top: 6px;
+}
+.sp-name {
+  display: grid;
+  text-decoration: none;
+}
+.sp-name b {
+  font: 400 21px/27px var(--se);
+}
+.sp-steps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+.sp-steps a {
+  display: grid;
+  gap: 2px;
+  height: 100%;
+  padding: 9px 12px 10px;
+  border-radius: 12px;
+  background: var(--w2);
+  font-size: 13px;
+  line-height: 17px;
+  text-decoration: none;
+}
+.sp-steps b {
+  font: 400 24px/26px var(--se);
+}
+.sp-steps .none a {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--ln);
+  color: var(--t2);
+}
+.sp-reel {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.sp-reel > span {
+  display: grid;
+}
+.sp-reel .ring {
+  margin-top: 3px;
+}
+.sp-col {
+  margin-top: 14px;
+}
+.sp-portal {
+  margin-top: 30px;
+  padding: 18px 18px 16px;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+.to-two .sp-portal .h2 {
+  margin-top: 0;
+}
+.sp-portal section {
+  margin-top: 14px;
+}
+@media (min-width: 901px) {
+  .sp-in .to-two {
+    grid-template-columns: minmax(0, 1fr) 330px;
+  }
+}
 .br-find {
   max-width: 320px;
 }
@@ -4490,6 +4619,16 @@ span[dir="auto"] {
   }
   .br-find {
     max-width: none;
+  }
+  .sp-rooms {
+    margin-inline: -18px;
+    padding-inline: 18px;
+  }
+  .sp-steps {
+    grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  }
+  .sp-n {
+    gap: 14px 30px;
   }
   .cl-page .pe {
     grid-template-columns: minmax(0, 1fr);

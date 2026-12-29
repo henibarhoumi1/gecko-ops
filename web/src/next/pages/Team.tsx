@@ -82,12 +82,23 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
               <Icon name="check" />
               <span>{w.tasks.title}</span>
             </NavLink>
+            {mayRun(me) && <h2 className="nav-h">{w.space.menu}</h2>}
             {mayRun(me) && (
-              <NavLink to="/brands" className="row">
+              <NavLink to="/brands" end className="row">
                 <Icon name="two" />
-                <span>{w.brands.title}</span>
+                <span>{w.space.all}</span>
               </NavLink>
             )}
+            {mayRun(me) &&
+              home.brands
+                .filter((b) => home.months.some((m) => m.brand === b.id))
+                .map((b) => (
+                  <NavLink key={b.id} to={`/brands/${b.id}`} className="row sub">
+                    <span>
+                      <bdi>{b.name}</bdi>
+                    </span>
+                  </NavLink>
+                ))}
             {mayRun(me) && <h2 className="nav-h">{w.today.sales}</h2>}
             {mayRun(me) && (
               <NavLink to="/leads" className="row">

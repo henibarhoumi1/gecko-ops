@@ -87,7 +87,7 @@ export function Finance() {
 }
 
 /** What an amount is for, in words, whoever wrote it down. */
-function useMoveWords() {
+export function useMoveWords() {
   const { store } = useApp();
   const all = useWords();
   const w = all.finance;
