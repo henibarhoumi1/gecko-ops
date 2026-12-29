@@ -63,7 +63,7 @@ describe.each(LANGS)("running the studio, in %s", (lang) => {
       await v.sees(t.group.none);
       await v.press(t.add, document.querySelector<HTMLElement>(".top")!);
       const win = await v.window(t.add);
-      const field = (label: string) => within(win).getByLabelText(label);
+      const field = (label: string) => within(win).getByLabelText(new RegExp(`^${label}`));
       await v.press(w.studio.save, win);
       await v.sees(w.studio.bad.needs);
       await hand.type(field(t.field.title), "Send the sounds");
@@ -108,7 +108,8 @@ describe.each(LANGS)("running the studio, in %s", (lang) => {
     const v = visit(s.server, { lang, as: F, path: "/next/brands" });
     const { w, hand } = v;
     const b = w.brands;
-    await hand.click(await screen.findByRole("link", { name: /Maison Lumière/ }));
+    await waitFor(() => expect(document.querySelector(".br a")).not.toBeNull());
+    await hand.click(document.querySelector<HTMLElement>(".br a")!);
     await v.title("Maison Lumière");
     expect(path()).toContain(`/brands/${s.brand}`);
     await v.sees("Yasmine");
@@ -130,7 +131,8 @@ describe.each(LANGS)("running the studio, in %s", (lang) => {
     await v.press(w.studio.save, named);
     await v.title("Maison Zéro");
     await v.sees(new RegExp(w.log.brand_name(w.log.you)));
-    await v.press(w.done.undo);
+    const said = await screen.findByText(w.studio.saved("Maison Zéro"));
+    await v.press(w.done.undo, said.closest<HTMLElement>(".note")!);
     await v.title("Maison Lumière");
   });
 
@@ -169,7 +171,7 @@ describe.each(LANGS)("running the studio, in %s", (lang) => {
 
       await hand.click(screen.getByRole("link", { name: new RegExp(w.web.waiting(1)) }));
       await v.title("Atelier Sable");
-      await v.sees("Three videos for our kiln");
+      expect(await screen.findAllByText(/Three videos for our kiln/)).not.toHaveLength(0);
       expect(document.querySelector(".le")!.textContent).toContain(w.web.source);
       expect(await s.count("from g.leads where source = 'website'")).toBe(1);
       expect(await s.count("from public.leads")).toBe(1);

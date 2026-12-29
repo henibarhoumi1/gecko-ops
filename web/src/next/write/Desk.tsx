@@ -26,6 +26,7 @@ import { DeskContext, editors, type Desk as DeskOf } from "./desk";
 import { docOf, lineAttrs, pageOf, reelAttrs, schema } from "./schema";
 import { Slots } from "./views";
 import { Sync } from "./sync";
+import { finder } from "./finder";
 import { Foot, Head, LineAround, Under } from "./Around";
 import { Call } from "./Call";
 import { mmss, timeline } from "./page";
@@ -52,6 +53,7 @@ const plugins = [
   keymap(baseKeymap),
   history({ newGroupDelay: 600 }),
   ids,
+  finder,
 ];
 
 /**

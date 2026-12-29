@@ -14,6 +14,8 @@ export const studioEn = {
   taskDone: (name: string) => `${name}: done.`,
   taskAgain: (name: string) => `${name}: done, and it comes back.`,
   taskNot: (name: string) => `${name} is open again.`,
+  reportGiven: () => "The report is on their page.",
+  reportBack: () => "The report is only ours again.",
   wrote: (name: string) => `Written down: you wrote to ${name}.`,
   bad: {
     needs: "This one has to be filled in.",
@@ -135,6 +137,8 @@ export const studioFr: StudioWords = {
   taskDone: (name) => `${name} : c'est fait.`,
   taskAgain: (name) => `${name} : c'est fait, et ça reviendra.`,
   taskNot: (name) => `${name} est à refaire.`,
+  reportGiven: () => "Le bilan est sur leur page.",
+  reportBack: () => "Le bilan n'est plus que pour nous.",
   wrote: (name) => `C'est noté : vous avez écrit à ${name}.`,
   bad: {
     needs: "Ce champ est nécessaire.",

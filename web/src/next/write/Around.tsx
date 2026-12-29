@@ -5,7 +5,7 @@ import type { Node } from "prosemirror-model";
 import { TextSelection } from "prosemirror-state";
 import type { FullReel, Item, Kind } from "../data/types";
 import { Button, Ring, Said, isArabic, stageOf } from "../base/pieces";
-import { useWords } from "../words";
+import { useLang, useWords } from "../words";
 import {
   cursorLine,
   pressWords,
@@ -19,7 +19,10 @@ import {
 } from "./desk";
 import { double, setKind, step } from "./keys";
 import { KINDS, hasScript, mmss, timeline, type Block, type PageLine, type Scope } from "./page";
-import { FORMATS } from "./formats";
+import { formatsOf } from "./formats";
+import { saveFile } from "../studio/money";
+import { OwnFormat } from "./OwnFormat";
+import { cuesOf, fileSafe, srt } from "./takeout";
 import { Pop, Pick } from "./Pop";
 import { Diff } from "./Diff";
 import { findLine, findReel, lineAttrs, newId, pageOf, plain, reelAttrs, reelNode } from "./schema";
@@ -29,6 +32,7 @@ export function Head({ node, reel, n }: { node: Node; reel?: FullReel; n: number
   const { store, view, still, past, aloud, cut } = useDesk();
   const words = useWords();
   const w = words.write;
+  const [keeping, setKeeping] = useState(false);
   const page = pageOf(node);
   const { id, kind } = reelAttrs(node);
   const step = reel?.step ?? "idea";
@@ -76,6 +80,15 @@ export function Head({ node, reel, n }: { node: Node; reel?: FullReel; n: number
     store.say("aside", name || w.untitled, () => void store.press("restore", id));
     return press;
   };
+  const cues = kind === "reel" ? cuesOf(page) : [];
+  const subtitles = cues.length > 0 && (
+    <Pick
+      about={words.take.srtLead}
+      onPick={() => saveFile(`${fileSafe(name || w.untitled)}.srt`, srt(cues), "text/plain")}
+    >
+      {words.take.srt}
+    </Pick>
+  );
   return (
     <>
       <span className="w-n">{n}</span>
@@ -83,7 +96,7 @@ export function Head({ node, reel, n }: { node: Node; reel?: FullReel; n: number
         <Ring stage={stage} />
         {status}
       </span>
-      {(!still || film) && (
+      {(!still || film || subtitles) && (
         <span className="w-acts">
           {film && (
             <Button look={todo ? "main" : "plain"} onClick={() => cut(id)}>
@@ -125,6 +138,11 @@ export function Head({ node, reel, n }: { node: Node; reel?: FullReel; n: number
             ) : (
               <Button onClick={() => give("idea")}>{w.send}</Button>
             ))}
+          {still && subtitles && (
+            <Pop label={w.more} button={<Dots />} quiet>
+              {subtitles}
+            </Pop>
+          )}
           {!still && (
             <Pop label={w.more} button={<Dots />} quiet>
               {reel && (early || step === "shoot") && (
@@ -141,6 +159,10 @@ export function Head({ node, reel, n }: { node: Node; reel?: FullReel; n: number
                 </Pick>
               )}
               <Pick onPick={twin}>{w.twin}</Pick>
+              {subtitles}
+              <Pick about={words.take.formatLead} onPick={() => setKeeping(true)}>
+                {words.take.format}
+              </Pick>
               <hr />
               <Pick about={w.asideLead} onPick={aside}>
                 {w.aside}
@@ -149,6 +171,7 @@ export function Head({ node, reel, n }: { node: Node; reel?: FullReel; n: number
           )}
         </span>
       )}
+      {keeping && <OwnFormat reel={id} onClose={() => setKeeping(false)} />}
     </>
   );
 }
@@ -169,7 +192,8 @@ export function Under({ node }: { node: Node }) {
   const a = reelAttrs(node);
   const page = pageOf(node);
   const { blocks, total } = timeline(page);
-  const format = FORMATS.find((f) => f.id === a.format);
+  const lang = useLang();
+  const format = formatsOf(lang).find((f) => f.id === a.format);
   const long = a.seconds ?? 30;
   const here = cursorLine(state);
   const job = JOBS.find((j) => j === a.job);

@@ -71,7 +71,7 @@ describe.each(LANGS)("around a month, in %s", (lang) => {
     expect(await s.count("from g.refs where reel_id is not null and not shown")).toBe(1);
     v.close();
 
-    v = visit(s.server, { lang, as: PEOPLE.client });
+    v = visit(s.server, { lang, as: PEOPLE.client, path: `/next/months/${s.month}/brand` });
     await v.title(t.yours);
     expect(screen.queryByText(t.play)).toBeNull();
     await v.hand.type(screen.getByLabelText(t.idea), "The oven at six");
@@ -125,7 +125,7 @@ describe.each(LANGS)("around a month, in %s", (lang) => {
     ).toBe(1);
     v.close();
 
-    v = visit(s.server, { lang, as: PEOPLE.client });
+    v = visit(s.server, { lang, as: PEOPLE.client, path: `/next/months/${s.month}/brand` });
     await v.title(t.shared);
     await v.sees("Proposition é");
     expect(screen.queryByText(t.strategyTitle("Maison Lumière"))).toBeNull();

@@ -1,8 +1,12 @@
 import { useState } from "react";
 import type { Node } from "prosemirror-model";
 import { Button, Said, Window } from "../base/pieces";
-import { useWords } from "../words";
-import { FITS, FORMATS, lay, lengthOf, type Format } from "./formats";
+import { useLang, useWords } from "../words";
+import { useApp } from "../base/context";
+import type { Formats, OwnFormat } from "../studio/formats";
+import { typical } from "../studio/results";
+import { dropThing, useList } from "../studio/things";
+import { FACELESS, FITS, formatsOf, lay, lengthOf, type Format } from "./formats";
 import { mmss, type ReelKind } from "./page";
 import { lineNode, reelNode, titleNode } from "./schema";
 
@@ -11,6 +15,13 @@ const fromFormat = (f: Format, full: boolean): Node =>
     { format: f.id, seconds: lengthOf(f) },
     titleNode(full ? f.of : ""),
     lay(f, full).map(([kind, text, about]) => lineNode(kind, text, about)),
+  );
+
+const fromOwn = (f: OwnFormat): Node =>
+  reelNode(
+    { format: f.id, seconds: f.seconds ?? null, kind: f.reel_kind ?? "reel" },
+    titleNode(),
+    f.lines.map((l) => lineNode(l.kind, l.text ?? "", l.about ?? {})),
   );
 
 /** Two ways to begin: an empty page, or one of our formats with its directions waiting for words. */
@@ -28,10 +39,22 @@ export function Start({
   const [at, setAt] = useState<string>("reel");
   const [fit, setFit] = useState<string>("all");
   const [faceless, setFaceless] = useState(false);
-  const format = FORMATS.find((f) => f.id === at);
-  const list = FORMATS.filter(
-    (f) => (fit === "all" || f.fits.includes(fit)) && (!faceless || /none/i.test(f.faces)),
+  const lang = useLang();
+  const { store } = useApp();
+  const { list: ours } = useList<Formats>("formats");
+  const twelve = formatsOf(lang);
+  const format = twelve.find((f) => f.id === at);
+  const own = ours?.items.find((f) => f.id === at);
+  const list = twelve.filter(
+    (f) => (fit === "all" || f.fits.includes(fit)) && (!faceless || FACELESS.has(f.id)),
   );
+  // What it did for the reels that used it, and always how many they were.
+  const did = (id: string) => {
+    const views = ours?.did[id];
+    if (!views?.length) return null;
+    const n = typical(views).toLocaleString(lang === "fr" ? "fr-FR" : "en-GB");
+    return <span className="mt">{all.take.did(n, views.length)}</span>;
+  };
   const scratch: [ReelKind, string, string][] = [
     ["reel", w.scratch, w.scratchLead],
     ["carousel", w.carousel, w.carouselLead],
@@ -86,6 +109,25 @@ export function Start({
               <b>{f.name}</b>
               <em>{w.seconds(lengthOf(f))}</em>
               <span>{f.line}</span>
+              {did(f.id)}
+            </button>
+          ))}
+          {!!ours?.items.length && <h3 className="h2">{all.take.own}</h3>}
+          {ours?.items.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              className="lib-i"
+              aria-pressed={f.id === at}
+              onClick={() => setAt(f.id)}
+              onDoubleClick={() => onStart(fromOwn(f))}
+            >
+              <b>
+                <Said>{f.name}</Said>
+              </b>
+              {f.seconds && <em>{w.seconds(f.seconds)}</em>}
+              {f.line && <Said>{f.line}</Said>}
+              {did(f.id)}
             </button>
           ))}
         </div>
@@ -162,6 +204,44 @@ export function Start({
                 {w.use}
               </Button>
               <Button onClick={() => onStart(fromFormat(format, true))}>{w.example}</Button>
+              <span className="mt">{w.free}</span>
+            </div>
+          </div>
+        ) : own ? (
+          <div className="lib-r">
+            <div className="lib-b">
+              <h3 className="h1">
+                <Said>{own.name}</Said>
+              </h3>
+              {own.line && (
+                <p className="lead">
+                  <Said>{own.line}</Said>
+                </p>
+              )}
+              {own.why && (
+                <p className="mt">
+                  <Said>{own.why}</Said>
+                </p>
+              )}
+              {own.lines.map((l, i) => (
+                <div className="lib-t" key={i}>
+                  <span>{w.kind[l.kind]}</span>
+                  <div>
+                    <Said>{l.about?.dir ?? l.about?.beat ?? ""}</Said>
+                  </div>
+                  <div>
+                    <Said>{l.text ?? ""}</Said>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="lib-e">
+              <Button look="main" onClick={() => onStart(fromOwn(own))}>
+                {w.use}
+              </Button>
+              <Button look="quiet" onClick={() => (dropThing(store, own, own.name), setAt("reel"))}>
+                {all.take.ownDrop}
+              </Button>
               <span className="mt">{w.free}</span>
             </div>
           </div>

@@ -4156,3 +4156,185 @@ video.pl-f {
     height: 24px;
   }
 }
+
+/* ---------- finding, taking along, and what everything did ---------- */
+.nav .find {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.nav kbd {
+  margin-inline-start: auto;
+  font: inherit;
+  font-size: 12px;
+  color: var(--t2);
+}
+.box {
+  display: grid;
+  gap: 10px;
+}
+.box ul {
+  height: min(52vh, 440px);
+  overflow: auto;
+}
+.box li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.box li > span:first-child {
+  display: grid;
+  min-width: 0;
+}
+.box li > .mt {
+  flex: none;
+}
+.box li[aria-selected="true"] {
+  background: var(--w1);
+}
+.w-find {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 24px;
+  background: #fff;
+  border-bottom: 1px solid var(--ln);
+}
+.w-find .input {
+  width: 190px;
+}
+.w-hit {
+  background: var(--lil);
+  border-radius: 3px;
+}
+.w-hit.on {
+  box-shadow: 0 0 0 1.5px var(--ink);
+}
+.w-still {
+  display: grid;
+  gap: 8px;
+}
+.w-still img {
+  width: 100%;
+  border-radius: 10px;
+}
+.re-n {
+  display: grid;
+  justify-items: end;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.re-h {
+  margin: 14px 0 6px;
+}
+.re-l {
+  display: grid;
+  gap: 10px;
+}
+.re-l li {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+.a4-pile {
+  display: grid;
+  gap: 24px;
+}
+.a4-big {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: calc(var(--mm) * 6);
+}
+.a4-big dd {
+  font:
+    400 calc(var(--pt) * 32) / 1 "Instrument Serif",
+    Georgia,
+    serif;
+  letter-spacing: -0.025em;
+}
+.a4-how {
+  display: block;
+  font-size: calc(var(--pt) * 7.4);
+  color: var(--t2);
+}
+.a4-script table {
+  table-layout: fixed;
+}
+.a4-script :is(th, td):not(:first-child) {
+  text-align: start;
+  white-space: normal;
+}
+.a4-script :is(th, td):first-child {
+  width: calc(var(--mm) * 16);
+  font-variant-numeric: tabular-nums;
+}
+.a4-script td p + p {
+  margin-top: calc(var(--mm) * 1.6);
+}
+.a4-report td b {
+  font-size: calc(var(--pt) * 10.5);
+}
+.cl-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0 -10px 28px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cl-tabs a {
+  flex: none;
+  padding: 6px 12px;
+  border-radius: 99px;
+  font-weight: 500;
+  text-decoration: none;
+  color: var(--t2);
+}
+.cl-tabs a.active {
+  background: var(--w1);
+  color: var(--ink);
+}
+.cl-who {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+.cl-who li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cl-who li > span {
+  display: grid;
+}
+@media print {
+  .cl-tabs,
+  .cl-back {
+    display: none !important;
+  }
+  .a4-pile {
+    display: block;
+  }
+  .a4-script + .a4-script,
+  .a4-room + .a4-room {
+    break-before: page;
+  }
+}
+@media (max-width: 720px) {
+  .w-find {
+    padding-inline: 12px;
+  }
+  .w-find .input {
+    flex: 1 1 120px;
+    width: auto;
+  }
+  .nav kbd {
+    display: none;
+  }
+}

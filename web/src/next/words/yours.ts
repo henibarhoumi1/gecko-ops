@@ -1,0 +1,58 @@
+// The pages of a client: their shoot, their files, what they pay, what it did, and their brand.
+const s = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
+
+export const yoursEn = {
+  nav: "Your pages",
+  home: "Home",
+  shoot: "Shoot",
+  files: "Files",
+  payments: "Payments",
+  results: "Results",
+  brand: "Your brand",
+  shootNone: "The day isn't chosen yet. It will stand here, with where to come and what to bring.",
+  where: "Where",
+  map: "Open the map",
+  who: "Who will be there",
+  whoLead: "The people and places you said yes to.",
+  past: "This day is behind us. Thank you.",
+  filesNone: "Your finished videos will stand here, ready to download.",
+  filesLead: (n: number) => s(n, "One is ready.", "are ready."),
+  locked: "The files open once the balance is in.",
+  voice: "How your brand speaks",
+  dos: "Always",
+  donts: "Never",
+  voiceLead: "This is what we keep in mind when we write for you. Tell us if something is off.",
+  with: "Who else can see this",
+  you: "you",
+  may: { decides: "says yes and changes words", reads: "reads only", money: "sees the prices" },
+  gecko: "And the team at Gecko.",
+};
+export type YoursWords = typeof yoursEn;
+export const yoursFr: YoursWords = {
+  nav: "Vos pages",
+  home: "Accueil",
+  shoot: "Tournage",
+  files: "Fichiers",
+  payments: "Paiements",
+  results: "Résultats",
+  brand: "Votre marque",
+  shootNone:
+    "Le jour n'est pas encore choisi. Il sera ici, avec où venir et ce qu'il faut apporter.",
+  where: "Où",
+  map: "Ouvrir la carte",
+  who: "Qui sera là",
+  whoLead: "Les personnes et les lieux auxquels vous avez dit oui.",
+  past: "Ce jour est passé. Merci.",
+  filesNone: "Vos vidéos finies seront ici, prêtes à télécharger.",
+  filesLead: (n) => s(n, "Une est prête.", "sont prêtes."),
+  locked: "Les fichiers s'ouvrent quand le solde est arrivé.",
+  voice: "Comment parle votre marque",
+  dos: "Toujours",
+  donts: "Jamais",
+  voiceLead:
+    "C'est ce qu'on garde en tête en écrivant pour vous. Dites-nous si quelque chose sonne faux.",
+  with: "Qui d'autre voit cette page",
+  you: "vous",
+  may: { decides: "dit oui et change les mots", reads: "lit seulement", money: "voit les prix" },
+  gecko: "Et l'équipe de Gecko.",
+};

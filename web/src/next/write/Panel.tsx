@@ -2,8 +2,9 @@ import { useState, type ReactNode } from "react";
 import type { About } from "../data/types";
 import { TextSelection } from "prosemirror-state";
 import { Button, Icon, Ring, Said, stageOf } from "../base/pieces";
-import { useWords } from "../words";
-import { CAMERAS, FORMATS, LENSES, LIGHTS, SIZES } from "./formats";
+import { useLang, useWords } from "../words";
+import { CAMERAS, LENSES, LIGHTS, SIZES, formatsOf } from "./formats";
+import { Still } from "./Still";
 import { cursorLine, cursorReel, setAbout, setReel, setWords, useDesk } from "./desk";
 import { lasts, mmss, timeline, type PageLine } from "./page";
 import { findLine, findReel, lineAttrs, pageOf, plain, reelAttrs } from "./schema";
@@ -121,6 +122,7 @@ function Names({
 }
 
 export function Design() {
+  const lang = useLang();
   const { store, state, view, still } = useDesk();
   const all = useWords();
   const w = all.write;
@@ -130,7 +132,7 @@ export function Design() {
   const f = findLine(state.doc, id);
   const page = pageOf(reel.node);
   const a = reelAttrs(reel.node);
-  const format = FORMATS.find((x) => x.id === a.format);
+  const format = formatsOf(lang).find((x) => x.id === a.format);
   if (!f)
     return (
       <>
@@ -265,6 +267,16 @@ export function Design() {
             known={everywhere((x) => x.bring ?? [], "gear")}
             set={(bring) => set({ bring })}
           />
+          <Part label={all.take.still}>
+            <Still
+              key={line}
+              reel={a.id}
+              file={about.still}
+              name={text.trim().slice(0, 60) || w.kind.see}
+              still={still}
+              set={(file) => set({ still: file })}
+            />
+          </Part>
           <One
             label={w.onDay}
             of={["must", "nice"] as const}

@@ -1,5 +1,6 @@
 import type { DayRow } from "../shoot/day";
 import type { Paper as Invoice } from "../studio/money";
+import type { Report, Result } from "../studio/results";
 
 export type Side = "gecko" | "client";
 export type Role = "founder" | "producer" | "editor";
@@ -59,6 +60,8 @@ export interface About {
   where?: string;
   who?: string[];
   bring?: string[];
+  /** A file: a picture of how it should look. */
+  still?: string;
   alts?: string[];
   /** Read aloud: how long it took, and the mark of the words it was read for. */
   aloud?: { sec: number; of: string };
@@ -261,11 +264,21 @@ export interface Shoot {
   at: string | null;
   place: string;
   ready: string[];
+  /** From the page of the day, when it has one. */
+  address?: string;
+  map?: string;
 }
 export interface Month {
   id: string;
   name: string;
-  brand: { id: string; name: string };
+  brand: {
+    id: string;
+    name: string;
+    logo?: string;
+    voice?: string;
+    dos?: string;
+    donts?: string;
+  };
   n: number;
   reels: FullReel[];
   /** How many hooks of each reel get filmed. */
@@ -286,6 +299,11 @@ export interface Month {
   refs?: Ref[];
   /** What is kept about this brand, as far as this person may open it. */
   papers?: Paper[];
+  /** What the month did. For a client, once Gecko gave it. */
+  report?: Report;
+  results?: Result[];
+  /** For a client: who else can open this. */
+  with?: { name: string; me: boolean; decides: boolean; money: boolean }[];
   /** An invitation to help with the day of a collaboration. A wish, never a payment. */
   help?: Help | null;
 }

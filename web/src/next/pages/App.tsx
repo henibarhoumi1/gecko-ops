@@ -16,6 +16,7 @@ import { SignIn } from "./SignIn";
 import { Book } from "./Book";
 import { BrandPage } from "./BrandPage";
 import { Brands } from "./Brands";
+import { ReportPage } from "./ReportPage";
 import { Tasks } from "./Tasks";
 import { Calendar } from "./Calendar";
 import { Finance } from "./Finance";
@@ -37,6 +38,8 @@ import { Look } from "./Look";
 const write = () => import("./MonthPage");
 const MonthPage = lazy(() => write().then((m) => ({ default: m.MonthPage })));
 // A lead opens this and nothing else, on a phone. The rest of the app doesn't come with it.
+const Results = lazy(() => import("./Results").then((m) => ({ default: m.Results })));
+const ScriptsPage = lazy(() => import("./ScriptsPage").then((m) => ({ default: m.ScriptsPage })));
 const OfferPage = lazy(() => import("./OfferPage").then((m) => ({ default: m.OfferPage })));
 const CrewPage = lazy(() => import("./CrewPage").then((m) => ({ default: m.CrewPage })));
 
@@ -124,6 +127,7 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
         <Routes>
           <Route path="/" element={<ClientMonth />} />
           <Route path="/months/:id" element={<ClientMonth />} />
+          <Route path="/months/:id/:part" element={<ClientMonth />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Safe>
@@ -146,6 +150,23 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
           />
           <Route path="/shoots" element={<Shoots />} />
           <Route path="/shoots/:id" element={<DayPage />} />
+          <Route
+            path="/months/:id/scripts"
+            element={
+              <Suspense fallback={<Waiting />}>
+                <ScriptsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/results"
+            element={
+              <Suspense fallback={<Waiting />}>
+                <Results />
+              </Suspense>
+            }
+          />
+          <Route path="/results/:month" element={<ReportPage />} />
           <Route path="/tasks" element={<Tasks />} />
           <Route path="/brands" element={<Brands />} />
           <Route path="/brands/:brand" element={<BrandPage />} />

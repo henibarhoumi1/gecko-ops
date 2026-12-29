@@ -2,7 +2,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { LANGS, PEOPLE, aWhile, cleanDevice, stage, visit, type Stage } from "./kit";
 import { monthName } from "../words";
-import { FORMATS, lengthOf } from "../write/formats";
+import { formatsOf, lengthOf } from "../write/formats";
 
 beforeEach(cleanDevice);
 
@@ -118,7 +118,7 @@ describe.each(LANGS)("the writing space, in %s", (lang) => {
     await v.title(w.month.emptyTitle(monthName("2027-01", lang, true)));
     await v.press(w.months.add, screen.getByRole("main"));
     const box = await v.window(w.write.start);
-    const format = FORMATS[2]!;
+    const format = formatsOf(lang)[2]!;
     await v.hand.click(within(box).getByRole("button", { name: new RegExp(`^${format.name}`) }));
     await v.press(w.write.use, box);
     await v.write("Her hands{Enter}");

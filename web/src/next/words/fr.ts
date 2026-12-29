@@ -5,6 +5,9 @@ import { leadFr, offerFr } from "./sell";
 import { filesFr } from "./files";
 import { reviewFr } from "./review";
 import { shootsFr } from "./shoots";
+import { yoursFr } from "./yours";
+import { resultsFr } from "./results";
+import { boxFr, takeFr } from "./take";
 import { brandsFr, deskFr, nudgeFr, tasksFr, webFr } from "./run";
 import { castFr } from "./cast";
 import { financeFr, paperFr } from "./finance";
@@ -305,6 +308,10 @@ export const fr: Words = {
   book: bookFr,
   cast: castFr,
   tasks: tasksFr,
+  results: resultsFr,
+  yours: yoursFr,
+  take: takeFr,
+  box: boxFr,
   brands: brandsFr,
   nudge: nudgeFr,
   web: webFr,
@@ -343,6 +350,7 @@ export const fr: Words = {
     paid_already:
       "Une partie est déjà arrivée. Ce qui est payé ne change plus, seulement le reste.",
     only_looking: "Vous regardez seulement. Rien n’a été envoyé.",
+    exists: "C’est déjà noté.",
     not_now: "Impossible maintenant. Quelqu’un a peut-être été plus rapide.",
     needs_words: "Il manque un mot.",
     needs_content: "Il n’y a encore rien à envoyer.",

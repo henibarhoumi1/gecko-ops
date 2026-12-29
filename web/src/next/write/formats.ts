@@ -1,4 +1,6 @@
 import type { About, Kind } from "../data/types";
+import type { Lang } from "../words";
+import { FRENCH } from "./formats.fr";
 
 export const SIZES = ["wide", "medium", "close", "macro"] as const;
 export const LENSES = [24, 35, 50, 70] as const;
@@ -656,3 +658,23 @@ export const FORMATS: Format[] = [
     ],
   },
 ];
+
+const inFrench = FORMATS.map((f): Format => {
+  const x = FRENCH[f.id]!;
+  return {
+    ...{ ...f, name: x.name, line: x.line, why: x.why, faces: x.faces, set: x.set },
+    ...{ sound: x.sound, kills: x.kills, hooks: x.hooks, of: x.of },
+    ex: f.ex.map((e, i) => x.ex?.[i] ?? e),
+    beats: f.beats.map((b, i) => {
+      const [name, see, say, text, exSee, exText] = x.beats[i]!;
+      return {
+        ...{ ...b, name, see, say: say || undefined, text: text || undefined },
+        ex: { ...b.ex, see: exSee, text: exText ?? b.ex.text },
+      };
+    }),
+  };
+});
+/** The twelve, in the language of whoever writes. */
+export const formatsOf = (lang: Lang) => (lang === "fr" ? inFrench : FORMATS);
+/** Formats where nobody is seen. */
+export const FACELESS = new Set(FORMATS.filter((f) => /none/i.test(f.faces)).map((f) => f.id));

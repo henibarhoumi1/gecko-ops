@@ -7,6 +7,7 @@ import { useNarrow } from "../base/narrow";
 import { Icon, Languages, Logo, Menu } from "../base/pieces";
 import { PAGES } from "../studio/cast";
 import { monthName, useLang, useWords } from "../words";
+import { Box } from "./Box";
 import { NewMonth } from "./NewMonth";
 import { People } from "./People";
 import { Photo } from "./Photo";
@@ -32,6 +33,19 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
     what: "month" | "broke" | "team" | "photo";
     still: boolean;
   } | null>(null);
+  const [box, setBox] = useState(false);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "k" || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey)
+        return;
+      // One window at a time: a box over a form would lose what is in it.
+      if (document.querySelector("dialog[open]")) return;
+      e.preventDefault();
+      setBox(true);
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, []);
   const narrow = useNarrow();
   const [open, setOpen] = useState(false);
   const { key } = useLocation();
@@ -50,6 +64,11 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
               <Logo />
             </Link>
           </div>
+          <button type="button" className="row find" onClick={() => setBox(true)}>
+            <Icon name="search" />
+            <span>{w.box.open}</span>
+            <kbd aria-hidden="true">{/Mac|iP/.test(navigator.platform) ? "⌘K" : "Ctrl K"}</kbd>
+          </button>
           <nav aria-label={w.nav.pages}>
             <NavLink to="/" end className="row">
               <Icon name="sun" />
@@ -141,6 +160,12 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
               <Icon name="film" />
               <span>{w.post.menu}</span>
             </NavLink>
+            {mayRun(me) && (
+              <NavLink to="/results" className="row">
+                <Icon name="chart" />
+                <span>{w.results.title}</span>
+              </NavLink>
+            )}
             {mayRun(me) && <h2 className="nav-h">{w.finance.studio}</h2>}
             {mayRun(me) && (
               <NavLink to="/finance" className="row">
@@ -211,6 +236,7 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
       {narrow && (
         <Tabs boss={mayRun(me)} due={home.due} open={open} onMenu={() => setOpen(!open)} />
       )}
+      {box && <Box onClose={() => setBox(false)} />}
       {win?.what === "month" && <NewMonth still={win.still} onClose={() => setWin(null)} />}
       {win?.what === "photo" && <Photo still={win.still} onClose={() => setWin(null)} />}
       {win?.what === "team" && <People still={win.still} onClose={() => setWin(null)} />}

@@ -194,8 +194,11 @@ export function PaperSheet({ paper: p, paid }: { paper: Paper; paid?: string | n
 
 /** The browser's own way to a PDF. The page's name becomes the file's name. */
 export function printPaper(p: Pick<Paper, "number" | "to" | "title">) {
+  printAs([p.number, p.to || p.title].filter(Boolean).join(", "));
+}
+export function printAs(name: string) {
   const was = document.title;
-  document.title = [p.number, p.to || p.title].filter(Boolean).join(", ");
+  document.title = name;
   addEventListener("afterprint", () => (document.title = was), { once: true });
   window.print();
 }

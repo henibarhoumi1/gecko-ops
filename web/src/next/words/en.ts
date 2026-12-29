@@ -7,6 +7,9 @@ import { leadEn, offerEn } from "./sell";
 import { filesEn } from "./files";
 import { reviewEn } from "./review";
 import { shootsEn } from "./shoots";
+import { yoursEn } from "./yours";
+import { resultsEn } from "./results";
+import { boxEn, takeEn } from "./take";
 import { brandsEn, deskEn, nudgeEn, tasksEn, webEn } from "./run";
 import { castEn } from "./cast";
 import { financeEn, paperEn } from "./finance";
@@ -280,6 +283,10 @@ export const en = {
   book: bookEn,
   cast: castEn,
   tasks: tasksEn,
+  results: resultsEn,
+  yours: yoursEn,
+  take: takeEn,
+  box: boxEn,
   brands: brandsEn,
   nudge: nudgeEn,
   web: webEn,
@@ -317,6 +324,7 @@ export const en = {
     not_you: "That one isn't yours to press.",
     paid_already: "Part of it has arrived already. What was paid can't change: change the rest.",
     only_looking: "You're only looking. Nothing was sent.",
+    exists: "That one is written down already.",
     not_now: "It can't be done now. Somebody may have been faster.",
     needs_words: "A word is missing.",
     needs_content: "There's nothing to send yet.",

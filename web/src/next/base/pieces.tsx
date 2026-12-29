@@ -33,6 +33,8 @@ export function Logo() {
 }
 
 const ICONS = {
+  search: "M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10ZM10.7 10.7 14 14",
+  chart: "M2.5 13.5h11M4.5 11V8M8 11V3.5M11.5 11V6",
   left: "M9.75 3.5L5.25 8l4.5 4.5",
   up: "M3.5 9.75L8 5.25l4.5 4.5",
   down: "M3.5 6.25L8 10.75l4.5-4.5",

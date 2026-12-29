@@ -114,6 +114,8 @@ const KINDS: Record<string, string[]> = {
   book: ["person", "place", "gear"],
   money: ["line", "doc", "plan", "rate", "studio"],
   tasks: ["task"],
+  results: ["result", "report"],
+  formats: ["format"],
 };
 
 /** The page of a brand holds one thing, with the id of the brand. */
@@ -178,9 +180,10 @@ export function overAsks<T extends { id: string }>(
 }
 
 // ---------- pressing ----------
-export function useList<T extends List>(what: string) {
+/** One list, kept fresh while it is on the screen. `on`: whether this person may read it at all. */
+export function useList<T extends List>(what: string, on = true) {
   const { store, state } = useApp();
-  useEffect(() => store.look(`list ${what}`), [store, what]);
+  useEffect(() => (on ? store.look(`list ${what}`) : undefined), [store, what, on]);
   return { store, list: store.list<T>(what), copy: state.lists[what] };
 }
 
