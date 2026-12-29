@@ -110,7 +110,6 @@ export function DeliveryPage({ code }: { code: string }) {
       <header className="ld-top">
         <Logo />
         <span className="sp" />
-        {ask}
         <Languages />
       </header>
       <main>

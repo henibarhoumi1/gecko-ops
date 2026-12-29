@@ -84,7 +84,7 @@ export const finalEn = {
   watch: (name: string) => `Watch ${name}`,
   video: (n: number) => `Video ${n}`,
   nth: (n: number, of: number) => `${n} of ${of}`,
-  before: "Before",
+  before: "Previous",
   after: "Next",
   ad: "The ad",
   adOpen: "See it in full",
