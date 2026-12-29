@@ -358,7 +358,7 @@ begin
   end if;
 
   w := o.was;
-  if o.person_id <> me.id or o.undone or o.at < clock_timestamp() - interval '10 minutes' or exists (select 1 from g.moves y where y.n > o.n and not y.undone and y.what <> 'undo') then raise exception 'nothing_to_undo'; end if;
+  if o.person_id <> me.id or o.undone or o.at < clock_timestamp() - interval '10 minutes' or exists (select 1 from g.moves y where y.n > o.n and not y.undone and y.what = o.what and y.was->>'month' is not distinct from o.was->>'month') then raise exception 'nothing_to_undo'; end if;
   if o.what = 'latest' then
     if exists (select 1 from jsonb_array_elements(w->'reels') q join g.events e on e.reel_id = (q->>'id')::uuid where e.at > o.at) then raise exception 'nothing_to_undo'; end if;
     for x in select q from jsonb_array_elements(w->'reels') q loop

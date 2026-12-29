@@ -94,6 +94,8 @@ create function g.home() returns jsonb language plpgsql stable security definer 
 declare x jsonb := g.home_studio();
 begin
   if (g.me()).side = 'gecko' then x := x || jsonb_build_object('settings', g.settings_now()); end if;
+  -- Brands whose client still reads in the old portal, so their page there is one press away.
+  if g.boss(g.me()) then x := x || jsonb_build_object('old', (select coalesce(jsonb_agg(distinct jsonb_build_object('brand', m.brand_id, 'client', b.client_id)), '[]') from g.brought b join g.months m on m.id = b.month_id where not m.gone)); end if;
   return x;
 end
 $$;

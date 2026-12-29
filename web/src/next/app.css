@@ -4340,33 +4340,33 @@ video.pl-f {
 }
 
 /* ---------- settings, and moving in ---------- */
-.set {
+.settings {
   display: grid;
   gap: 40px;
   max-width: 720px;
 }
-.set > section {
+.settings > section {
   display: grid;
   gap: 10px;
   justify-items: start;
 }
-.set > section > ul {
+.settings > section > ul {
   width: 100%;
 }
-.set dl {
+.settings dl {
   display: grid;
   gap: 10px;
   margin: 4px 0 8px;
 }
-.set dl > div {
+.settings dl > div {
   display: grid;
   grid-template-columns: 150px 1fr;
   gap: 16px;
 }
-.set dt {
+.settings dt {
   font-weight: 550;
 }
-.set dd {
+.settings dd {
   color: var(--t2);
 }
 .set-away li {
@@ -4412,7 +4412,7 @@ video.pl-f {
   min-width: 0;
 }
 @media (max-width: 720px) {
-  .set dl > div,
+  .settings dl > div,
   .mv > li {
     grid-template-columns: 1fr;
     gap: 6px;
@@ -4423,4 +4423,16 @@ video.pl-f {
     text-align: start;
     max-width: none;
   }
+}
+
+/* Arabic in a list of names begins where the others begin. */
+span[dir="auto"] {
+  justify-self: start;
+}
+
+.cl-page .mt + dl {
+  margin-top: 16px;
+}
+.cl-page .re > [dir="auto"] {
+  text-align: left;
 }

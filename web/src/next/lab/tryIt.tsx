@@ -33,7 +33,7 @@ export async function tryIt(root: Root, leave: () => void): Promise<Store> {
     const at = await emptyMonth(server);
     const month = await doing(server).month(at.brand, "2027-02");
     await fullMonth(server, month);
-    await studioLife(server, { brand: at.brand, month });
+    await studioLife(server, { brand: at.brand, month, before: at.month });
   });
   const device = labDevice(host, {
     user: sessionStorage.getItem(WHO) ?? PEOPLE.founder,
@@ -58,7 +58,9 @@ function Bar({ device, leave }: { device: Device; leave: () => void }) {
   // A narrow window, drawn as if it were 390 wide. No window of a computer goes that small by itself.
   const phone = (on: boolean) => {
     setSmall(on);
-    document.documentElement.style.zoom = on ? String(innerWidth / 390) : "";
+    const { style } = document.documentElement;
+    style.zoom = on ? String(innerWidth / 390) : "";
+    style.setProperty("--zoom", style.zoom || "1");
   };
   device.wire.onWho((id) => setWho(id ?? ""));
   const again = async (way: "full" | "first") => {

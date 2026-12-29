@@ -1,6 +1,7 @@
 // @vitest-environment node
 import worker from "./index";
-import { keyHeaders, nextPage, openLink } from "./next";
+import { keyHeaders } from "./lib";
+import { nextPage, openLink } from "./next";
 import type { Env } from "./types";
 
 const PERSON = "20000000-0000-4000-8000-000000000001";

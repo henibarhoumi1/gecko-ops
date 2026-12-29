@@ -1,5 +1,5 @@
 // The new app's two jobs in the worker: its page under /next/, and a client's link.
-import { HttpError } from "./lib";
+import { HttpError, keyHeaders } from "./lib";
 import type { Env } from "./types";
 
 type Ask = typeof fetch;
@@ -109,10 +109,6 @@ export async function openLink(request: Request, env: Env, ask: Ask = fetch): Pr
     },
   });
 }
-
-/** Supabase's older keys go in both headers. The newer ones (sb_…) are refused as a bearer, and go in one. */
-export const keyHeaders = (key: string): Record<string, string> =>
-  /^sb_/.test(key) ? { apikey: key } : { apikey: key, authorization: `Bearer ${key}` };
 
 /** The same device can ask again for a quarter of an hour, so nothing is lost for good. */
 function lost(what: string, status: number): never {

@@ -53,6 +53,8 @@ export interface Env {
   CF_ACCOUNT_ID: string;
   /** Cloudflare API token with Stream: Edit. A secret, set in the dashboard. */
   STREAM_TOKEN?: string;
+  /** "on": the team's address opens the new app (switch.ts). A secret, so a deploy leaves it as it is. */
+  NEW_APP?: string;
   /** Any long random string; signs the short-lived download links. A secret, set in the dashboard. */
   LINK_SECRET?: string;
 }

@@ -17,6 +17,7 @@ import {
 import { claude, isClaude } from "./claude";
 import { files, isFiles } from "./files";
 import { isNextPage, nextPage, openLink } from "./next";
+import { moved } from "./switch";
 import type { Access, Env, R2Bucket, R2UploadedPart } from "./types";
 
 const PART_SIZE = 50 * 1024 * 1024; // must match web/src/features/videos/media.ts
@@ -28,7 +29,7 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (!url.pathname.startsWith("/api/") && !isNextPage(url.pathname))
-      return env.ASSETS.fetch(request);
+      return moved(request, env) ?? env.ASSETS.fetch(request);
     try {
       if (isNextPage(url.pathname)) return await nextPage(request, env);
       return await api(request, env, url);

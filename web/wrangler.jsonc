@@ -1,6 +1,8 @@
 // Cloudflare Workers: worker/index.ts answers /api/* (video links), everything else is the built app
 // from dist/, with every unknown path falling back to index.html so the app's own routes work on reload.
 // The new app's page (docs/next-app.md) answers every address under /next/, so those go through the worker too.
+// The front door (/, /today, /sign-in) goes through the worker as well: with the secret NEW_APP set to "on", the team's address opens the
+// new app (worker/switch.ts, docs/next-switch.md). Without it, those three are the old app, as before.
 // A client's link in the new app needs one more secret, SUPABASE_SERVICE_KEY: the database's admin key.
 // Security headers for the app live in public/_headers.
 //
@@ -17,7 +19,16 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/next", "/next/*", "/for/*", "/call/*"],
+    "run_worker_first": [
+      "/api/*",
+      "/next",
+      "/next/*",
+      "/for/*",
+      "/call/*",
+      "/",
+      "/today",
+      "/sign-in",
+    ],
   },
   "vars": {
     "SUPABASE_URL": "https://ryusfpyxozqmsjoirxgm.supabase.co",

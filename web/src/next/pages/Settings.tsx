@@ -70,7 +70,7 @@ export function Settings() {
         <Saved />
       </header>
       <main className="page">
-        <div className="page-in set">
+        <div className="page-in settings">
           <section>
             <h2 className="h2">{w.team}</h2>
             <p className="mt">{w.teamLead}</p>

@@ -19,7 +19,10 @@ const face = (ground: string, letter: string) => {
   return canvas.toDataURL("image/jpeg", 0.8);
 };
 
-export async function studioLife(s: LabServer, at: { brand: string; month: string }) {
+export async function studioLife(
+  s: LabServer,
+  at: { brand: string; month: string; before?: string },
+) {
   const d = doing(s);
   const item = async (kind: string, data: object) => {
     const x = id();
@@ -195,5 +198,25 @@ export async function studioLife(s: LabServer, at: { brand: string; month: strin
   await s.db.query(
     "insert into public.site_events (kind, count) values ('view', 41), ('wa_click', 2)",
   );
+  // Two reels of the month before, online for a while, and what they did.
+  if (at.before) {
+    const did = async (title: string, days: number, all: object[]) => {
+      const reel = await d.reel(at.before!, [
+        ["title", title],
+        ["hook", "Wait for the end."],
+        ["see", "The jar, closed"],
+      ]);
+      await s.db.query(
+        "update g.reels set step = 'live', stand = 'making', since = now() - make_interval(days => $2) where id = $1",
+        [reel, days],
+      );
+      for (const x of all) await item("result", { brand: at.brand, month: at.before, reel, ...x });
+    };
+    await did("One drop, and the whole room is quiet", 34, [
+      { at: "30", hook: "a", views: 8200, likes: 410, saves: 96, comments: 31, follows: 22 },
+      { at: "30", hook: "b", views: 14600, likes: 902, saves: 240, comments: 64, follows: 71 },
+    ]);
+    await did("قبل النوم، دقيقة وحدة", 9, []);
+  }
   return { sable, zitoun, day, lina };
 }

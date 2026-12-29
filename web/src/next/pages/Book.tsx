@@ -12,6 +12,7 @@ import {
   PAGES,
   START,
   choices,
+  cityName,
   fits,
   inOrder,
   isOn,
@@ -104,7 +105,8 @@ function Shelf({ page, book }: { page: Page; book: TheBook }) {
     const n = choices(book, page, f, filter);
     const now = filter.at[f] ?? "";
     if (!n.size && !now) return null;
-    const names = [...n].map(([v, count]) => ({ v, name: nameOf(w, f, v), count }));
+    const called = (v: string) => (f === "city" && cityName(book, v)) || nameOf(w, f, v);
+    const names = [...n].map(([v, count]) => ({ v, name: called(v), count }));
     const order = Object.keys((w as unknown as Record<string, object>)[f] ?? {});
     names.sort((a, b) =>
       order.length ? order.indexOf(a.v) - order.indexOf(b.v) : a.name.localeCompare(b.name),
@@ -114,7 +116,7 @@ function Shelf({ page, book }: { page: Page; book: TheBook }) {
         <span className="mt">{w.facet[f]}</span>
         <select className="input slim" value={now} onChange={(e) => put({ [f]: e.target.value })}>
           <option value="">{w.any}</option>
-          {now && !n.has(now) && <option value={now}>{nameOf(w, f, now)}</option>}
+          {now && !n.has(now) && <option value={now}>{called(now)}</option>}
           {names.map((x) => (
             <option key={x.v} value={x.v}>
               {x.name} ({x.count})

@@ -36,12 +36,22 @@
   .try label:nth-of-type(2) {
     display: flex;
   }
+  /* One line, whatever the width: it would cover what a thumb reaches for. */
+  .try {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    white-space: nowrap;
+    scrollbar-width: none;
+  }
+  .try b {
+    display: none;
+  }
 }
 body:has(.try) #root {
   padding-bottom: 40px;
 }
 body:has(.try) .team {
-  height: calc(100dvh - 40px);
+  height: calc(100dvh / var(--zoom, 1) - 40px);
 }
 body:has(.try) .notes {
   bottom: 56px;

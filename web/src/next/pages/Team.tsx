@@ -15,11 +15,11 @@ import { Problems } from "./Problems";
 
 const BOOK_ICONS = {
   models: "who",
-  ugc: "film",
-  crew: "camera",
-  studios: "sun",
-  locations: "page",
-  gear: "docs",
+  ugc: "phone",
+  crew: "team",
+  studios: "lamp",
+  locations: "pin",
+  gear: "box",
 } as const;
 export const mayRun = (me: Me | null | undefined) =>
   me?.role === "founder" || me?.role === "producer";

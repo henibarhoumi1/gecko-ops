@@ -1,6 +1,6 @@
 // Claude's way into the studio's leads: a small MCP server. The founder adds its address to Claude once, and can take it back.
 // The key is the last part of the address. The database knows its fingerprint, and decides what it opens (g.claude).
-import { keyHeaders } from "./next";
+import { keyHeaders } from "./lib";
 import type { Env } from "./types";
 
 type Ask = typeof fetch;

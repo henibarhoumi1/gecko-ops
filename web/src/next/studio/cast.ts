@@ -73,6 +73,11 @@ export const valuesOf = (x: BookThing, f: Facet): string[] => {
   const all = Array.isArray(v) ? v : v ? [v] : [];
   return f === "city" || f === "tags" ? all.map(plain) : all;
 };
+/** A city the way somebody wrote it, with its capitals and its accents if anybody took the time. */
+export const cityName = (book: Pick<Book, "items">, v: string) => {
+  const all = book.items.flatMap((x) => (x.city && plain(x.city) === v ? [x.city.trim()] : []));
+  return all.find((c) => c !== c.toLowerCase()) ?? all[0];
+};
 export interface Filter {
   words?: string;
   day?: string;

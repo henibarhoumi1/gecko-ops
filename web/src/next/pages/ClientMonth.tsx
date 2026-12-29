@@ -86,7 +86,7 @@ export function ClientMonth() {
           </>
         ) : month ? (
           <>
-            <ClientNav month={month} />
+            <ClientNav month={month} part={shown} />
             {home?.host && !shown && (
               <p className="host">
                 <Face name={home.host.name} photo={home.host.photo} />

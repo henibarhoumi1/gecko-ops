@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
+import { originFor } from "@/lib/hosts";
 import { useApp } from "../base/context";
 import { Face } from "../base/Face";
 import { keepFile } from "../base/keep";
@@ -59,6 +60,7 @@ export function BrandPage() {
         </main>
       </div>
     );
+  const old = store.home()?.old?.find((x) => x.brand === brand);
   const written = list.items[0];
   const facts: Facts = { ...list.facts, ...written };
   const month = (id: string | null | undefined) => {
@@ -109,6 +111,14 @@ export function BrandPage() {
               </p>
             </div>
             <span className="sp" />
+            {old && (
+              <a
+                className="btn"
+                href={`${originFor("team")}/clients/${encodeURIComponent(old.client)}/review`}
+              >
+                {w.oldPortal}
+              </a>
+            )}
             {facts.phone && (
               <a className="btn" href={writeOn(facts.phone)} target="_blank" rel="noreferrer">
                 {all.nudge.go}

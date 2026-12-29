@@ -28,11 +28,17 @@ export function partsOf(m: Month): Part[] {
       (p === "results" && m.report),
   );
 }
-export function ClientNav({ month }: { month: Month }) {
+export function ClientNav({ month, part }: { month: Month; part?: Part }) {
   const w = useWords().yours;
   return (
     <nav className="cl-tabs" aria-label={w.nav}>
-      <NavLink to={`/months/${month.id}`} end>
+      <NavLink
+        to={`/months/${month.id}`}
+        end
+        // The first page has no address of its own when somebody just arrived.
+        className={part ? undefined : "active"}
+        aria-current={part ? undefined : "page"}
+      >
         {w.home}
       </NavLink>
       {partsOf(month).map((p) => (
