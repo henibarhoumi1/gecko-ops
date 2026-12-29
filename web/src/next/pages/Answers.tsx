@@ -1,11 +1,18 @@
 import { useState } from "react";
-import type { Offer } from "../data/types";
 import { Button, Said, Window } from "../base/pieces";
-import { ASKED, GROUPS, answered, has, type Question } from "../offer/questions";
+import { SHEETS, answered, asked, has, type Kind, type Question } from "../offer/questions";
 import { useLang, useWords, when } from "../words";
 
-/** What a brand told Gecko about itself after its yes, to read and to take along. */
-export function Answers({ offer, onClose }: { offer: Offer; onClose: () => void }) {
+/** A proposal, or the questions inside a month: both say whose answers these are. */
+export interface Told {
+  name: string;
+  kind?: Kind;
+  form?: Record<string, string | string[]>;
+  form_done?: string | null;
+}
+
+/** What a brand told Gecko about itself to read and to take along. */
+export function Answers({ of: offer, onClose }: { of: Told; onClose: () => void }) {
   const w = useWords();
   const f = w.form;
   const lang = useLang();
@@ -16,10 +23,12 @@ export function Answers({ offer, onClose }: { offer: Offer; onClose: () => void 
     return Array.isArray(a) ? a.map((k) => f.pick[q.id]?.[k] ?? k).join(", ") : (a ?? "").trim();
   };
   const label = (q: Question) => f.ask[q.id as keyof typeof f.ask];
-  const groups = GROUPS.map((g) => ({
-    name: f.group[g.id],
-    asks: (g.asks as readonly Question[]).filter((q) => has(form[q.id])),
-  })).filter((g) => g.asks.length);
+  const groups = SHEETS[offer.kind ?? "brand"]
+    .map((g) => ({
+      name: f.group[g.id],
+      asks: g.asks.filter((q) => has(form[q.id])),
+    }))
+    .filter((g) => g.asks.length);
   const copy = async () => {
     const all = groups.map(
       (g) => `${g.name}\n\n${g.asks.map((q) => `${label(q)}\n${said(q)}`).join("\n\n")}`,
@@ -32,7 +41,7 @@ export function Answers({ offer, onClose }: { offer: Offer; onClose: () => void 
       <p className="mt">
         {!groups.length
           ? f.none
-          : `${f.so(answered(form), ASKED.length)}. ${offer.form_done ? f.came(when(offer.form_done, lang)) : f.still}.`}
+          : `${f.so(answered(form, offer.kind), asked(offer.kind).length)}. ${offer.form_done ? f.came(when(offer.form_done, lang)) : f.still}.`}
       </p>
       {groups.map((g) => (
         <section key={g.name} className="an">

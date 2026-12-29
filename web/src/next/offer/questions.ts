@@ -1,3 +1,5 @@
+import type { formEn } from "../words/form";
+
 /**
  * What Gecko asks a brand once they said yes. Short on purpose: the old sheet had sixty four questions, and nobody finished it.
  * None is required. An answer is stored under its id, and a picked one by its key, so it reads in either language.
@@ -14,7 +16,7 @@ const text = (id: string): Question => ({ id, as: "text" });
 const one = (id: string, ...keys: string[]): Question => ({ id, as: "one", keys });
 const some = (id: string, ...keys: string[]): Question => ({ id, as: "some", keys });
 
-export const GROUPS = [
+const GROUPS = [
   {
     id: "brand",
     asks: [
@@ -49,10 +51,52 @@ export const GROUPS = [
   },
 ] as const satisfies readonly { id: string; asks: Question[] }[];
 
-export const ASKED: readonly Question[] = GROUPS.flatMap((g): readonly Question[] => g.asks);
+/**
+ * For a kitchen whose ideas are already agreed: what the shoot needs to know. Who bakes, at what time, and who says yes.
+ */
+const KITCHEN = [
+  {
+    id: "brand",
+    asks: [
+      text("story"),
+      some("feel", ..."premium,warm,bold,fun,elegant,natural,modern,expert,local".split(",")),
+      text("never"),
+    ],
+  },
+  { id: "sell", asks: [text("products"), text("soon"), text("asked")] },
+  {
+    id: "kitchen",
+    asks: [line("baker"), text("baking"), text("quiet"), line("address"), text("dates")],
+  },
+  {
+    id: "camera",
+    asks: [
+      some("faces", "founder", "team", "hands", "open"),
+      some("tongue", "tunisian", "french", "english", "silent"),
+      text("love"),
+    ],
+  },
+  {
+    id: "post",
+    asks: [
+      one("collab", "yes", "talk", "no"),
+      some("stories", "you", "us", "no"),
+      line("orders"),
+      line("decides"),
+      text("files"),
+    ],
+  },
+] as const satisfies readonly { id: string; asks: Question[] }[];
+
+/** Which questions a brand gets. */
+export type Kind = "brand" | "kitchen";
+type Group = { id: keyof typeof formEn.group; asks: readonly Question[] };
+export const SHEETS: Record<Kind, readonly Group[]> = { brand: GROUPS, kitchen: KITCHEN };
+export const asked = (kind: Kind = "brand"): readonly Question[] =>
+  SHEETS[kind].flatMap((g) => g.asks);
 export const has = (a: string | string[] | undefined) =>
   Array.isArray(a) ? a.length > 0 : !!a?.trim();
-export const answered = (a: Answers) => ASKED.filter((q) => has(a[q.id])).length;
+export const answered = (a: Answers, kind?: Kind) => asked(kind).filter((q) => has(a[q.id])).length;
 
 /** What was typed and has not reached Gecko yet stays on this device: a closed page or a dead signal loses nothing. */
 const KEY = "gecko-form-";

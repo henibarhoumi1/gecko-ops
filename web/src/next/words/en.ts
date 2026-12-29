@@ -232,6 +232,7 @@ export const en = {
     unpaid: (who: string) => `${who} marked a payment as not arrived`,
     deliver: (who: string) => `${who} handed over the files`,
     posted: (who: string) => `${who} put a reel online`,
+    brand_form: (who: string) => `${who} answered your questions`,
     offer_paid: (who: string) => `${who} opened this month`,
     you: "You",
     undone: "taken back",

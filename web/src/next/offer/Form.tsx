@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Offline } from "../data/wire";
-import { useApp } from "../base/context";
 import { Bad, Button, Icon } from "../base/pieces";
 import { useNo } from "../pages/no";
 import { useWords } from "../words";
 import {
-  ASKED,
-  GROUPS,
+  SHEETS,
   answered,
+  asked,
   has,
   keepUnsent,
   unsent,
   type Answers,
+  type Kind,
   type Question,
 } from "./questions";
 
@@ -19,26 +19,31 @@ const PAUSE = 900; // a breath in the typing
 const AGAIN = 6000;
 
 /**
- * The questions, right after the yes. Nothing to save: it goes as they type, one sending at a time and always the newest,
+ * The questions, right after the yes or inside a month. Nothing to save: it goes as they type, one sending at a time and always the newest,
  * and waits on the device when there is no signal.
  */
 export function Form({
   code,
-  hash,
+  save,
   start,
   done,
   onDone,
+  kind = "brand",
+  title,
+  lead,
 }: {
+  /** What the unsent words are kept under on this device. */
   code: string;
-  /** The key of the device that said yes. */
-  hash: () => Promise<string | null>;
+  /** Takes the answers to Gecko. The same function each time. */
+  save: (answers: Answers, finish: boolean) => Promise<unknown>;
+  kind?: Kind;
+  title?: string;
+  lead?: string;
   start: Answers;
   done: boolean;
   onDone: () => void;
 }) {
-  const { store } = useApp();
-  const w = useWords();
-  const f = w.form;
+  const f = useWords().form;
   const no = useNo();
   const [answers, setAnswers] = useState<Answers>(() => unsent(code) ?? start);
   const [state, setState] = useState<"" | "saving" | "saved" | "waiting">("");
@@ -56,9 +61,7 @@ export function Form({
         if (!finish && !unsent(code)) return; // an earlier sending took it along
         setState("saving");
         try {
-          await store.wire.call("form_save", {
-            ...{ p_code: code, p_hash: await hash(), p_data: what, p_done: finish },
-          });
+          await save(what, finish);
           if (newest.current === what) {
             keepUnsent(code, null);
             setState("saved");
@@ -73,7 +76,7 @@ export function Form({
       line.current = mine.catch(() => {});
       return mine;
     },
-    [store, code, hash],
+    [code, save],
   );
   useEffect(() => {
     const now = () => void send().catch((e: unknown) => setBad(no(e)));
@@ -100,7 +103,7 @@ export function Form({
     timer.current = setTimeout(() => void send().catch((e: unknown) => setBad(no(e))), PAUSE);
   };
   const finish = async () => {
-    if (!answered(answers)) return setBad(f.empty);
+    if (!answered(answers, kind)) return setBad(f.empty);
     setBusy(true);
     setBad("");
     try {
@@ -113,9 +116,9 @@ export function Form({
   };
   return (
     <form className="fm" onSubmit={(e) => (e.preventDefault(), void finish())} noValidate>
-      <h1 className="h1 big">{f.title}</h1>
-      <p className="lead">{f.lead}</p>
-      {GROUPS.map((g) => (
+      <h1 className="h1 big">{title ?? f.title}</h1>
+      <p className="lead">{lead ?? f.lead}</p>
+      {SHEETS[kind].map((g) => (
         <section key={g.id} aria-label={f.group[g.id]}>
           <h2 className="h1">{f.group[g.id]}</h2>
           {g.asks.map((q: Question) => (
@@ -125,7 +128,7 @@ export function Form({
       ))}
       <div className="fm-end">
         <p className="mt" role="status">
-          {f.count(answered(answers), ASKED.length)}
+          {f.count(answered(answers, kind), asked(kind).length)}
           {state && `. ${f[state]}`}
         </p>
         {bad && <Bad>{bad}</Bad>}

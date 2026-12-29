@@ -248,6 +248,7 @@ export const fr: Words = {
       who === "Vous" ? "Vous avez livré les fichiers" : `${who} a livré les fichiers`,
     posted: (who) =>
       who === "Vous" ? "Vous avez mis un reel en ligne" : `${who} a mis un reel en ligne`,
+    brand_form: (who) => `${who} a répondu à vos questions`,
     offer_paid: (who) => (who === "Vous" ? "Vous avez ouvert ce mois" : `${who} a ouvert ce mois`),
     you: "Vous",
     undone: "annulé",

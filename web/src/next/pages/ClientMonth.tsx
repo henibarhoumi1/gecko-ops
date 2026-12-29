@@ -9,6 +9,7 @@ import { NoCopy, OldCopy } from "../base/Trouble";
 import { calendarDay, dayName, monthName, useLang, useWords, type Words } from "../words";
 import { MoneyPart } from "./MoneyPart";
 import { ClientReel } from "./ClientReel";
+import { TellCard, TellUs } from "./TellUs";
 import { useTitle } from "./title";
 
 /** A client's month: what needs their yes first, then the month as a list, in plain words. */
@@ -107,10 +108,13 @@ export function ClientMonth() {
 }
 
 function Inside({ month, name }: { month: Month; name: string }) {
+  const { store } = useApp();
   const w = useWords();
   const lang = useLang();
   const title = monthName(month.name, lang);
   const [reading, setReading] = useState<string | null>(null);
+  const [telling, setTelling] = useState(false);
+  const asks = month.may ? store.home()?.forms?.find((f) => f.month === month.id) : undefined;
   const ready = (r: FullReel) =>
     r.turn === "client" &&
     r.stand === "sent" &&
@@ -136,6 +140,12 @@ function Inside({ month, name }: { month: Month; name: string }) {
       />
     );
   }
+  const tell = (on: boolean) => {
+    setTelling(on);
+    document.scrollingElement?.scrollTo?.(0, 0);
+  };
+  if (telling && asks) return <TellUs month={month} kind={asks.kind} onBack={() => tell(false)} />;
+  const card = asks && <TellCard asks={asks} brand={month.brand.name} onOpen={() => tell(true)} />;
   const around = (
     <>
       {month.shoot && <TheShoot shoot={month.shoot} />}
@@ -157,6 +167,7 @@ function Inside({ month, name }: { month: Month; name: string }) {
       <>
         <h1 className="h1 big">{w.client.emptyTitle(title)}</h1>
         <p className="lead">{w.client.empty}</p>
+        {card}
         {around}
       </>
     );
@@ -166,8 +177,14 @@ function Inside({ month, name }: { month: Month; name: string }) {
       <p className="lead">
         <Said>{w.client.hello(name, month.brand.name)}</Said>
       </p>
+      {!asks?.form_done && card}
       {month.reels.some(ready) && (
-        <Button look="main" tall className="cl-go" onClick={() => go(month.reels.find(ready)!.id)}>
+        <Button
+          look={asks && !asks.form_done ? "plain" : "main"}
+          tall
+          className="cl-go"
+          onClick={() => go(month.reels.find(ready)!.id)}
+        >
           {w.read.open}
         </Button>
       )}
@@ -208,6 +225,7 @@ function Inside({ month, name }: { month: Month; name: string }) {
           </li>
         )}
       </ul>
+      {asks?.form_done && card}
       {around}
     </>
   );
