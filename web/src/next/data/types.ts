@@ -191,6 +191,8 @@ export interface Home {
     by?: string;
     at: string;
   }[];
+  /** For whoever writes to clients: a name, a number and a logo for each brand. */
+  reach?: Record<string, { who?: string; phone?: string; logo?: string }>;
   /** The shoot days, the latest first. For the same two. */
   days?: DayRow[];
   /** The months whose client is asked about the brand. Gecko's founder and producer, and the client. */

@@ -59,6 +59,16 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
               <Icon name="months" />
               <span>{w.calendar.title}</span>
             </NavLink>
+            <NavLink to="/tasks" className="row">
+              <Icon name="check" />
+              <span>{w.tasks.title}</span>
+            </NavLink>
+            {mayRun(me) && (
+              <NavLink to="/brands" className="row">
+                <Icon name="two" />
+                <span>{w.brands.title}</span>
+              </NavLink>
+            )}
             {mayRun(me) && <h2 className="nav-h">{w.today.sales}</h2>}
             {mayRun(me) && (
               <NavLink to="/leads" className="row">

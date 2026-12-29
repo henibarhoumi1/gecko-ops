@@ -11,6 +11,10 @@ export const studioEn = {
   asked: (name: string) => `The question about ${name} is on the client's page.`,
   unasked: (name: string) => `The question about ${name} is taken back.`,
   numbered: (name: string) => `It has its number, ${name}.`,
+  taskDone: (name: string) => `${name}: done.`,
+  taskAgain: (name: string) => `${name}: done, and it comes back.`,
+  taskNot: (name: string) => `${name} is open again.`,
+  wrote: (name: string) => `Written down: you wrote to ${name}.`,
   bad: {
     needs: "This one has to be filled in.",
     amount: "Write a number, like 350.",
@@ -128,6 +132,10 @@ export const studioFr: StudioWords = {
   asked: (name) => `La question sur ${name} est sur la page du client.`,
   unasked: (name) => `La question sur ${name} est retirée.`,
   numbered: (name) => `Le numéro est posé : ${name}.`,
+  taskDone: (name) => `${name} : c'est fait.`,
+  taskAgain: (name) => `${name} : c'est fait, et ça reviendra.`,
+  taskNot: (name) => `${name} est à refaire.`,
+  wrote: (name) => `C'est noté : vous avez écrit à ${name}.`,
   bad: {
     needs: "Ce champ est nécessaire.",
     amount: "Écrivez un nombre, comme 350.",

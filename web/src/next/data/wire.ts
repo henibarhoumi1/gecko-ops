@@ -29,6 +29,7 @@ export type Door =
   | "next_paper_save"
   | "next_day"
   | "next_list"
+  | "next_web"
   | "crew_day"
   | "lead_offer"
   | "lead_seen"

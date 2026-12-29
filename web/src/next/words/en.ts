@@ -7,6 +7,7 @@ import { leadEn, offerEn } from "./sell";
 import { filesEn } from "./files";
 import { reviewEn } from "./review";
 import { shootsEn } from "./shoots";
+import { brandsEn, deskEn, nudgeEn, tasksEn, webEn } from "./run";
 import { castEn } from "./cast";
 import { financeEn, paperEn } from "./finance";
 import { bookEn, studioEn } from "./studio";
@@ -261,6 +262,7 @@ export const en = {
     answer: (who: string) => `${who} answered on a reel`,
     filmed: (who: string) => `${who} filmed a reel`,
     already: (who: string) => `${who} said a reel was filmed already`,
+    brand_name: (who: string) => `${who} changed the name of the brand`,
     other: (who: string) => `${who} changed a reel`,
   },
   done: {
@@ -277,6 +279,11 @@ export const en = {
   studio: studioEn,
   book: bookEn,
   cast: castEn,
+  tasks: tasksEn,
+  brands: brandsEn,
+  nudge: nudgeEn,
+  web: webEn,
+  desk: deskEn,
   finance: financeEn,
   paper: paperEn,
   money: moneyEn,

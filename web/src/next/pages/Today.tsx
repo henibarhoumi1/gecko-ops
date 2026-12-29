@@ -8,8 +8,13 @@ import { OldCopy, Saved } from "../base/Trouble";
 import type { DayRow } from "../shoot/day";
 import { between, here, plus, type Calendar, type DateRow } from "../day/day";
 import { colOf, type Board } from "../day/board";
-import { useAsked } from "../leads/leads";
+import { useAsked, type Web } from "../leads/leads";
 import { calendarDay, dayName, monthName, useLang, useWords } from "../words";
+import { monthOf, movesOf, isLate, type Money } from "../studio/money";
+import { Nudges } from "../studio/Nudges";
+import { byDay, groupOf, isLateTask, type Tasks } from "../studio/tasks";
+import { useList } from "../studio/things";
+import { dinars } from "../offer/address";
 import { DateWindow } from "./DateWindow";
 import { mayRun } from "./Team";
 import { useTitle } from "./title";
@@ -37,6 +42,8 @@ export function Today() {
   const span = useMemo(() => ({ p_from: plus(from, -60), p_to: plus(from, 14) }), [from]);
   const { value, again } = useAsked<Calendar>("next_calendar", span);
   const { value: board } = useAsked<Board>("next_board");
+  const { value: web } = useAsked<Web>(runs ? "next_web" : null);
+  const { list: tasks } = useList<Tasks>("tasks");
   const [win, setWin] = useState<DateRow | null>(null);
   useTitle(t.title);
   const today = value?.today ?? from;
@@ -49,6 +56,12 @@ export function Today() {
 
   // Money and answers first, then what has a day, then the work itself.
   const moves: Move[] = [];
+  const late: Move[] = [];
+  if (web?.waiting)
+    moves.push({
+      ...{ key: "web", text: w.web.waiting(web.waiting), under: w.web.under },
+      to: "/leads",
+    });
   const per = (
     key: string,
     say: (n: number) => string,
@@ -121,7 +134,7 @@ export function Today() {
   }
   for (const d of value?.dates ?? [])
     if (!d.done && d.day <= today)
-      moves.push({
+      (d.day < today ? late : moves).push({
         ...{ key: d.id, text: <Said>{d.title}</Said>, date: d },
         under: (
           <>
@@ -140,7 +153,7 @@ export function Today() {
   // Everybody's for whoever runs the studio, their own for an editor.
   for (const x of value?.cuts ?? [])
     if (x.day <= plus(today, 1) && (runs || x.mine))
-      moves.push({
+      (x.day < today ? late : moves).push({
         ...{ key: `cut ${x.id}`, to: `/post?v=${x.id}` },
         text: <Said>{w.post.dueNow(x.title.trim() || w.month.untitled)}</Said>,
         under: (
@@ -155,6 +168,19 @@ export function Today() {
           </>
         ),
       });
+  for (const x of [...(tasks?.items ?? [])].sort(byDay)) {
+    const lateNow = isLateTask(x, today);
+    if (x.done || !(lateNow || (groupOf(x, today) === "today" && (!x.who || x.who === me.id))))
+      continue;
+    const who = x.who !== me.id && tasks!.people.find((p) => p.id === x.who)?.name;
+    const when = lateNow
+      ? t.late(dayName(x.day!, lang))
+      : [t.forToday, x.at].filter(Boolean).join(", ");
+    (lateNow ? late : moves).push({
+      ...{ key: `task ${x.id}`, text: <Said>{x.title}</Said>, to: `/tasks?id=${x.id}` },
+      under: <Said>{[when, who, brand(x.brand)].filter(Boolean).join(", ")}</Said>,
+    });
+  }
   const check = runs ? (board?.reels.filter((r) => colOf(r) === "check") ?? []) : [];
   if (check.length)
     moves.push({
@@ -175,6 +201,24 @@ export function Today() {
     (r) => (r.step === "idea" || r.step === "script") && r.stand === "making",
   );
   const mine = back + give + edit + film + write + (home.due ?? 0);
+
+  // Whoever else has something in hand: their tasks, and the videos they cut.
+  const others = (tasks?.people ?? [])
+    .filter((p) => p.id !== me.id)
+    .map((p) => {
+      const has = tasks!.items.filter((x) => x.who === p.id && !x.done);
+      const cuts = (board?.reels ?? []).filter(
+        (r) => r.editor === p.id && ["todo", "doing", "change"].includes(colOf(r)),
+      );
+      const n =
+        has.filter((x) => isLateTask(x, today)).length +
+        cuts.filter((r) => r.due && r.due < today).length;
+      return { ...p, tasks: has.length, videos: cuts.length, late: n };
+    })
+    .filter((p) => p.tasks + p.videos);
+  const next = (home.days ?? [])
+    .filter((d) => d.state !== "wrapped" && d.day >= today)
+    .sort((a, b) => a.day.localeCompare(b.day))[0];
 
   const theirs = home.months.flatMap((m) => {
     const all = m.reels.filter((r) => r.turn === "client");
@@ -234,37 +278,21 @@ export function Today() {
           </dl>
           <div className="to-two">
             <section aria-labelledby="to-now">
+              {late.length > 0 && (
+                <>
+                  <h2 className="h2">{w.desk.late}</h2>
+                  <Moves all={late} onDate={setWin} />
+                </>
+              )}
               <h2 className="h2" id="to-now">
                 {t.now}
               </h2>
               {moves.length ? (
-                <ul className="to-list">
-                  {moves.map((m) => {
-                    const inside = (
-                      <>
-                        <span>
-                          <b>{m.text}</b>
-                          <span className="mt">{m.under}</span>
-                        </span>
-                        <Icon name="right" />
-                      </>
-                    );
-                    return (
-                      <li key={m.key}>
-                        {m.to ? (
-                          <Link to={m.to}>{inside}</Link>
-                        ) : (
-                          <button type="button" onClick={() => setWin(m.date!)}>
-                            {inside}
-                          </button>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
+                <Moves all={moves} onDate={setWin} />
               ) : (
                 <p className="mt">{t.nothing}</p>
               )}
+              {runs && <Nudges />}
               <h2 className="h2">{t.theirs}</h2>
               {theirs.length ? (
                 <ul className="to-list">
@@ -285,8 +313,56 @@ export function Today() {
               ) : (
                 <p className="mt">{t.theirsNone}</p>
               )}
+              {runs && (tasks?.people.length ?? 0) > 1 && (
+                <>
+                  <h2 className="h2">{w.desk.others}</h2>
+                  {!others.length && <p className="mt">{w.desk.othersNone}</p>}
+                  <ul className="to-list">
+                    {others.map((p) => (
+                      <li key={p.id}>
+                        <Link to={p.tasks ? `/tasks?who=${p.id}` : "/post"}>
+                          <span>
+                            <b>
+                              <bdi>{p.name}</bdi>
+                            </b>
+                            <span className="mt">
+                              {[
+                                p.tasks > 0 && w.desk.tasks(p.tasks),
+                                p.videos > 0 && w.desk.videos(p.videos),
+                                p.late > 0 && w.desk.lateN(p.late),
+                              ]
+                                .filter(Boolean)
+                                .join(", ")}
+                            </span>
+                          </span>
+                          <Icon name="right" />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </section>
             <aside>
+              {runs && (
+                <>
+                  <h2 className="h2">{w.desk.next}</h2>
+                  {next ? (
+                    <Link className="to-next" to={`/shoots/${next.id}`}>
+                      <b>{t.shootIn(between(today, next.day))}</b>
+                      <span className="mt">
+                        <Said>
+                          {[calendarDay(next.day, lang), next.at, filmed(next), next.place]
+                            .filter(Boolean)
+                            .join(", ")}
+                        </Said>
+                      </span>
+                    </Link>
+                  ) : (
+                    <p className="mt">{w.desk.nextNone}</p>
+                  )}
+                </>
+              )}
               <h2 className="h2">
                 <Link to="/calendar">{t.week}</Link>
               </h2>
@@ -324,6 +400,14 @@ export function Today() {
               ) : (
                 <p className="mt">{t.weekNone}</p>
               )}
+              {runs && <MonthMoney />}
+              {web && (
+                <>
+                  <h2 className="h2">{w.web.title}</h2>
+                  <p className="mt">{w.web.visits(web.today, web.week)}</p>
+                  {web.talks > 0 && <p className="mt">{w.web.talks(web.talks)}</p>}
+                </>
+              )}
               {owed.length > 0 && (
                 <>
                   <h2 className="h2">{t.money}</h2>
@@ -355,5 +439,71 @@ export function Today() {
         />
       )}
     </div>
+  );
+}
+
+/** What waits, each with the page where it is done. */
+function Moves({ all, onDate }: { all: Move[]; onDate: (d: DateRow) => void }) {
+  return (
+    <ul className="to-list">
+      {all.map((m) => {
+        const inside = (
+          <>
+            <span>
+              <b>{m.text}</b>
+              <span className="mt">{m.under}</span>
+            </span>
+            <Icon name="right" />
+          </>
+        );
+        return (
+          <li key={m.key}>
+            {m.to ? (
+              <Link to={m.to}>{inside}</Link>
+            ) : (
+              <button type="button" onClick={() => onDate(m.date!)}>
+                {inside}
+              </button>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+/** This month in four numbers. The rest is in Finance. */
+function MonthMoney() {
+  const { list } = useList<Money>("money");
+  const w = useWords().desk;
+  const lang = useLang();
+  if (!list) return null;
+  const all = movesOf(list);
+  const m = monthOf(all, list.today.slice(0, 7));
+  const late = all.filter((x) => x.dir === "in" && isLate(x, list.today)).length;
+  const rows = [
+    [m.in, w.in],
+    [m.owed, w.owed],
+    [m.out, w.out],
+    [m.due, w.due],
+  ] as const;
+  return (
+    <>
+      <h2 className="h2">
+        <Link to="/finance">{w.month}</Link>
+      </h2>
+      <dl className="to-money">
+        {rows.map(([n, what]) => (
+          <div key={what}>
+            <dt className="mt">{what}</dt>
+            <dd>{dinars(n, lang)}</dd>
+          </div>
+        ))}
+      </dl>
+      {late > 0 && (
+        <p>
+          <Link to="/finance">{w.payLate(late)}</Link>
+        </p>
+      )}
+    </>
   );
 }

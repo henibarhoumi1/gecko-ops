@@ -5,6 +5,7 @@ import { leadFr, offerFr } from "./sell";
 import { filesFr } from "./files";
 import { reviewFr } from "./review";
 import { shootsFr } from "./shoots";
+import { brandsFr, deskFr, nudgeFr, tasksFr, webFr } from "./run";
 import { castFr } from "./cast";
 import { financeFr, paperFr } from "./finance";
 import { bookFr, studioFr } from "./studio";
@@ -286,6 +287,7 @@ export const fr: Words = {
       who === "Vous"
         ? "Vous avez dit qu’un reel était déjà tourné"
         : `${who} a dit qu’un reel était déjà tourné`,
+    brand_name: (who) => `${who === "Vous" ? "Vous avez" : `${who} a`} changé le nom de la marque`,
     other: (who) => (who === "Vous" ? "Vous avez modifié un reel" : `${who} a modifié un reel`),
   },
   done: {
@@ -302,6 +304,11 @@ export const fr: Words = {
   studio: studioFr,
   book: bookFr,
   cast: castFr,
+  tasks: tasksFr,
+  brands: brandsFr,
+  nudge: nudgeFr,
+  web: webFr,
+  desk: deskFr,
   finance: financeFr,
   paper: paperFr,
   money: moneyFr,

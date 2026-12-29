@@ -5,6 +5,8 @@ import { Button, Icon, IconButton, Said, Stateful, Waiting } from "../base/piece
 import { Saved } from "../base/Trouble";
 import { here, monthBy, weeks, type Calendar as All, type DateRow } from "../day/day";
 import { useAsked } from "../leads/leads";
+import type { Tasks } from "../studio/tasks";
+import { useList } from "../studio/things";
 import { calendarDay, monthName, useLang, useWords } from "../words";
 import { DateWindow } from "./DateWindow";
 import { mayRun } from "./Team";
@@ -24,6 +26,7 @@ export function Calendar() {
     p_from: grid[0]![0]!,
     p_to: grid.at(-1)![6]!,
   });
+  const { list: tasks } = useList<Tasks>("tasks");
   const [win, setWin] = useState<{ date?: DateRow; day?: string } | null>(null);
   const [whole, setWhole] = useState<string | null>(null);
   useTitle(c.title);
@@ -73,6 +76,13 @@ export function Calendar() {
             </span>
           )}
         </button>
+      )),
+    ...(tasks?.items ?? [])
+      .filter((t) => t.day === day && !t.nudge)
+      .map((t) => (
+        <Link key={t.id} className={`ca-i task${t.done ? " done" : ""}`} to={`/tasks?id=${t.id}`}>
+          {t.at && <time>{t.at}</time>} <Said>{t.title}</Said>
+        </Link>
       )),
   ];
   return (

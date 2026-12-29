@@ -128,7 +128,10 @@ describe.each(LANGS)("finance, in %s", (lang) => {
     // The client pays, so the client reads it.
     const c = visit(s.server, { lang, as: PEOPLE.client });
     await c.press(new RegExp(`GK-${here().slice(0, 4)}-001`));
-    expect(await screen.findByRole("article")).toHaveTextContent(like(dinars(1500, lang)));
+    expect(await screen.findByRole("article")).toHaveTextContent(
+      // A French invoice, whoever reads it.
+      like(dinars(1500, "fr")),
+    );
     await c.press(f.back);
     await c.sees(w.money.title);
   });

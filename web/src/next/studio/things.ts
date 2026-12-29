@@ -113,7 +113,12 @@ const merged = (had: Thing | undefined, id: string, d: Fields): Thing =>
 const KINDS: Record<string, string[]> = {
   book: ["person", "place", "gear"],
   money: ["line", "doc", "plan", "rate", "studio"],
+  tasks: ["task"],
 };
+
+/** The page of a brand holds one thing, with the id of the brand. */
+const isIn = (what: string, id: string, kind: string) =>
+  what === `brand ${id}` ? kind === "brand" : !!KINDS[what]?.includes(kind);
 
 export function overList<T extends List>(list: T, waiting: readonly Parcel[]): T {
   let { items } = list;
@@ -123,7 +128,7 @@ export function overList<T extends List>(list: T, waiting: readonly Parcel[]): T
       items = items.filter((x) => x.id !== p_on);
     else if (p_what === "item" && had)
       items = items.map((x) => (x === had ? merged(x, p_on, p_data) : x));
-    else if (p_what === "item" && KINDS[list.what]?.includes(String(p_data.kind)))
+    else if (p_what === "item" && isIn(list.what, p_on, String(p_data.kind)))
       items = [...items, merged(undefined, p_on, p_data)];
   }
   const now = items === list.items ? list : { ...list, items };

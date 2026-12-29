@@ -78,6 +78,7 @@ export const leadsEn = {
   logOf: {
     sent: "sent a message",
     answered: "they answered",
+    web: "they wrote on the website",
     meeting: "a meeting",
     back: "to try again",
     no: "a no",
@@ -214,6 +215,7 @@ export const leadsFr: typeof leadsEn = {
   logOf: {
     sent: "a envoyé un message",
     answered: "ils ont répondu",
+    web: "ils ont écrit sur le site",
     meeting: "un rendez-vous",
     back: "à réessayer",
     no: "un non",

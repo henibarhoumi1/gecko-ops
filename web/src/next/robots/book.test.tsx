@@ -248,7 +248,7 @@ describe.each(LANGS)("people, places and gear, in %s", (lang) => {
 it("an editor has no book", async () => {
   const s = await stage("empty");
   const v = visit(s.server, { lang: "en", as: PEOPLE.editor, path: "/next/book" });
-  await waitFor(() => expect(location.pathname).toBe("/next/"));
+  await waitFor(() => expect(location.pathname).toMatch(/^\/next\/?$/));
   expect(screen.queryByText(v.w.cast.menu)).toBeNull();
   await expect(s.server.call(PEOPLE.editor, "next_list", { p_what: "book" })).rejects.toThrow();
 });

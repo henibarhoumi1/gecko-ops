@@ -22,8 +22,8 @@ create or replace function g.thing_spec(p_kind text) returns jsonb language sql 
     when 'studio' then '{"goal": "n", "days": "i90", "valid": "i90", "seller": "t1000", "seller_en": "t1000", "terms": "t1000", "terms_en": "t1000"}'
     -- A brand has the id of its brand: there is one of these each.
     when 'brand' then '{"who": "t120", "phone": "t60", "email": "t160", "ig": "t160", "site": "link", "city": "t80", "address": "t400", "about": "t2000", "voice": "t2000", "dos": "t2000", "donts": "t2000", "note": "t4000", "logo": "photo"}'
-    -- who: somebody at Gecko. day: by when. last: the day it was done before it came back.
-    when 'task' then '{"title": "t200!", "who": "u", "at": "h", "done": "d", "by": "t120", "every": "one:day|week|two|month", "last": "d", "note": "t2000"}'
+    -- who: somebody at Gecko. day: by when. last: the day it was done before it came back. nudge: the message to a client it was.
+    when 'task' then '{"title": "t200!", "who": "u", "at": "h", "done": "d", "by": "t120", "every": "one:day|week|two|month", "last": "d", "nudge": "t80", "note": "t2000"}'
   end::jsonb
 $$;
 

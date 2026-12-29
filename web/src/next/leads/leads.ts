@@ -3,14 +3,7 @@ import { Offline, Refused } from "../data/wire";
 import { useApp } from "../base/context";
 
 export type Stage =
-  | "found"
-  | "ready"
-  | "waiting"
-  | "answered"
-  | "meeting"
-  | "proposal"
-  | "won"
-  | "lost";
+  "found" | "ready" | "waiting" | "answered" | "meeting" | "proposal" | "won" | "lost";
 export const STAGES: Stage[] = [
   ...(["answered", "meeting", "proposal", "waiting", "ready", "found", "won", "lost"] as const),
 ];
@@ -40,6 +33,17 @@ export interface LeadRow {
   step: number;
   steps: number;
   due: string | null;
+  /** "website" when they wrote to us there. */
+  source?: string;
+  moved_at: string;
+}
+/** What the website brought, and who looked at it. */
+export interface Web {
+  today: number;
+  week: number;
+  talks: number;
+  came: number;
+  waiting: number;
 }
 export interface Lead extends LeadRow {
   site: string;
@@ -72,7 +76,8 @@ export const instagram = (ig: string) =>
 
 /** Something asked from the server, and asked again when a lead moves, wherever it was moved. */
 export function useAsked<T>(
-  door: "next_leads" | "next_lead" | "next_calendar" | "next_board" | "next_papers",
+  door:
+    null | "next_leads" | "next_lead" | "next_calendar" | "next_board" | "next_papers" | "next_web",
   args?: Record<string, unknown>,
 ) {
   const { store, state } = useApp();
@@ -80,6 +85,7 @@ export function useAsked<T>(
   const [got, setGot] = useState<{ key: string; value?: T; trouble?: string }>();
   const turn = useRef(0);
   const again = useCallback(async () => {
+    if (!door) return;
     const mine = ++turn.current;
     try {
       const value = await store.wire.call<T>(door, JSON.parse(key) ?? undefined);

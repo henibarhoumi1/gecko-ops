@@ -3,7 +3,14 @@ import { Navigate, useSearchParams } from "react-router-dom";
 import { useApp } from "../base/context";
 import { Button, Icon, Said, Stateful, Waiting } from "../base/pieces";
 import { Saved } from "../base/Trouble";
-import { STAGES, useAsked, type LeadRow, type Leads as List, type Stage } from "../leads/leads";
+import {
+  STAGES,
+  useAsked,
+  type LeadRow,
+  type Leads as List,
+  type Stage,
+  type Web,
+} from "../leads/leads";
 import { calendarDay, dayName, useLang, useWords } from "../words";
 import { ClaudeKey } from "./ClaudeKey";
 import { EditLead } from "./EditLead";
@@ -12,6 +19,8 @@ import { LoadLeads } from "./LoadLeads";
 import { mayRun } from "./Team";
 import { useTitle } from "./title";
 
+/** Somebody who wrote to us by themselves, and hasn't heard back. */
+const first = (x: LeadRow) => Number(x.source === "website" && x.stage === "answered");
 const OPEN = new Set<Stage>(["answered", "meeting", "proposal"]);
 
 /** From a name on a list to a client. Today says who is next, and the lead beside it says with which words. */
@@ -21,6 +30,8 @@ export function Leads() {
   const l = w.leads;
   const lang = useLang();
   const { value, trouble, again } = useAsked<List>("next_leads");
+  // What the website kept since comes in now, and the list hears of it.
+  const { value: web } = useAsked<Web>(mayRun(store.home()?.me) ? "next_web" : null);
   const [params, setParams] = useSearchParams();
   const [tab, setTab] = useState<"today" | "all">("today");
   const [find, setFind] = useState("");
@@ -34,7 +45,9 @@ export function Leads() {
       all
         .filter((x) => x.due && x.due <= value!.today && x.stage !== "won" && x.stage !== "lost")
         // Whoever answered comes before anybody new.
-        .sort((a, b) => Number(OPEN.has(b.stage)) - Number(OPEN.has(a.stage))),
+        .sort(
+          (a, b) => Number(OPEN.has(b.stage)) - Number(OPEN.has(a.stage)) || first(b) - first(a),
+        ),
     [all, value],
   );
   const me = store.home()?.me;
@@ -72,7 +85,13 @@ export function Leads() {
           </b>
           <span className={`where${OPEN.has(x.stage) ? " now" : ""}`}>{l.stage[x.stage]}</span>
           <span className="mt">
-            {[x.kind === "partner" ? l.partner : x.niche, x.area].filter(Boolean).join(", ")}
+            {[
+              x.source === "website" && w.web.source,
+              x.kind === "partner" ? l.partner : x.niche,
+              x.area,
+            ]
+              .filter(Boolean)
+              .join(", ")}
           </span>
           {x.due && x.stage !== "won" && (
             <span className="mt">
@@ -167,6 +186,7 @@ export function Leads() {
             {tab === "today" ? (
               <p className="mt le-lead">
                 {calendarDay(value.today, lang)}. {l.dueNow(due.length)}.
+                {!!web?.week && ` ${w.web.title} : ${w.web.visits(web.today, web.week)}.`}
               </p>
             ) : (
               <div className="le-find">

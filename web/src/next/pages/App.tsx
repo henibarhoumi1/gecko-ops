@@ -14,6 +14,9 @@ import { Months } from "./Months";
 import { OpenLink } from "./OpenLink";
 import { SignIn } from "./SignIn";
 import { Book } from "./Book";
+import { BrandPage } from "./BrandPage";
+import { Brands } from "./Brands";
+import { Tasks } from "./Tasks";
 import { Calendar } from "./Calendar";
 import { Finance } from "./Finance";
 import { Leads } from "./Leads";
@@ -143,6 +146,9 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
           />
           <Route path="/shoots" element={<Shoots />} />
           <Route path="/shoots/:id" element={<DayPage />} />
+          <Route path="/tasks" element={<Tasks />} />
+          <Route path="/brands" element={<Brands />} />
+          <Route path="/brands/:brand" element={<BrandPage />} />
           <Route path="/book" element={<Book />} />
           <Route path="/book/:page" element={<Book />} />
           <Route path="/finance" element={<Finance />} />

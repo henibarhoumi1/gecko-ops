@@ -160,5 +160,40 @@ export async function studioLife(s: LabServer, at: { brand: string; month: strin
     ...{ seller: "GECKO, Tunis", lines: [{ label: "Le Test", detail: "3 reels", unit: 1290 }] },
   });
   await d.press(F, "doc_number", bill);
+  // What has to be done, by three people.
+  const { rows } = await s.db.query<{ id: string; name: string }>(
+    "select id, name from g.people where side = 'gecko'",
+  );
+  const who = (name: string) => rows.find((p) => p.name === name)?.id;
+  const tasks = [
+    { title: "Send the sounds of the morning reel", who: who("Sami"), day: plus(here(), -2) },
+    { title: "Call the café about the light", day: here(), at: "11:00", brand: zitoun.brand },
+    { title: "نبعث الفاتورة", who: who("Nadia"), day: plus(here(), 1), brand: sable.brand },
+    { title: "Read last week's numbers", day: plus(here(), 3), every: "week" },
+    { title: "Choose a new frame for the office" },
+  ];
+  for (const t of tasks) await item("task", { who: who("Heni"), ...t });
+  // Who a brand is, and one that wrote on the website.
+  await d.press(F, "item", at.brand, {
+    ...{ kind: "brand", brand: at.brand, who: "Yasmine", phone: "+000 20 111 222" },
+    ...{ voice: "Warm, never loud. She speaks like a sister, not like a shop.", city: "La Marsa" },
+    ...{ dos: "Morning light, real skin.", donts: "No before and after." },
+  });
+  await s.db.query(
+    "insert into public.leads (id, brand, channel, whatsapp, sector, extra) values ('try-1', 'Four à bois', 'Website', '+000 33 444 555', 'Bakery', $1)",
+    [
+      JSON.stringify({
+        ...{
+          source: "website",
+          person: "Ines",
+          message: "We open in March. Can you film the oven?",
+        },
+        answers: { goal: "Be known in the area", videos: "Six" },
+      }),
+    ],
+  );
+  await s.db.query(
+    "insert into public.site_events (kind, count) values ('view', 41), ('wa_click', 2)",
+  );
   return { sable, zitoun, day, lina };
 }

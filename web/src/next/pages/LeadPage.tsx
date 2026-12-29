@@ -3,6 +3,7 @@ import { useApp } from "../base/context";
 import { Bad, Button, Field, Said, Stateful, Waiting, isArabic } from "../base/pieces";
 import { digits, instagram, isMobile, useAsked, type Lead, type Message } from "../leads/leads";
 import { calendarDay, useLang, useWords, whenBig } from "../words";
+import { Nudges } from "../studio/Nudges";
 import { EditLead } from "./EditLead";
 import { NewOffer } from "./NewOffer";
 import { useNo } from "./no";
@@ -77,6 +78,7 @@ export function LeadPage({
           <p className="mt">
             {[
               l.stage[lead.stage],
+              lead.source === "website" && w.web.source,
               lead.kind === "partner" ? l.partner : lead.niche,
               lead.area,
               lead.rank && `${lead.rank}${lead.fit ? ` ${lead.fit}/5` : ""}`,
@@ -111,6 +113,8 @@ export function LeadPage({
           <span className="mt">{o.yes_at ? w.leads.logOf.agreed : l.opened(o.seen)}</span>
         </p>
       ))}
+
+      <Nudges only={(x) => lead.offers.some((o) => o.id === x.offer)} />
 
       <section aria-label={l.what} className="lp-what">
         {!talks && lead.stage !== "won" && lead.stage !== "lost" && (
