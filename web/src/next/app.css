@@ -195,6 +195,7 @@ a {
   gap: 6px;
   white-space: nowrap;
   text-decoration: none;
+  flex: none;
   transition: transform 140ms var(--eo);
 }
 .btn.main {
@@ -2011,10 +2012,11 @@ fieldset.bare > legend.h2 {
   display: grid;
   min-width: 0;
 }
-/* A word at the end of a row keeps its room. */
-.to-list a > .mt:last-child,
-.to-list button > .mt:last-child {
+/* A word or an amount at the end of a row keeps its room. */
+.to-list a > span:last-child:not(:first-child),
+.to-list button > span:last-child:not(:first-child) {
   flex: none;
+  max-width: 50%;
 }
 .to-list b {
   font-weight: 500;
@@ -4468,6 +4470,15 @@ span[dir="auto"] {
 @media (max-width: 720px) {
   .leads > aside {
     max-height: none;
+  }
+  .to-head {
+    flex-wrap: wrap;
+  }
+  .to-head > .sp {
+    display: none;
+  }
+  .br-find {
+    max-width: none;
   }
 }
 /* Under 16px an iPhone zooms in on whatever is being written, and stays there. So no page has a say. */

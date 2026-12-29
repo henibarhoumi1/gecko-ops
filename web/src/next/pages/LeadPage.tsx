@@ -215,7 +215,7 @@ export function LeadPage({
             {lead.log.map((x) => (
               <li key={x.id} className={`ev${x.undone ? " off" : ""}`}>
                 <span>
-                  <bdi>{x.who}</bdi>: {l.logOf[x.what] ?? x.what}
+                  <bdi>{x.what === "web" ? w.web.source : x.who}</bdi>: {l.logOf[x.what] ?? x.what}
                   {x.text && (
                     <>
                       {". "}
