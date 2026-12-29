@@ -206,6 +206,9 @@ export async function studioLife(
         ["hook", "Wait for the end."],
         ["see", "The jar, closed"],
       ]);
+      // She read it and said yes, as every reel does before it goes out.
+      await d.send(reel);
+      await d.press(PEOPLE.client, "yes", reel, {}, "1");
       await s.db.query(
         "update g.reels set step = 'live', stand = 'making', since = now() - make_interval(days => $2) where id = $1",
         [reel, days],

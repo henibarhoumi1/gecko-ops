@@ -3958,6 +3958,7 @@ video.pl-f {
 .a4-box > div {
   display: grid;
   grid-template-columns: calc(var(--mm) * 30) 1fr;
+  gap: calc(var(--mm) * 3);
   padding: calc(var(--mm) * 2.8) calc(var(--mm) * 5);
 }
 .a4-box > div + div {
