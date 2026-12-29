@@ -5,6 +5,7 @@ export const leadsEn = {
   title: "Leads",
   today: "Today",
   all: "All",
+  list: "The list",
   dueNow: (n: number) => (n ? s(n, "One to do today", "to do today") : "Nothing left today"),
   doneTitle: "Today is done",
   done: "Whoever answers comes back here by itself. Tomorrow has its own names.",
@@ -141,6 +142,7 @@ export const leadsFr: typeof leadsEn = {
   title: "Prospects",
   today: "Aujourd’hui",
   all: "Tous",
+  list: "La liste",
   dueNow: (n) =>
     n ? s(n, "Un à faire aujourd’hui", "à faire aujourd’hui") : "Plus rien aujourd’hui",
   doneTitle: "Aujourd’hui, c’est fait",

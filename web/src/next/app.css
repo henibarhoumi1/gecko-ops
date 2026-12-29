@@ -1896,6 +1896,9 @@ textarea.input {
   .leads > main {
     padding: 20px 18px 80px;
   }
+  .leads > main > .btn.quiet {
+    margin: 0 0 12px -12px;
+  }
   .lp-facts > div {
     grid-template-columns: 1fr;
     gap: 2px;
@@ -4461,6 +4464,11 @@ span[dir="auto"] {
 }
 .cl-page .re > [dir="auto"] {
   text-align: left;
+}
+@media (max-width: 720px) {
+  .leads > aside {
+    max-height: none;
+  }
 }
 /* Under 16px an iPhone zooms in on whatever is being written, and stays there. So no page has a say. */
 @media (max-width: 720px) {

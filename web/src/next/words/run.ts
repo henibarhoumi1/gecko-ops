@@ -123,6 +123,8 @@ export const webEn = {
     s(n, "One message from the website to answer", "messages from the website to answer"),
   under: "They wrote to us, so they come first",
   visits: (today: number, week: number) => `${today} visits today, ${week} in seven days`,
+  line: (today: number, week: number) =>
+    `The website: ${today} visits today, ${week} in seven days`,
   talks: (n: number) => s(n, "1 pressed WhatsApp", "pressed WhatsApp"),
 };
 export const deskEn = {
@@ -265,6 +267,7 @@ export const webFr: typeof webEn = {
     s(n, "Un message du site attend une réponse", "messages du site attendent une réponse"),
   under: "Ils nous ont écrit, alors ils passent en premier",
   visits: (today, week) => `${today} visites aujourd’hui, ${week} en sept jours`,
+  line: (today, week) => `Le site : ${today} visites aujourd’hui, ${week} en sept jours`,
   talks: (n) => s(n, "1 a ouvert WhatsApp", "ont ouvert WhatsApp"),
 };
 export const deskFr: typeof deskEn = {

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { useApp } from "../base/context";
+import { useNarrow } from "../base/narrow";
 import { Button, Icon, Said, Stateful, Waiting } from "../base/pieces";
 import { Saved } from "../base/Trouble";
 import {
@@ -33,6 +34,7 @@ export function Leads() {
   // What the website kept since comes in now, and the list hears of it.
   const { value: web } = useAsked<Web>(mayRun(store.home()?.me) ? "next_web" : null);
   const [params, setParams] = useSearchParams();
+  const narrow = useNarrow();
   const [tab, setTab] = useState<"today" | "all">("today");
   const [find, setFind] = useState("");
   const [niche, setNiche] = useState("");
@@ -63,7 +65,10 @@ export function Leads() {
   const shown = tab === "today" ? due : inNiche.filter((x) => !stage || x.stage === stage);
   const picked = params.get("l");
   const here = picked ?? shown[0]?.id;
-  const open = (id: string | null) => setParams(id ? { l: id } : {}, { replace: true });
+  // On a phone it is the list or the lead, and the phone's own way back works.
+  const open = (id: string | null) =>
+    setParams(id ? { l: id } : {}, { replace: !narrow || !!picked });
+  const one = narrow && !!picked;
   // Once somebody is done with, the next one is there.
   const next = () => {
     const i = shown.findIndex((x) => x.id === here);
@@ -169,7 +174,7 @@ export function Leads() {
         </main>
       ) : (
         <div className="leads">
-          <aside aria-label={l.title}>
+          <aside aria-label={l.title} hidden={one}>
             <div className="w-tabs" role="tablist">
               {(["today", "all"] as const).map((t) => (
                 <button
@@ -186,7 +191,7 @@ export function Leads() {
             {tab === "today" ? (
               <p className="mt le-lead">
                 {calendarDay(value.today, lang)}. {l.dueNow(due.length)}.
-                {!!web?.week && ` ${w.web.title} : ${w.web.visits(web.today, web.week)}.`}
+                {!!web?.week && ` ${w.web.line(web.today, web.week)}.`}
               </p>
             ) : (
               <div className="le-find">
@@ -234,7 +239,13 @@ export function Leads() {
               tab === "all" && <p className="mt le-lead">{l.none}</p>
             )}
           </aside>
-          <main>
+          <main hidden={narrow && !one && shown.length > 0}>
+            {one && (
+              <Button look="quiet" onClick={() => open(null)}>
+                <Icon name="left" />
+                {l.list}
+              </Button>
+            )}
             {here ? (
               <LeadPage key={here} id={here} today={value.today} onNext={next} moved={again} />
             ) : (
