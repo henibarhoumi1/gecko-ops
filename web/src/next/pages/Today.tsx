@@ -9,7 +9,7 @@ import type { DayRow } from "../shoot/day";
 import { between, here, plus, type Calendar, type DateRow } from "../day/day";
 import { colOf, type Board } from "../day/board";
 import { useAsked, type Web } from "../leads/leads";
-import { calendarDay, dayName, monthName, useLang, useWords } from "../words";
+import { calendarDay, dayName, monthName, useLang, useWords, type Lang } from "../words";
 import { monthOf, movesOf, isLate, type Money } from "../studio/money";
 import { Nudges } from "../studio/Nudges";
 import { byDay, groupOf, isLateTask, type Tasks } from "../studio/tasks";
@@ -27,7 +27,8 @@ interface Move {
   date?: DateRow;
 }
 const days = (since: string) => Math.floor((Date.now() - +new Date(since)) / 864e5);
-const number = (n: number) => Math.round(n).toLocaleString("fr-FR");
+const number = (n: number, lang: Lang) =>
+  Math.round(n).toLocaleString(lang === "fr" ? "fr-FR" : "en-GB");
 
 /** The first page. Nobody types what stands here: it is read off the months, the leads and the calendar. */
 export function Today() {
@@ -271,7 +272,7 @@ export function Today() {
           <dl className="to-n">
             {counts.map(([n, what]) => (
               <div key={what}>
-                <dd>{number(n)}</dd>
+                <dd>{number(n, lang)}</dd>
                 <dt className="mt">{what}</dt>
               </div>
             ))}
@@ -415,7 +416,7 @@ export function Today() {
                     {owed.map((x, i) => (
                       <li key={i}>
                         <Link to={`/months/${x.month}`}>
-                          <bdi>{brand(x.brand)}</bdi>, {number(Number(x.amount))} DT
+                          <bdi>{brand(x.brand)}</bdi>, {dinars(Number(x.amount), lang)}
                         </Link>
                         <span className="mt">
                           <Said>{x.label}</Said>

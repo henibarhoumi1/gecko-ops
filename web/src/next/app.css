@@ -1067,7 +1067,8 @@ textarea.input {
     line-height: 34px;
   }
   /* A finger needs more than a mouse. */
-  .btn {
+  .btn,
+  .input {
     min-height: 40px;
   }
   .alone main {
@@ -2149,6 +2150,8 @@ fieldset.bare > legend.h2 {
     gap: 0;
   }
   .to-n {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     gap: 14px 32px;
   }
   .page.cal {

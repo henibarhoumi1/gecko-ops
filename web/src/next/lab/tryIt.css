@@ -49,6 +49,9 @@
   .try b {
     display: none;
   }
+  body:has(.try) .nav {
+    bottom: 97px;
+  }
 }
 body:has(.try) #root {
   padding-bottom: 40px;
