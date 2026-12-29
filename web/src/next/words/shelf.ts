@@ -28,7 +28,7 @@ export const shelfEn = {
   empty: "Paste a link or write a few words.",
   // the client's side
   looks: "What it could look like",
-  yours: "Your ideas and references",
+  yours: "Share your ideas",
   yoursLead: "A video you like, a scene, one line. Gecko sees it at once.",
   yoursReel: "Something in mind for this one?",
   idea: "Your idea",
@@ -127,7 +127,7 @@ export const shelfFr: typeof shelfEn = {
   notLink: "Ce n’est pas un lien. Collez l’adresse entière.",
   empty: "Collez un lien ou écrivez quelques mots.",
   looks: "Ce à quoi ça pourrait ressembler",
-  yours: "Vos idées et vos références",
+  yours: "Partagez vos idées",
   yoursLead: "Une vidéo que vous aimez, une scène, une phrase. Gecko la voit tout de suite.",
   yoursReel: "Une envie pour celui-ci ?",
   idea: "Votre idée",

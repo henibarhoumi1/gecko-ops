@@ -284,7 +284,7 @@ export function YourRefs({ month, reel }: { month: Month; reel: string | null })
   const refs = month.refs?.filter((r) => r.reel === reel && r.side === "client") ?? [];
   if (!refs.length && !month.may) return null;
   return (
-    <section className="cl-refs">
+    <section className={reel ? "cl-refs" : "cl-refs card"}>
       <h2 className="h2">{reel ? s.yoursReel : s.yours}</h2>
       <p className="mt">{s.yoursLead}</p>
       <List of={refs} month={month} />

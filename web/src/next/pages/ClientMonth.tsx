@@ -158,9 +158,9 @@ function Inside({ month, name }: { month: Month; name: string }) {
   const card = asks && <TellCard asks={asks} brand={month.brand.name} onOpen={() => tell(true)} />;
   const around = (
     <>
-      <YourPapers papers={month.papers ?? []} onRead={show} />
       <GeckoRefs month={month} reel={null} />
       <YourRefs month={month} reel={null} />
+      <YourPapers papers={month.papers ?? []} onRead={show} />
       {month.shoot && <TheShoot shoot={month.shoot} />}
       <MoneyPart month={month} />
       <p className="cl-wa">
