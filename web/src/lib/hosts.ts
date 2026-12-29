@@ -7,7 +7,3 @@ export function originFor(who: "team" | "client", origin = window.location.origi
     ? origin.replace("://app.", "://client.")
     : origin.replace("://client.", "://app.");
 }
-
-export function inviteLink(who: "team" | "client", code: string): string {
-  return `${originFor(who)}/invite/${code}`;
-}

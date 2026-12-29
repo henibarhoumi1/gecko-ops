@@ -45,29 +45,11 @@ export interface Env {
   /** The database's admin key, a secret of this worker. Only a client's link in the new app needs it (next.ts). */
   SUPABASE_SERVICE_KEY?: string;
   ASSETS: { fetch(request: Request): Promise<Response> };
-  /** The private bucket: finals of the live app, and every file of the new one (files.ts, under next/). Missing until R2 is switched on (DEPLOY.md, "Videos"). */
+  /** The private bucket, with every file (files.ts, under next/). Missing until it is made (wrangler.jsonc). */
   FINALS?: R2Bucket;
   SUPABASE_URL: string;
   /** The public anon key (the same one the app ships to every browser). Used by the daily keep-alive. */
   SUPABASE_ANON_KEY: string;
-  CF_ACCOUNT_ID: string;
-  /** Cloudflare API token with Stream: Edit. A secret, set in the dashboard. */
-  STREAM_TOKEN?: string;
-  /** "on": the team's address opens the new app (switch.ts). A secret, so a deploy leaves it as it is. */
-  NEW_APP?: string;
-  /** Any long random string; signs the short-lived download links. A secret, set in the dashboard. */
+  /** Any long random string; signs the short-lived file links. Without it the admin key does that (files.ts). */
   LINK_SECRET?: string;
-}
-
-/** What the database says the signed-in person may do with one video (video_media_access). */
-export interface Access {
-  workspaceId: string;
-  clientId: string;
-  videoId: string;
-  who: "team" | "client";
-  previewUid: string | null;
-  canUpload: boolean;
-  canDownload: boolean;
-  finalKey: string | null;
-  finalName: string | null;
 }

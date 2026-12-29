@@ -14,9 +14,7 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "@excalidraw/excalidraw": "^0.18.0",
     "@supabase/supabase-js": "2.49.8",
-    "@tanstack/react-query": "5.76.1",
     "pdfjs-dist": "^6.5.438",
     "prosemirror-commands": "^1.7.3",
     "prosemirror-history": "^1.5.3",

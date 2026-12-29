@@ -2,14 +2,14 @@
 
 Gecko's working tool and client portal, in one app.
 
-- **Team** (`app.gecko-creative.com`): the pipeline of leads, each client's portal (the overview they see, onboarding answers, concepts, videos and approvals, who can sign in), and the team.
-- **Clients** (`client.gecko-creative.com`): their campaign overview, the onboarding sheet, the concepts and the watermarked video previews to approve, ask changes on or comment, and the final files once the balance is paid.
+- **Team** (`app.gecko-creative.com`): today, leads and proposals, each client's own space (creative, pre-production, production, post-production, finance, documents), shoots, people and places, videos, money and results. Everybody sees their own part.
+- **Clients** (`client.gecko-creative.com`): the project given to them, the scripts to read and say yes to, the shoot day, the watermarked videos, and the clean files once they are paid. A client comes in through a private link.
 
 ## Layout
 
 ```
 web/        the app: React, TypeScript, Vite. Served by Cloudflare Workers (web/wrangler.jsonc)
-web/worker/ the worker in front of it: /api/ hands out video links after asking the database
+web/worker/ the worker in front of it: files, clients' links, and where old addresses lead
 supabase/   the database: migrations/, setup.sql (all migrations in one file), tests/
 DEPLOY.md   putting it online: Supabase, Cloudflare, domains, first people
 ```
@@ -27,4 +27,4 @@ Every pull request runs format, lint, typecheck, tests and build (`.github/workf
 
 ## Security in one paragraph
 
-Sign-in is Supabase Auth with confirmed emails. Every table has row-level security, and every write a client can make goes through a database function that checks who they are. Only the founder invites people. Invite links are random, stored only as a hash, work once, for one email, and expire. Only the client can approve a concept, and editing a concept after approval makes a new version that needs approving again. Videos follow the same rule: the worker asks the database, with the person's own login, before it hands out any link, so a client only ever plays their own shared cuts, and a final only downloads once their balance is marked paid. Previews carry a burned-in watermark and play only through signed links that expire. The browser only ever holds the public anon key.
+Sign-in is Supabase Auth. The app's tables are in their own schema, and browsers reach only a short list of functions, each of which asks who is calling before it answers. A client's link is random, stored only as a hash, opens once per device, and can be closed. The client sees what was given to them and nothing else; money is for the founder and the producer; an editor sees his videos, and the crew see one day. Files leave only through short-lived signed links, and a clean file only after it was marked paid. The browser only ever holds the public key.

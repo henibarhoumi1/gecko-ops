@@ -155,7 +155,8 @@ describe("addresses", () => {
     "%s is not",
     async (path) => {
       await get(path);
-      expect(seen).toEqual([path]);
+      // A file is looked for. Anything else leads to the front door (front.test.ts).
+      expect(seen).toEqual(path.endsWith(".js") ? [path] : []);
     },
   );
   it("the page only answers to being read", async () => {

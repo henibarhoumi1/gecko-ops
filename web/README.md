@@ -20,13 +20,6 @@ Cloudflare Workers serves `dist/` (see `wrangler.jsonc`), on `app.gecko-creative
 
 ## Layout
 
-- `src/lib`: the Supabase client, config checks, error messages and the team/client addresses.
-- `src/features/auth`: sign in, sign up, invites and who the signed-in person is.
-- `src/features/shell`: the agency app frame and its role-based navigation.
-- `src/features/portal`: the client portal (overview, onboarding, concepts). Clients are routed here and never load agency screens.
-- `src/features/clients`: the team's side of each client: the overview they see, concepts, onboarding answers and logins.
-- `src/features/concepts`: concepts and their conversation, shared by both sides.
-- `src/features/onboarding`: the onboarding sheet the client and the team fill together.
-- `src/features/pipeline`: leads, from first message to signed.
-- `src/features/team`: who is on the team, invites, and which clients each editor sees.
-- `src/components`: shared buttons, fields and notices.
+- `next.html` and `src/next`: the app, for the team and for clients. `docs/next-app.md` says how it is made.
+- `src/lib`: the config check, the language and the team/client addresses.
+- `worker`: files, clients' links, Claude's door, and where old addresses lead.

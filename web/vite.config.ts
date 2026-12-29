@@ -28,12 +28,12 @@ if (env.GECKO_BACKEND === "testing" || (branch && !LIVE_BRANCHES.includes(branch
 const tryIt =
   env.GECKO_BACKEND === "testing" || (branch ? !LIVE_BRANCHES.includes(branch) : !env.CI);
 
-/** In development, /next/anything is the new app's page, as the worker does it online. */
+/** In development, every address of the app is its one page, as the worker does it online. */
 const nextPage: Plugin = {
   name: "next-page",
   configureServer(server) {
     server.middlewares.use((req, _res, go) => {
-      if (/^\/(next(\/|\?|$)|(for|call)\/)/.test(req.url ?? "")) req.url = "/next.html";
+      if (/^\/(\?|$|next(\/|\?|$)|(for|call)\/)/.test(req.url ?? "")) req.url = "/next.html";
       go();
     });
   },
@@ -82,13 +82,8 @@ const offline: Plugin = {
 export default defineConfig({
   plugins: [react(), nextPage, offline],
   define: { __TRY_IT__: JSON.stringify(tryIt) },
-  // The new app's page sits beside the live app's. They share nothing but the build.
   build: {
-    rollupOptions: {
-      input: ["index.html", "next.html"].map((p) =>
-        fileURLToPath(new URL(`./${p}`, import.meta.url)),
-      ),
-    },
+    rollupOptions: { input: fileURLToPath(new URL("./next.html", import.meta.url)) },
   },
   // The try-it mode carries its own PostgreSQL, which must not be rewritten.
   optimizeDeps: { exclude: ["@electric-sql/pglite"] },

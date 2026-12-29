@@ -171,8 +171,6 @@ export interface Home {
   due?: number;
   /** What the studio sets for itself, in days. */
   settings?: { patience: number; edit_days: number };
-  /** Brands whose client still reads in the old portal, by the name they have there. */
-  old?: { brand: string; client: string }[];
   /** Who works here. Only for the founder. */
   team?: {
     id: string;

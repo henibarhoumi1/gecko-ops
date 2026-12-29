@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { originFor } from "@/lib/hosts";
 import { useApp } from "../base/context";
 import { keepFile } from "../base/keep";
 import { Bad, Button, Icon, Ring, Joined, Said, Waiting, stageOf } from "../base/pieces";
@@ -133,7 +132,6 @@ export function Overview({
   const [win, setWin] = useState<"task" | { task: Task } | null>(null);
   const { ahead } = useDays(id);
   const home = store.home()!;
-  const old = home.old?.find((x) => x.brand === id);
   const rows = home.months.filter((m) => m.brand === id);
   const reels = rows.flatMap((m) => m.reels);
   const n = (k: (typeof STAGES)[number]) => reels.filter((r) => roomOf(r) === k).length;
@@ -205,14 +203,6 @@ export function Overview({
             <p className="mt">{s.portalLead}</p>
             {month?.people && <ClientPeople month={month} people={month.people} />}
             {!month && <Who page={page} />}
-            {old && (
-              <a
-                className="link"
-                href={`${originFor("team")}/clients/${encodeURIComponent(old.client)}/review`}
-              >
-                {w.oldPortal}
-              </a>
-            )}
           </div>
           <About facts={facts} onWho={onWho} />
         </aside>

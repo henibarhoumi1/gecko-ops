@@ -1,16 +1,13 @@
-// Cloudflare Workers: worker/index.ts answers /api/* (video links), everything else is the built app
-// from dist/, with every unknown path falling back to index.html so the app's own routes work on reload.
-// The new app's page (docs/next-app.md) answers every address under /next/, so those go through the worker too.
-// The front door (/, /today, /sign-in) goes through the worker as well: with the secret NEW_APP set to "on", the team's address opens the
-// new app (worker/switch.ts, docs/next-switch.md). Without it, those three are the old app, as before.
-// A client's link in the new app needs one more secret, SUPABASE_SERVICE_KEY: the database's admin key.
+// Cloudflare Workers: the built app is in dist/, one page (next.html) for every address under /next/, /for/ and /call/. Those and
+// /api/* go through worker/index.ts, and so does every address that isn't a file: it leads to the app, or says that an old link has
+// moved (worker/front.ts).
+// A client's link needs one secret, SUPABASE_SERVICE_KEY: the database's admin key.
 // Security headers for the app live in public/_headers.
 //
 // The new app keeps its files (previews, clean files, receipts, photos) in the R2 bucket "gecko-finals", under next/. Until the
 // bucket exists they go on Supabase's private shelf, 50 MB each. A deploy fails if the bucket named here doesn't exist, so the
 // line below is added only after it was made (dashboard, R2, Create bucket, name it gecko-finals):
 //   "r2_buckets": [{ "binding": "FINALS", "bucket_name": "gecko-finals" }],
-// The live app's own videos (Cloudflare Stream) stay off: DEPLOY.md, "Videos".
 {
   "name": "gecko-app",
   "main": "worker/index.ts",
@@ -18,21 +15,11 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
-    "run_worker_first": [
-      "/api/*",
-      "/next",
-      "/next/*",
-      "/for/*",
-      "/call/*",
-      "/",
-      "/today",
-      "/sign-in",
-    ],
+    "not_found_handling": "none",
+    "run_worker_first": ["/api/*", "/next", "/next/*", "/for/*", "/call/*"],
   },
   "vars": {
     "SUPABASE_URL": "https://ryusfpyxozqmsjoirxgm.supabase.co",
-    "CF_ACCOUNT_ID": "39b689d9db4027a9ec6a5713e2e8bcc0",
     // The public anon key, the same one the built app sends from every browser (never the secret key).
     // The daily keep-alive below uses it. If the key is ever rotated, change it here and in the build variable.
     "SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ5dXNmcHl4b3pxbXNqb2lyeGdtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0NzE5OTEsImV4cCI6MjEwOTA0Nzk5MX0.F6GhYc1mD0Q5Y3Hn1SSMM19CEAw7law_0BcIfp2Rkcs",
@@ -43,7 +30,6 @@
   "previews": {
     "vars": {
       "SUPABASE_URL": "https://tqfqmywqgzkifjnaszyu.supabase.co",
-      "CF_ACCOUNT_ID": "39b689d9db4027a9ec6a5713e2e8bcc0",
       "SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRxZnFteXdxZ3praWZqbmFzenl1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgyMjc5ODYsImV4cCI6MjExMzgwMzk4Nn0.5un2D4ywzsYphMI73C6bOwGIlI-7mZdYi7mV0oHoWdY",
     },
   },
@@ -55,7 +41,6 @@
       "name": "gecko-app-testing",
       "vars": {
         "SUPABASE_URL": "https://tqfqmywqgzkifjnaszyu.supabase.co",
-        "CF_ACCOUNT_ID": "39b689d9db4027a9ec6a5713e2e8bcc0",
         "SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRxZnFteXdxZ3praWZqbmFzenl1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgyMjc5ODYsImV4cCI6MjExMzgwMzk4Nn0.5un2D4ywzsYphMI73C6bOwGIlI-7mZdYi7mV0oHoWdY",
       },
       "triggers": { "crons": ["29 3 * * *"] },
