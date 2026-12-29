@@ -4483,6 +4483,9 @@ span[dir="auto"] {
   .br-find {
     max-width: none;
   }
+  .cl-page .pe {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 /* Under 16px an iPhone zooms in on whatever is being written, and stays there. So no page has a say. */
 @media (max-width: 720px) {

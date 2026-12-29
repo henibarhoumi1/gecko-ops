@@ -77,16 +77,27 @@ function Payments({
 }
 
 /** What was agreed to be paid, and what has arrived. Marking it is all it takes: the shoot or the files open by themselves. */
-export function MoneyPart({ month, onRead }: { month: Month; onRead?: (id: string) => void }) {
+export function MoneyPart({
+  month,
+  onRead,
+  titled,
+}: {
+  month: Month;
+  onRead?: (id: string) => void;
+  /** The page says it already. */
+  titled?: boolean;
+}) {
   const w = useWords();
   const lang = useLang();
   const docs = month.docs ?? [];
   if (!month.money?.length && !docs.length) return null;
   return (
     <section>
-      <div className="side-h">
-        <h2 className="h2">{w.money.title}</h2>
-      </div>
+      {!titled && (
+        <div className="side-h">
+          <h2 className="h2">{w.money.title}</h2>
+        </div>
+      )}
       <Payments month={month} />
       {onRead && docs.length > 0 && (
         <ul className="to-list">

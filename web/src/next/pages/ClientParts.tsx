@@ -165,7 +165,7 @@ function Payments({ month }: { month: Month }) {
   return (
     <>
       <h1 className="h1 big">{all.yours.payments}</h1>
-      <MoneyPart month={month} onRead={setReading} />
+      <MoneyPart month={month} onRead={setReading} titled />
     </>
   );
 }
