@@ -266,7 +266,7 @@ it("a day is for the founder and the producer, and its link for whoever has it",
     await expect(ask(who)).rejects.toThrow();
   for (const who of [PEOPLE.editor, PEOPLE.client])
     await expect(s.doing.press(who, "day_drop", id)).rejects.toThrow();
-  expect(await s.server.call(null, "crew_day", { p_code: "a".repeat(24) }, "anon")).toBeNull();
+  expect(await s.server.call(null, "crew_day", { p_code: "a".repeat(24) })).toBeNull();
 });
 
 it("two phones on one shot: the later press counts, whatever arrives first", async () => {
