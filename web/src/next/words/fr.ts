@@ -3,6 +3,7 @@ import { postFr } from "./post";
 import { calendarFr, faceFr, joinFr, todayFr } from "./today";
 import { leadFr, offerFr } from "./sell";
 import { formFr } from "./form";
+import { shelfFr } from "./shelf";
 import { bringFr, cutFr, moneyFr } from "./film";
 import { readFr, writeFr } from "./write";
 import type { Words } from "./en";
@@ -249,6 +250,7 @@ export const fr: Words = {
     posted: (who) =>
       who === "Vous" ? "Vous avez mis un reel en ligne" : `${who} a mis un reel en ligne`,
     brand_form: (who) => `${who} a répondu à vos questions`,
+    client_idea: (who) => `${who} a ajouté une idée`,
     offer_paid: (who) => (who === "Vous" ? "Vous avez ouvert ce mois" : `${who} a ouvert ce mois`),
     you: "Vous",
     undone: "annulé",
@@ -280,6 +282,7 @@ export const fr: Words = {
   offer: offerFr,
   lead: leadFr,
   form: formFr,
+  shelf: shelfFr,
   write: writeFr,
   read: readFr,
 

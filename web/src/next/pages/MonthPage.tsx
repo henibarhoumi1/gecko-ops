@@ -19,12 +19,16 @@ import { findReel, schema } from "../write/schema";
 import { answered } from "../offer/questions";
 import { Answers } from "./Answers";
 import { AskForm } from "./AskForm";
+import { HelpPart } from "./Help";
+import { MonthPapers } from "./Papers";
+import { MonthRefs, RefsTab } from "./Refs";
 import { Invite } from "./Invite";
 import { mayRun } from "./Team";
 import { CutWindow } from "./CutWindow";
 import { MoneyPart } from "./MoneyPart";
 import { ShootPart } from "./ShootPart";
 import { useTitle } from "./title";
+import { linksIn } from "../base/plays";
 
 const TWO = "gecko-next-two";
 /** One month of one brand, as Gecko sees it: the page everybody writes on, and what surrounds it. */
@@ -37,9 +41,10 @@ export function MonthPage() {
   useEffect(() => store.look(id), [store, id]);
   const [view, setView] = useState<EditorView | null>(null);
   const [two, setTwo] = useState(() => localStorage.getItem(TWO) === "1");
-  const [tab, setTab] = useState<Tab | null>(() =>
-    new URLSearchParams(location.search).has("answers") ? "month" : null,
-  );
+  const [tab, setTab] = useState<Tab | null>(() => {
+    const q = new URLSearchParams(location.search);
+    return q.has("answers") ? "month" : q.has("ideas") ? "refs" : null;
+  });
   const [starting, setStarting] = useState<{ still: boolean } | null>(null);
   const [past, setPast] = useState<string | null>(null);
   const [aloud, setAloud] = useState<string | null>(null);
@@ -59,7 +64,11 @@ export function MonthPage() {
     ?.offers?.find((o) => o.brand === row?.brand && answered(o.form ?? {}) > 0);
   const some = !!month?.reels.length;
   const film = month?.reels.find((r) => r.id === cut);
-  const now = tab ?? (some ? "design" : "month");
+  // A month that has something to look at opens on it: the video stands beside the script.
+  const looks =
+    !!month?.refs?.length ||
+    !!month?.reels.some((r) => r.lines?.some((l) => l.kind === "note" && linksIn(l.text).length));
+  const now = tab ?? (!some ? "month" : looks ? "refs" : "design");
   const side = (to: boolean) => {
     setTwo(to);
     localStorage.setItem(TWO, to ? "1" : "0");
@@ -204,6 +213,7 @@ export function MonthPage() {
                 <aside className="side" aria-label={w.month.details}>
                   <Tabs now={now} set={setTab} />
                   {now === "design" && <Design />}
+                  {now === "refs" && <RefsTab />}
                   {now === "day" && <Day />}
                   {now === "month" && (
                     <>
@@ -228,6 +238,7 @@ export function MonthPage() {
                 </div>
               </main>
               <aside className="side" aria-label={w.month.details}>
+                <MonthRefs month={month} />
                 <About month={month} />
               </aside>
             </>
@@ -242,10 +253,11 @@ export function MonthPage() {
 }
 
 function Tabs({ now, set }: { now: Tab; set: (t: Tab) => void }) {
-  const w = useWords().write.tabs;
+  const all = useWords();
+  const w = { ...all.write.tabs, refs: all.shelf.tab };
   return (
     <div className="w-tabs" role="tablist">
-      {(["design", "day", "month"] as const).map((t) => (
+      {(["design", "refs", "day", "month"] as const).map((t) => (
         <button
           key={t}
           type="button"
@@ -266,10 +278,12 @@ function About({ month }: { month: Month }) {
   const w = useWords();
   return (
     <>
+      {mayRun(store.home()?.me) && <MonthPapers month={month} />}
       <ShootPart month={month} may={mayRun(store.home()?.me)} />
       <MoneyPart month={month} may={mayRun(store.home()?.me)} />
       {mayRun(store.home()?.me) && month.people && <People month={month} people={month.people} />}
       {mayRun(store.home()?.me) && <AskForm month={month} />}
+      {mayRun(store.home()?.me) && <HelpPart month={month} />}
       <section>
         <div className="side-h">
           <h2 className="h2">{w.month.log}</h2>

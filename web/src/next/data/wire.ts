@@ -20,6 +20,12 @@ export type Door =
   | "next_form"
   | "next_form_ask"
   | "next_form_save"
+  | "next_ref_save"
+  | "next_refs_seen"
+  | "next_help_save"
+  | "next_papers"
+  | "next_paper"
+  | "next_paper_save"
   | "lead_offer"
   | "lead_seen"
   | "lead_yes"
@@ -37,9 +43,9 @@ export interface Wire {
   /** A client presses "Open my month": turns the secret of the link into a login on this device. */
   openLink(secret: string): Promise<void>;
   leave(): Promise<void>;
-  /** Puts a file on a shelf: a proposal's pages, or a video. */
-  put(shelf: "offers" | "cuts", path: string, file: Blob): Promise<void>;
-  /** An address for a video ("cuts/..."), good for an hour, if this person may watch it. */
+  /** Puts a file on a shelf: a proposal's pages, a video, or a document. */
+  put(shelf: "offers" | "cuts" | "papers", path: string, file: Blob): Promise<void>;
+  /** An address for a video ("cuts/...") or a document ("papers/..."), good for an hour, if this person may open it. */
   watch(file: string): Promise<string>;
   /** Where a proposal's file can be read. With a name, it is kept under that name instead of shown. */
   file(path: string, name?: string): Promise<string>;

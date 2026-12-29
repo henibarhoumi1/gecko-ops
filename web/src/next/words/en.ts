@@ -5,6 +5,7 @@ import { postEn } from "./post";
 import { calendarEn, faceEn, joinEn, todayEn } from "./today";
 import { leadEn, offerEn } from "./sell";
 import { formEn } from "./form";
+import { shelfEn } from "./shelf";
 import { bringEn, cutEn, moneyEn } from "./film";
 import { readEn, writeEn } from "./write";
 
@@ -233,6 +234,7 @@ export const en = {
     deliver: (who: string) => `${who} handed over the files`,
     posted: (who: string) => `${who} put a reel online`,
     brand_form: (who: string) => `${who} answered your questions`,
+    client_idea: (who: string) => `${who} added an idea`,
     offer_paid: (who: string) => `${who} opened this month`,
     you: "You",
     undone: "taken back",
@@ -263,6 +265,7 @@ export const en = {
   offer: offerEn,
   lead: leadEn,
   form: formEn,
+  shelf: shelfEn,
   write: writeEn,
   read: readEn,
 

@@ -37,6 +37,11 @@ const SAME = [
   "invite.message",
   "leads.stage.won",
   "claude.open",
+  "shelf.title",
+  "shelf.papers",
+  "shelf.kind.text",
+  "shelf.kind.claude",
+  "shelf.may.gecko",
 ];
 
 describe("days and months", () => {
