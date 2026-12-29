@@ -109,7 +109,7 @@ export function Leads() {
   };
   return (
     <div className="mid">
-      <header className="top wr-top">
+      <header className="top">
         <span className="crumb">
           <b>{l.title}</b>
         </span>
@@ -125,9 +125,12 @@ export function Leads() {
             <Button look="quiet" onClick={() => setWin({ what: "load" })}>
               {l.load}
             </Button>
-            <Button onClick={() => setWin({ what: "add" })}>
+            <Button
+              {...(narrow && { "aria-label": l.add })}
+              onClick={() => setWin({ what: "add" })}
+            >
               <Icon name="plus" />
-              {l.add}
+              {narrow ? w.studio.add : l.add}
             </Button>
           </>
         )}

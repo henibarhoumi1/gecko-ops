@@ -315,6 +315,7 @@ textarea.input {
   cursor: pointer;
 }
 .tick input {
+  flex: none;
   width: 17px;
   height: 17px;
   accent-color: var(--ink);
@@ -4485,6 +4486,22 @@ span[dir="auto"] {
   }
   .cl-page .pe {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* What doesn't fit beside the title goes on a line under it. */
+  .mid:has(> .top) {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .top {
+    flex-wrap: wrap;
+    min-height: 52px;
+    row-gap: 0;
+    padding-block: 5px;
+  }
+  .top > .crumb {
+    max-width: 100%;
+  }
+  .mo {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 }
 /* Under 16px an iPhone zooms in on whatever is being written, and stays there. So no page has a say. */
