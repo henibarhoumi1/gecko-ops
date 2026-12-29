@@ -56,7 +56,7 @@ select extensions.throws_ok(
 -- Day links.
 select pg_temp.act_as('00000000-0000-4000-8000-000000000d01', 'founder@dl.test');
 insert into pg_temp.vals values ('day', public.save_shoot_day('10000000-0000-4000-8000-000000000d01', 'c-d',
-  format('{"day":"%s","privateNotes":"DOP rate 300"}', current_date)::jsonb)::text);
+  format('{"day":"%s","privateNotes":"DOP rate 300"}', (now() at time zone 'Africa/Tunis')::date)::jsonb)::text);
 select public.set_shoot_reels('10000000-0000-4000-8000-000000000d01', 'c-d', (select v::uuid from pg_temp.vals where k = 'day'),
   array['30000000-0000-4000-8000-000000000d01']::uuid[]);
 insert into pg_temp.vals values ('token', public.create_shoot_link('10000000-0000-4000-8000-000000000d01', 'c-d',
