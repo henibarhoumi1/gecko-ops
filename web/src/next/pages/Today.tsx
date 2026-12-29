@@ -419,7 +419,7 @@ export function Today() {
                           <bdi>{brand(x.brand)}</bdi>, {dinars(Number(x.amount), lang)}
                         </Link>
                         <span className="mt">
-                          <Said>{x.label}</Said>
+                          <Said>{w.money.label[x.label as "deposit"] ?? x.label}</Said>
                           {x.opens && `, ${t.opens[x.opens]}`}
                         </span>
                       </li>
