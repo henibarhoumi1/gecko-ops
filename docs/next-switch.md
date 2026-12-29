@@ -11,7 +11,7 @@ Two moves, both Heni's. Nothing here is done by a merge alone.
 3. **The sender.** Supabase > the live project > Authentication > Emails > SMTP Settings, as in `DEPLOY.md`, step 1.4, so sign-in emails come from gecko-creative.com.
 4. **Merge** the pull request, wait for `deploy-testing`, and look at the testing app.
 5. **Deploy.** Actions > `deploy-production` > Run workflow, and approve it.
-6. **Moving in.** New app > your name > Settings > Moving in: the campaigns first, then people and places, money, tasks. Save the old pages in a file. Every press can be taken back.
+6. **Moving in.** New app > your name > Settings > Moving in: the campaigns first, then people and places, money, tasks. Save the old pages in a file. Every press can be taken back. A payment that a delivery of the same client still waits for comes over as unpaid, whatever the old app says: when it arrives, mark it on the delivery and in Finance.
 7. **Prices and details.** New app > Finance > Prices and details: read the prices, and write the bank details that go at the foot of an invoice.
 8. Look in the old app for anything newer than what came over, and press "Moving in" once more if there is.
 
