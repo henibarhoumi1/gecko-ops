@@ -110,7 +110,7 @@ it("on a phone it is the list or the lead, never both", { timeout: 60_000 }, asy
   vi.stubGlobal("matchMedia", (q: string) => ({
     ...{ matches: q.includes("720"), addEventListener: vi.fn(), removeEventListener: vi.fn() },
   }));
-  const v = visit(s.server, { as: PEOPLE.founder, path: "/next/leads" });
+  const v = visit(s.server, { lang: "en", as: PEOPLE.founder, path: "/next/leads" });
   const { w, hand } = v;
   const l = w.leads;
   await v.press(l.load);
