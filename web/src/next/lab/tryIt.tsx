@@ -4,6 +4,7 @@ import { Store } from "../data/store";
 import { codeIn } from "../offer/address";
 import { App } from "../pages/App";
 import { labDevice, type Device } from "./device";
+import { aDelivery } from "./aDelivery";
 import { joinHub, startAgain } from "./hub";
 import { PEOPLE, doing, emptyMonth, fullMonth, newStudio, oldCampaign } from "./people";
 import "./tryIt.css";
@@ -28,6 +29,7 @@ export async function tryIt(root: Root, leave: () => void): Promise<Store> {
     if (localStorage.getItem(WAY) === "first") return;
     const at = await emptyMonth(server);
     await fullMonth(server, await doing(server).month(at.brand, "2027-02"));
+    await aDelivery(server);
   });
   const device = labDevice(host, {
     user: sessionStorage.getItem(WHO) ?? PEOPLE.founder,
