@@ -6,6 +6,7 @@ import { calendarEn, faceEn, joinEn, todayEn } from "./today";
 import { leadEn, offerEn } from "./sell";
 import { formEn } from "./form";
 import { shelfEn } from "./shelf";
+import { deliveryEn, finalEn } from "./delivery";
 import { bringEn, cutEn, moneyEn } from "./film";
 import { readEn, writeEn } from "./write";
 
@@ -276,6 +277,8 @@ export const en = {
   lead: leadEn,
   form: formEn,
   shelf: shelfEn,
+  delivery: deliveryEn,
+  final: finalEn,
   write: writeEn,
   read: readEn,
 

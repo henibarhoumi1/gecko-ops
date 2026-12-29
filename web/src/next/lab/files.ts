@@ -8,6 +8,10 @@ export async function put(path: string, file: Blob): Promise<void> {
   if (typeof caches === "undefined") return;
   await (await caches.open(SHELF)).put(at(path), new Response(file));
 }
+export async function drop(path: string): Promise<void> {
+  here.delete(path);
+  if (typeof caches !== "undefined") await (await caches.open(SHELF)).delete(at(path));
+}
 export async function read(path: string): Promise<string> {
   const kept =
     here.get(path) ??

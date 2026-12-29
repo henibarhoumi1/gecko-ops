@@ -72,7 +72,13 @@ export const instagram = (ig: string) =>
 
 /** Something asked from the server, and asked again when a lead moves, wherever it was moved. */
 export function useAsked<T>(
-  door: "next_leads" | "next_lead" | "next_calendar" | "next_board" | "next_papers",
+  door:
+    | "next_leads"
+    | "next_lead"
+    | "next_calendar"
+    | "next_board"
+    | "next_papers"
+    | "next_deliveries",
   args?: Record<string, unknown>,
 ) {
   const { store, state } = useApp();
