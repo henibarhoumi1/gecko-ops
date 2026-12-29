@@ -1,4 +1,6 @@
-/* The new Gecko app. One clean font, Cairo for Arabic, white, ink, one soft lilac. Shadow only on windows. */
+/* The new Gecko app, in the look of gecko-creative.com. White leads, then ink; warm linen where a surface has to be
+   quiet; violet only as a small mark. Instrument Serif for titles, names and big figures, Instrument Sans for what is
+   read, Cairo for Arabic. Buttons are capsules. Shadow only on windows. */
 @font-face {
   font-family: "Instrument Sans";
   src: url("/fonts/instrument-sans.woff2") format("woff2");
@@ -17,15 +19,19 @@
 }
 
 :root {
-  --ink: #0b0b0c;
-  --t2: #5b5b62;
-  --t3: #77777f;
-  --ln: rgb(11 11 12 / 0.095);
-  --ln2: rgb(11 11 12 / 0.17);
-  --w1: #f8f7fd;
-  --w2: #efecfa;
-  --lil: #ddd7f5;
-  --edge: #e3def7;
+  --ink: #0a0a0a;
+  --t2: #5c5a55;
+  --t3: #75726b;
+  --ln: rgb(10 10 10 / 0.11);
+  --ln2: rgb(10 10 10 / 0.2);
+  /* Linen, light and full, and the line around it. */
+  --w1: #faf7f2;
+  --w2: #f4eee4;
+  --edge: #eae0d0;
+  /* One idea marked in a line, and the one small mark of colour. */
+  --lil: #eadfcd;
+  --dot: #b8acf8;
+  --se: "Instrument Serif", "Cairo", Georgia, serif;
   --sf: "Instrument Sans", "Cairo", system-ui, sans-serif;
   --eo: cubic-bezier(0.23, 1, 0.32, 1);
   color-scheme: light;
@@ -108,21 +114,17 @@ a {
 
 /* ---------- words ---------- */
 .h1 {
-  font-size: 26px;
-  line-height: 32px;
-  font-weight: 600;
-  letter-spacing: -0.022em;
+  font: 400 32px/34px var(--se);
+  letter-spacing: -0.018em;
   text-wrap: balance;
 }
 .h1.big {
-  font-size: 34px;
-  line-height: 40px;
-  letter-spacing: -0.032em;
+  font: 400 50px/50px var(--se);
+  letter-spacing: -0.024em;
 }
 .h2 {
-  font-size: 15px;
-  line-height: 20px;
-  font-weight: 600;
+  font: 400 23px/27px var(--se);
+  letter-spacing: -0.012em;
 }
 .lead {
   font-size: 16px;
@@ -140,8 +142,8 @@ a {
   letter-spacing: 0;
 }
 .h1.ar {
-  font-weight: 700;
-  line-height: 1.6;
+  font-weight: 600;
+  line-height: 1.5;
 }
 
 /* ---------- small pieces ---------- */
@@ -182,10 +184,10 @@ a {
 }
 
 .btn {
-  height: 32px;
-  padding: 0 12px;
-  border-radius: 8px;
-  font-weight: 500;
+  height: 34px;
+  padding: 0 15px;
+  border-radius: 99px;
+  font-weight: 600;
   font-size: 13.5px;
   box-shadow: inset 0 0 0 1px var(--ln2);
   background: #fff;
@@ -206,13 +208,12 @@ a {
 .btn.quiet {
   box-shadow: none;
   color: var(--t2);
-  padding: 0 8px;
+  padding: 0 10px;
 }
 .btn.tall {
-  height: 44px;
-  padding: 0 18px;
-  font-size: 15px;
-  border-radius: 10px;
+  height: 48px;
+  padding: 0 24px;
+  font-size: 16px;
 }
 .btn:active:not(:disabled),
 .ib:active:not(:disabled) {
@@ -232,7 +233,7 @@ a {
     background: var(--w1);
   }
   .btn.main:hover:not(:disabled) {
-    background: #2a2a2e;
+    background: #2b2a28;
   }
   .ib:hover,
   .row:hover,
@@ -281,7 +282,7 @@ textarea.input {
   box-shadow: inset 0 0 0 1.5px var(--ink);
 }
 .input::placeholder {
-  color: #85858d;
+  color: #7d7a73;
   opacity: 1;
 }
 .seg {
@@ -290,9 +291,9 @@ textarea.input {
   flex-wrap: wrap;
 }
 .seg button {
-  height: 30px;
-  padding: 0 11px;
-  border-radius: 7px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 99px;
   font-size: 13px;
   font-weight: 500;
   box-shadow: inset 0 0 0 1px var(--ln2);
@@ -469,7 +470,7 @@ textarea.input {
   height: 26px;
   padding: 0;
   display: grid;
-  color: #c9c9d0;
+  color: #cfccc5;
 }
 .note :focus-visible {
   outline-color: #fff;
@@ -505,10 +506,10 @@ textarea.input {
   scrollbar-width: thin;
 }
 .nav-top {
-  height: 38px;
+  height: 44px;
   display: flex;
   align-items: center;
-  padding: 0 10px;
+  padding: 0 12px;
   margin-bottom: 6px;
 }
 .nav-top a {
@@ -517,16 +518,16 @@ textarea.input {
 .nav-h {
   font-size: 12.5px;
   color: var(--t2);
-  padding: 18px 10px 6px;
+  padding: 20px 12px 6px;
   font-weight: 500;
 }
 .row {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: 8px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 99px;
   width: 100%;
   font-weight: 500;
   text-decoration: none;
@@ -545,8 +546,13 @@ textarea.input {
 .row.add {
   color: var(--t2);
 }
-.row[aria-current="page"] {
-  background: var(--w2);
+.row[aria-current="page"],
+.row[aria-current="page"]:hover {
+  background: var(--ink);
+  color: #fff;
+}
+.row[aria-current="page"] :is(.ic, .count) {
+  color: #fff;
 }
 .nav-me {
   border-top: 1px solid var(--ln);
@@ -596,7 +602,7 @@ textarea.input {
 
 .mid {
   display: grid;
-  grid-template-rows: 52px minmax(0, 1fr);
+  grid-template-rows: 60px minmax(0, 1fr);
   min-height: 0;
 }
 .top {
@@ -615,16 +621,21 @@ textarea.input {
 .crumb em {
   font-style: normal;
   margin: 0 7px;
-  color: #9a9aa2;
+  color: #9b978f;
 }
 .crumb b {
   color: var(--ink);
+}
+/* The name of a page, where nothing stands before it. */
+.crumb > b:first-child {
+  font: 400 25px/32px var(--se);
+  letter-spacing: -0.014em;
 }
 .crumb a + b::before {
   content: "/" / "";
   margin: 0 7px;
   font-weight: 400;
-  color: #9a9aa2;
+  color: #9b978f;
 }
 .saved {
   font-size: 12.5px;
@@ -941,16 +952,16 @@ textarea.input {
   scrollbar-width: none;
 }
 .cl-top nav a {
-  padding: 6px 11px;
-  border-radius: 8px;
+  padding: 7px 14px;
+  border-radius: 99px;
   font-weight: 500;
   color: var(--t2);
   text-decoration: none;
   white-space: nowrap;
 }
 .cl-top nav a[aria-current="page"] {
-  background: var(--w2);
-  color: var(--ink);
+  background: var(--ink);
+  color: #fff;
 }
 .cl-top .me {
   width: auto;
@@ -1067,8 +1078,8 @@ textarea.input {
     padding: 32px 18px 80px;
   }
   .h1.big {
-    font-size: 28px;
-    line-height: 34px;
+    font-size: 40px;
+    line-height: 42px;
   }
   /* A finger needs more than a mouse. */
   .btn,
@@ -1420,8 +1431,8 @@ textarea.input {
   margin-top: 40px;
 }
 .fm section > h2 {
-  font-size: 20px;
-  line-height: 26px;
+  font-size: 26px;
+  line-height: 30px;
 }
 .fm .field > span {
   font-size: 14px;
@@ -1492,8 +1503,9 @@ textarea.input {
   padding: 2px 4px 4px 2px;
 }
 .ld-next > h2 {
-  font-size: 22px;
+  font-size: 26px;
   margin-bottom: 18px;
+  line-height: 30px;
 }
 .ld-next li {
   position: relative;
@@ -1979,10 +1991,8 @@ fieldset.bare > legend.h2 {
   flex-direction: column;
 }
 .to-n dd {
+  font: 400 44px/46px var(--se);
   margin: 0;
-  font-size: 30px;
-  line-height: 36px;
-  font-weight: 600;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
@@ -2336,10 +2346,8 @@ fieldset.bare > legend.h2 {
   gap: 2px;
 }
 .cl-shoot .day {
-  font-size: 20px;
-  line-height: 28px;
-  font-weight: 600;
-  letter-spacing: -0.014em;
+  font: 400 26px/32px var(--se);
+  letter-spacing: -0.016em;
 }
 .cl-shoot h3 {
   margin-top: 14px;
@@ -2716,10 +2724,8 @@ video.pl-f {
   border-top: 1px solid var(--ln);
 }
 .cl-help-n b {
-  font-size: 20px;
-  line-height: 26px;
-  font-weight: 600;
-  letter-spacing: -0.014em;
+  font: 400 26px/30px var(--se);
+  letter-spacing: -0.016em;
 }
 /* ---------- a version: two hooks, pictures, two side by side ---------- */
 .look-at,
@@ -4326,15 +4332,15 @@ video.pl-f {
 }
 .cl-tabs a {
   flex: none;
-  padding: 6px 12px;
+  padding: 7px 14px;
   border-radius: 99px;
   font-weight: 500;
   text-decoration: none;
   color: var(--t2);
 }
 .cl-tabs a.active {
-  background: var(--w1);
-  color: var(--ink);
+  background: var(--ink);
+  color: #fff;
 }
 .cl-who {
   display: grid;
