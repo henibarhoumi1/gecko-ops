@@ -64,6 +64,7 @@ const offline: Plugin = {
     const list = [
       ...[...files].sort().map((f) => `/${f}`),
       "/fonts/instrument-sans.woff2",
+      "/fonts/instrument-serif.woff2",
       "/fonts/cairo-arabic.woff2",
     ];
     const source = readFileSync(new URL("./src/next/offline/sw.js", import.meta.url), "utf8");
