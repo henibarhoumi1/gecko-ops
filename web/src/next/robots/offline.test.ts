@@ -61,7 +61,7 @@ function browser(
     /** What the page gets, or nothing when the file leaves the request alone. */
     get: (at: string, more: { mode?: string; method?: string; range?: boolean } = {}) => {
       let answer: Promise<Response> | undefined;
-      const headers = new Headers(more.range ? { range: "bytes=0-" } : {});
+      const headers = { has: (x: string) => x === "range" && !!more.range };
       const request = {
         ...{ url: new URL(at, HOST).href, method: more.method ?? "GET", headers },
         mode: more.mode ?? "cors",
@@ -112,7 +112,7 @@ it("leaves the server, other sites, videos in pieces and everything sent alone",
     ["/assets/a.js", { method: "POST" }],
     ["/assets/film.mp4", { range: true }],
   ] as const)
-    expect(b.get(at, more)).toBeUndefined();
+    expect(b.get(at, more), at).toBeUndefined();
 });
 
 it("half a download is no download, and a new version clears only its own shelf", async () => {

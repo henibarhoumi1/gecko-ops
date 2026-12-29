@@ -79,7 +79,7 @@ describe.each(LANGS)("a shoot of three brands, in %s", (lang) => {
       let win = await v.window(t.new);
       await v.press(t.save, win);
       await v.sees(t.needsDay);
-      await v.hand.type(within(win).getByLabelText(t.day), plus(here(), 1));
+      await v.hand.type(within(win).getByLabelText(new RegExp(`^${t.day}`)), plus(here(), 1));
       await v.hand.type(within(win).getByLabelText(t.from), "09:00");
       await v.hand.type(within(win).getByLabelText(t.until), "18:00");
       await v.hand.type(within(win).getByLabelText(t.place), "Studio in La Marsa");
@@ -111,7 +111,7 @@ describe.each(LANGS)("a shoot of three brands, in %s", (lang) => {
       await v.hand.type(within(win).getByLabelText(t.field.label), "Studio");
       await v.press(t.save, win);
       await v.sees(t.field.amountBad);
-      await v.hand.type(within(win).getByLabelText(t.field.amount), "590");
+      await v.hand.type(within(win).getByLabelText(new RegExp(`^${t.field.amount}`)), "590");
       await v.press(t.save, win);
       expect((await screen.findAllByText("590 DT")).length).toBe(2);
       await v.press(t.crewMake);
