@@ -32,7 +32,10 @@ export function BrandPage() {
   const [picked, setPicked] = useState("");
   const now = PARTS.find((p) => p === part) ?? "overview";
   const rooms = useRef<HTMLElement>(null);
-  useTitle(now === "overview" ? (list?.name ?? w.title) : s.part[now], list?.name);
+  useTitle(
+    now === "overview" ? (list?.name ?? w.title) : s.part[now],
+    now === "overview" ? undefined : list?.name,
+  );
   // The newest project is the one people work on.
   const months = [...(list?.months ?? [])].sort((a, b) => b.at.localeCompare(a.at));
   const at = months.find((m) => m.id === picked)?.id ?? months[0]?.id;

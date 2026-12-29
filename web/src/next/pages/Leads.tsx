@@ -250,7 +250,14 @@ export function Leads() {
               </Button>
             )}
             {here ? (
-              <LeadPage key={here} id={here} today={value.today} onNext={next} moved={again} />
+              <LeadPage
+                key={here}
+                id={here}
+                today={value.today}
+                onNext={next}
+                onHold={() => picked || narrow || open(here)}
+                moved={again}
+              />
             ) : (
               tab === "today" && <Stateful title={l.doneTitle}>{l.done}</Stateful>
             )}

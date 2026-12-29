@@ -44,6 +44,7 @@ const SAME = [
   "shelf.may.gecko",
   "paper.all",
   "results.sheet.reels",
+  "set.roles.4.0",
   "brands.title",
   "space.menu",
   "space.part.production",

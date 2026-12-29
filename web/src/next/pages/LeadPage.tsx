@@ -18,11 +18,14 @@ export function LeadPage({
   id,
   today,
   onNext,
+  onHold,
   moved,
 }: {
   id: string;
   today: string;
   onNext: () => void;
+  /** Somebody works on this lead: it stays, even when the list of today lets go of it. */
+  onHold: () => void;
   moved: () => void;
 }) {
   const { store } = useApp();
@@ -41,6 +44,10 @@ export function LeadPage({
       <Waiting />
     );
 
+  const propose = () => {
+    onHold();
+    setWin("offer");
+  };
   /** Pressed, and once the server has it, the lead moves on. */
   const did = async (what: How | "sent", more: Record<string, unknown> = {}) => {
     setBad("");
@@ -87,7 +94,7 @@ export function LeadPage({
               .join(", ")}
           </p>
         </div>
-        <Button look="quiet" onClick={() => setWin("edit")}>
+        <Button look="quiet" onClick={() => (onHold(), setWin("edit"))}>
           {l.edit}
         </Button>
       </header>
@@ -118,7 +125,7 @@ export function LeadPage({
 
       <section aria-label={l.what} className="lp-what">
         {!talks && lead.stage !== "won" && lead.stage !== "lost" && (
-          <Button look="main" onClick={() => setWin("offer")}>
+          <Button look="main" onClick={propose}>
             {l.propose}
           </Button>
         )}
@@ -139,7 +146,7 @@ export function LeadPage({
             </Button>
           ))}
         {talks && (
-          <Button look="quiet" onClick={() => setWin("offer")}>
+          <Button look="quiet" onClick={propose}>
             {l.propose}
           </Button>
         )}

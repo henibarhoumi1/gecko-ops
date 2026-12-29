@@ -230,6 +230,13 @@ a {
 }
 @media (hover: hover) {
   .btn:hover:not(:disabled) {
+    background: var(--w2);
+  }
+  .sp-next li:has(a):hover,
+  .sp-steps a:hover {
+    background: var(--lil);
+  }
+  .sp-rooms a:not([aria-current="page"]):hover {
     background: var(--w1);
   }
   .btn.main:hover:not(:disabled) {
@@ -2003,6 +2010,12 @@ fieldset.bare > legend.h2 {
 }
 .to-two .h2 {
   margin: 30px 0 8px;
+}
+.to-two .side-h {
+  margin: 30px 0 8px;
+}
+.to-two .side-h .h2 {
+  margin: 0;
 }
 .to-list a,
 .to-list button {
@@ -4175,6 +4188,17 @@ video.pl-f {
   border-radius: 99px;
   background: var(--w2);
   font-weight: 500;
+}
+.sp-next a {
+  text-decoration: none;
+}
+.h2 a {
+  text-decoration: none;
+}
+.h2 a::after {
+  content: "→" / "";
+  margin-inline-start: 7px;
+  font: 400 15px/1 var(--sf);
 }
 .sp-next li:first-child:not(:has(a))::before {
   content: "";
