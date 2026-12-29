@@ -106,7 +106,7 @@ begin
     return coalesce(me.side = 'gecko' and i.kind = 'task' and (case when i.data = '{}' then true else i.data->>'who' = me.id::text end) and (not d ? 'who' or d->>'who' = me.id::text) and (i.data ? 'who' or d ? 'who'), false);
   end if;
   if i.kind = 'doc' then
-    if i.data ? 'number' and (p_what = 'item_drop' or exists (select 1 from jsonb_object_keys(d) k where k not in ('kind', 'state', 'paid', 'note', 'costs'))) then raise exception 'not_now'; end if;
+    if i.data ? 'number' and (p_what = 'item_drop' or exists (select 1 from jsonb_object_keys(d) k where k not in ('kind', 'state', 'paid', 'note', 'costs', 'money', 'month', 'brand'))) then raise exception 'not_now'; end if;
     if not i.data ? 'number' and (d ? 'number' or d ? 'state' or d ? 'paid') then raise exception 'bad_call'; end if;
   end if;
   return true;

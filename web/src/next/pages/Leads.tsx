@@ -109,7 +109,7 @@ export function Leads() {
   };
   return (
     <div className="mid">
-      <header className="top">
+      <header className="top wr-top">
         <span className="crumb">
           <b>{l.title}</b>
         </span>

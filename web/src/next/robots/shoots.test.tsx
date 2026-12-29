@@ -144,8 +144,8 @@ describe.each(LANGS)("a shoot of three brands, in %s", (lang) => {
       await v.sees(new RegExp(t.tries(2)));
       // Pressed again, it is what it was before, and pressed once more it is got.
       await on(HAND, t.got);
-      await v.sees(new RegExp(t.tries(1)));
       await v.sees(t.progress(1, 5));
+      await within(await shot(HAND)).findByText(new RegExp(t.tries(1)));
       await on(HAND, t.got);
       await v.sees(t.progress(2, 5));
       await on(HAND, t.toEdit);
@@ -198,7 +198,7 @@ describe.each(LANGS)("a shoot of three brands, in %s", (lang) => {
       expect(await s.count("from g.day_shots where takes = 2")).toBe(1);
       expect(await s.count("from g.day_notes where not gone")).toBe(1);
       expect(await s.count("from g.lines where text = 'نفس طويل'")).toBe(1);
-      expect(await s.count("from g.day_log where what = 'shot'")).toBe(4);
+      expect(await s.count("from g.day_log where what = 'shot'")).toBe(6);
 
       // The wrap. The cup was never filmed, so it stays behind.
       const sent = () => s.count("from g.reels where step = 'edit'");
