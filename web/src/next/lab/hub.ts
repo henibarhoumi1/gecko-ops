@@ -4,7 +4,8 @@ import { SHELF } from "./files";
 import { LabServer } from "./server";
 
 // The number follows the migrations: a studio kept from an older version of the database is left behind.
-const NAME = "gecko-next-try-29";
+const NAME = "gecko-next-try-30";
+const WHOLE = `${NAME}-whole`;
 
 type Ask = { id: string; what: "call" | "openLink" | "hears"; args: unknown[] };
 type Answer = { id: string; ok?: unknown; no?: { name: string; message: string } };
@@ -46,8 +47,11 @@ export async function joinHub(ready: (server: LabServer) => Promise<void>): Prom
   };
 
   void navigator.locks.request(NAME, async () => {
+    // A tab closed while the studio was still being filled leaves half a studio: it is made again from nothing.
+    if (!localStorage.getItem(WHOLE)) await startAgain();
     const own = await LabServer.open(`idb://${NAME}`);
     await ready(own);
+    localStorage.setItem(WHOLE, "1");
     // What one tab hears, every tab hears.
     own.hearAll((topic, n) => {
       hear({ topic, n });
@@ -84,6 +88,7 @@ export async function joinHub(ready: (server: LabServer) => Promise<void>): Prom
 /** Throws the made-up studio away. Only ever this one database, by its own name. */
 export function startAgain(): Promise<void> {
   void globalThis.caches?.delete(SHELF);
+  localStorage.removeItem(WHOLE);
   return new Promise((done) => {
     const gone = indexedDB.deleteDatabase(`/pglite/${NAME}`);
     gone.onsuccess = gone.onerror = gone.onblocked = () => done();
