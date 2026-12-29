@@ -355,10 +355,10 @@ export function ThingWindow({
           {thing && (
             <Button
               look="quiet"
-              onClick={() => (
-                dropThing(store, thing, text((thing as unknown as Values)[name])),
-                onClose()
-              )}
+              onClick={() => {
+                dropThing(store, thing, text((thing as unknown as Values)[name]));
+                onClose();
+              }}
             >
               {w.setAside}
             </Button>

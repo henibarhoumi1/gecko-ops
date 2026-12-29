@@ -7,6 +7,7 @@ import { App } from "../pages/App";
 import { labDevice, type Device } from "./device";
 import { joinHub, startAgain } from "./hub";
 import { PEOPLE, doing, emptyMonth, fullMonth, newStudio, oldCampaign } from "./people";
+import { studioLife } from "./life";
 import "./tryIt.css";
 
 const WHO = "gecko-next-try-who";
@@ -15,6 +16,7 @@ const WAY = "gecko-next-try-way";
 const WHOS = [
   [PEOPLE.founder, "Heni, founder"],
   [PEOPLE.client, "Yasmine, client"],
+  [PEOPLE.producer, "Nadia, producer"],
   [PEOPLE.editor, "Sami, editor"],
   ["", "Nobody"],
 ] as const;
@@ -28,7 +30,9 @@ export async function tryIt(root: Root, leave: () => void): Promise<Store> {
     await oldCampaign(server);
     if (localStorage.getItem(WAY) === "first") return;
     const at = await emptyMonth(server);
-    await fullMonth(server, await doing(server).month(at.brand, "2027-02"));
+    const month = await doing(server).month(at.brand, "2027-02");
+    await fullMonth(server, month);
+    await studioLife(server, { brand: at.brand, month });
   });
   const device = labDevice(host, {
     user: sessionStorage.getItem(WHO) ?? PEOPLE.founder,
@@ -38,7 +42,7 @@ export async function tryIt(root: Root, leave: () => void): Promise<Store> {
   root.render(
     <>
       <App store={store} />
-      {!codeIn(location.pathname) && !crewIn(location.pathname) && (
+      {!codeIn(location.pathname) && !crewIn(location.pathname) && window.top === window && (
         <Bar device={device} leave={leave} />
       )}
     </>,
@@ -49,6 +53,7 @@ export async function tryIt(root: Root, leave: () => void): Promise<Store> {
 function Bar({ device, leave }: { device: Device; leave: () => void }) {
   const [who, setWho] = useState(sessionStorage.getItem(WHO) ?? PEOPLE.founder);
   const [signal, setSignal] = useState(true);
+  const [small, setSmall] = useState(false);
   device.wire.onWho((id) => setWho(id ?? ""));
   const again = async (way: "full" | "first") => {
     localStorage.setItem(WAY, way);
@@ -87,6 +92,11 @@ function Bar({ device, leave }: { device: Device; leave: () => void }) {
         />
         Signal
       </label>
+      <label>
+        <input type="checkbox" checked={small} onChange={(e) => setSmall(e.target.checked)} />
+        On a phone
+      </label>
+      {small && <iframe className="try-phone" title="On a phone" src={location.pathname} />}
       <a href="/next/" target="_blank" rel="opener">
         Second window
       </a>

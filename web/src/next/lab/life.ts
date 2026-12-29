@@ -1,0 +1,125 @@
+// The rest of a made-up studio, for the try-it mode: enough on every page to see how it stands. Long names and Arabic on purpose.
+import { here, plus } from "../day/day";
+import { PEOPLE, doing } from "./people";
+import type { LabServer } from "./server";
+
+const F = PEOPLE.founder;
+const id = () => crypto.randomUUID();
+/** A drawing in place of a photo: nobody real is in here. */
+const face = (ground: string, letter: string) => {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 96;
+  const at = canvas.getContext("2d")!;
+  at.fillStyle = ground;
+  at.fillRect(0, 0, 96, 96);
+  at.fillStyle = "#0b0b0c";
+  at.font = "600 44px sans-serif";
+  at.textAlign = "center";
+  at.fillText(letter, 48, 64);
+  return canvas.toDataURL("image/jpeg", 0.8);
+};
+
+export async function studioLife(s: LabServer, at: { brand: string; month: string }) {
+  const d = doing(s);
+  const item = async (kind: string, data: object) => {
+    const x = id();
+    await d.press(F, "item", x, { kind, ...data });
+    return x;
+  };
+  // Two more brands, with something to film each.
+  const sable = await d.brand("Atelier Sable, céramique et art de la table", "2027-01");
+  const zitoun = await d.brand("مقهى الزيتونة", "2027-01");
+  const film = await d.reel(
+    at.month,
+    [
+      ["title", "The jar, opened slowly"],
+      ["hook", "Nobody opens it like this."],
+      ["see", "The jar on the table, morning light from the left"],
+      ["say", "On l’ouvre une fois par jour, jamais plus."],
+      ["see", "Two fingers take a little cream"],
+      ["say", "نحطّوها بشوية، من غير ما نفركوا"],
+      ["screen", "Une fois par jour"],
+    ],
+    "reel",
+    "k",
+  );
+  const bowl = await d.reel(sable.month, [
+    ["title", "The bowl that nobody bought, and why everybody asks for it now"],
+    ["see", "Hands on wet clay"],
+    ["say", "Regardez le bord."],
+    ["see", "The crooked cup on the shelf, alone"],
+    ["say", "Il est de travers. C’est pour ça qu’on l’aime."],
+  ]);
+  const cup = await d.reel(zitoun.month, [
+    ["title", "أوّل قهوة"],
+    ["see", "Steam over the first cup, the street still empty"],
+    ["say", "القهوة الأولى ديما للشارع."],
+  ]);
+  // The book.
+  const lina = await item("person", {
+    ...{ name: "Lina, the voice of the morning", role: "Actress and voice", phone: "+000 111" },
+    ...{ price: 250, per: "day", rating: 5, city: "La Marsa", tags: ["calm", "French"] },
+    ...{ note: "Better before noon.", photo: face("#e9d8c9", "L") },
+  });
+  const karim = await item("person", {
+    ...{ name: "كريم", role: "Camera", phone: "+000 222", price: 180, per: "half", rating: 4 },
+    ...{ busy: [{ from: plus(here(), 2), to: plus(here(), 3), why: "Another shoot" }] },
+  });
+  await item("person", { name: "Sami", role: "Editor", price: 90, per: "item" });
+  const studio = await item("place", {
+    ...{
+      name: "Studio Bleu",
+      role: "Studio, white walls",
+      address: "Behind the old port, blue door",
+    },
+    ...{ city: "La Goulette", price: 300, per: "half", rating: 4, light: "Sun until eleven" },
+    photo: face("#d5e0ea", "S"),
+  });
+  await item("gear", {
+    name: "Macro lens",
+    role: "Lens",
+    from: "Rental house",
+    price: 45,
+    per: "day",
+  });
+  await item("gear", { name: "Two LED panels", role: "Light", count: 2 });
+  await item("ask", {
+    who: lina,
+    month: at.month,
+    words: "She would be the voice of the morning reel.",
+  });
+  await item("ask", {
+    who: studio,
+    month: at.month,
+    words: "White walls, and the sun comes in from the left.",
+  });
+
+  // A shoot of three brands, in five days.
+  const day = id();
+  await d.press(F, "day", day, {
+    ...{ title: "One morning, three brands", day: plus(here(), 5), at: "08:30", until: "14:00" },
+    ...{ place: "Studio Bleu", address: "Behind the old port, blue door" },
+    note: "Park on the quay.\nCoffee is on us, breakfast at eight.",
+  });
+  await d.press(F, "day_reels", day, { reels: [film, bowl, cup] });
+  for (const t of [
+    { kind: "who", name: "Lina, the voice of the morning", role: "Voice", at: "09:30", book: lina },
+    { kind: "who", name: "كريم", role: "Camera", phone: "+000 222", show: true, book: karim },
+    { kind: "slot", at: "08:30", text: "Light and tests" },
+    { kind: "slot", at: "09:00", brand: at.brand },
+    { kind: "slot", at: "10:30", brand: sable.brand },
+    { kind: "slot", at: "12:00", brand: zitoun.brand, text: "The cups come hot" },
+    { kind: "gear", text: "Macro lens", ok: true },
+    { kind: "gear", text: "Two LED panels" },
+    { kind: "bring", text: "Eleven old jars, empty", brand: at.brand },
+    { kind: "bring", text: "كيسان القهوة", brand: zitoun.brand },
+    { kind: "shot", what: "broll", text: "The street from the window", nice: true },
+    { kind: "shot", what: "photo", text: "The jar alone, for the cover", brand: at.brand },
+    { kind: "cost", label: "Studio Bleu", amount: 300 },
+    { kind: "cost", label: "كريم", amount: 180 },
+    { kind: "cost", label: "Cups", amount: 35.5, brand: zitoun.brand },
+  ].map((t, pos) => ({ ...t, pos })))
+    await d.press(F, "day_thing", day, { id: id(), ...t });
+  await d.press(F, "day_link", day, { code: "tryitcrewlink23456789abc" });
+  return { sable, zitoun, day, lina };
+}

@@ -22,7 +22,7 @@ revoke all on table g.things, g.thing_log from public, authenticated, anon;
 
 -- ---------- what may stand in a thing ----------
 -- t120: words, up to so many letters. n: a number. i: a whole one. b: yes or nothing. d: a day. h: an hour. u: an id. us: ids. ts: a list of
--- words. link: https. photo: a small picture. days: from, to, why. one:a|b: one of these. A ! at the end: it has to be there.
+-- words. link: https. photo: a small picture. days: from, to, why. lines: what a paper lists. costs: a name and an amount. one:a|b: one of these. A ! at the end: it has to be there.
 create function g.thing_spec(p_kind text) returns jsonb language sql immutable set search_path = '' as $$
   select case p_kind
     when 'person' then '{"name": "t120!", "role": "t120", "phone": "t60", "email": "t160", "ig": "t160", "link": "link", "city": "t80", "price": "n", "per": "one:hour|half|day|shoot|week|item", "rating": "i5", "tags": "ts", "note": "t4000", "photo": "photo", "photos": "us", "busy": "days"}'
@@ -52,12 +52,22 @@ begin
     elsif t = 'link' then if length(s) > 1000 or s !~ '^https://[^\s"<>]+$' then raise exception 'bad_call'; end if; v := to_jsonb(s);
     elsif t = 'photo' then if length(s) > 60000 or s !~ '^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$' then raise exception 'bad_call'; end if; v := to_jsonb(s);
     elsif t like 'one:%' then if not s = any (string_to_array(substr(t, 5), '|')) then raise exception 'bad_call'; end if; v := to_jsonb(s);
-    elsif t in ('us', 'ts', 'days') then
+    elsif t in ('us', 'ts', 'days', 'lines', 'costs') then
       if jsonb_typeof(v) <> 'array' or jsonb_array_length(v) > 100 then raise exception 'bad_call'; end if;
       list := '[]';
       for e in select z from jsonb_array_elements(v) z loop
         if t = 'us' then list := list || to_jsonb((e#>>'{}')::uuid);
         elsif t = 'ts' then y := trim(e#>>'{}'); if length(y) > 500 then raise exception 'bad_call'; end if; if y <> '' then list := list || to_jsonb(y); end if;
+        elsif t in ('lines', 'costs') then
+          y := trim(coalesce(e->>'label', '')); if y = '' and coalesce(e->>'amount', e->>'unit', '') = '' then continue; end if;
+          if y = '' then raise exception 'needs_words'; end if;
+          if length(y) > 200 or length(coalesce(e->>'detail', '')) > 600 then raise exception 'bad_call'; end if;
+          n := round(coalesce(nullif(e->>(case t when 'lines' then 'unit' else 'amount' end), ''), '0')::numeric, 3); if abs(n) > 100000000 then raise exception 'bad_call'; end if;
+          if t = 'costs' then list := list || jsonb_build_object('label', y, 'amount', n);
+          else
+            if coalesce((e->>'qty')::numeric, 1) not between 0 and 100000 then raise exception 'bad_call'; end if;
+            list := list || jsonb_strip_nulls(jsonb_build_object('label', y, 'detail', nullif(trim(coalesce(e->>'detail', '')), ''), 'qty', round(coalesce((e->>'qty')::numeric, 1), 3), 'unit', n));
+          end if;
         else
           if e->>'from' is null or (e->>'from')::date > coalesce(e->>'to', e->>'from')::date or length(coalesce(e->>'why', '')) > 200 then raise exception 'bad_call'; end if;
           list := list || jsonb_strip_nulls(jsonb_build_object('from', (e->>'from')::date, 'to', coalesce(e->>'to', e->>'from')::date, 'why', nullif(trim(coalesce(e->>'why', '')), '')));
