@@ -4494,8 +4494,8 @@ span[dir="auto"] {
   .top {
     flex-wrap: wrap;
     min-height: 52px;
-    row-gap: 0;
-    padding-block: 5px;
+    row-gap: 6px;
+    padding-block: 6px;
   }
   .top > .crumb {
     max-width: 100%;
