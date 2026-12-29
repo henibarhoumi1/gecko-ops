@@ -4,6 +4,7 @@
 /** The doors a browser can reach in the database: next_* with a login, lead_* with the code of a proposal, form_* with the key of its yes too. */
 export type Door =
   | "next_home"
+  | "next_as"
   | "next_month"
   | "next_press"
   | "next_type"
@@ -74,6 +75,7 @@ const KNOWN = new Set([
   "sign_in",
   "not_found",
   "not_you",
+  "only_looking",
   "not_now",
   "needs_words",
   "needs_content",

@@ -18,9 +18,10 @@ export function TellCard({
   brand: string;
   onOpen: () => void;
 }) {
+  const { store } = useApp();
   const f = useWords().form;
   const all = asked(asks.kind).length;
-  const n = answered(unsent(asks.month) ?? asks.form, asks.kind);
+  const n = answered((!store.looking && unsent(asks.month)) || asks.form, asks.kind);
   const done = !!asks.form_done;
   return (
     <section className="cl-tell">
@@ -72,19 +73,21 @@ export function TellUs({ month, kind, onBack }: { month: Month; kind: Kind; onBa
         {f.tellBack}
       </Button>
       {start ? (
-        <Form
-          code={id}
-          save={save}
-          kind={kind}
-          title={f.tell(month.brand.name)}
-          lead={f.tellLead[kind]}
-          start={start.form}
-          done={start.done}
-          onDone={() => {
-            setStart((x) => x && { ...x, done: true });
-            void store.refresh();
-          }}
-        />
+        <fieldset className="fm-all" disabled={store.looking}>
+          <Form
+            code={id}
+            save={save}
+            kind={kind}
+            title={f.tell(month.brand.name)}
+            lead={f.tellLead[kind]}
+            start={start.form}
+            done={start.done}
+            onDone={() => {
+              setStart((x) => x && { ...x, done: true });
+              void store.refresh();
+            }}
+          />
+        </fieldset>
       ) : bad ? (
         <>
           <Bad>{bad}</Bad>

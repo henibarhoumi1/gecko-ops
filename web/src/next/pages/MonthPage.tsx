@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { TextSelection } from "prosemirror-state";
+import { lookPath } from "../data/look";
 import type { Node } from "prosemirror-model";
 import type { EditorView } from "prosemirror-view";
 import type { LogLine, Month, Person, Reel } from "../data/types";
@@ -321,7 +322,12 @@ function People({ month, people }: { month: Month; people: Person[] }) {
       {people.length === 0 && <p className="mt">{w.month.nobody}</p>}
       <ul className="list">
         {people.map((p) => (
-          <PersonRow key={p.id} person={p} onLink={(still) => setWin({ person: p, still })} />
+          <PersonRow
+            key={p.id}
+            month={month.id}
+            person={p}
+            onLink={(still) => setWin({ person: p, still })}
+          />
         ))}
       </ul>
       {win && (
@@ -337,7 +343,15 @@ function People({ month, people }: { month: Month; people: Person[] }) {
 }
 
 /** What stands under a client's name about their link. */
-function PersonRow({ person: p, onLink }: { person: Person; onLink: (still: boolean) => void }) {
+function PersonRow({
+  month,
+  person: p,
+  onLink,
+}: {
+  month: string;
+  person: Person;
+  onLink: (still: boolean) => void;
+}) {
   const { state } = useApp();
   const w = useWords();
   const lang = useLang();
@@ -367,6 +381,17 @@ function PersonRow({ person: p, onLink }: { person: Person; onLink: (still: bool
       <Button aria-label={w.person.newLinkFor(p.name)} onClick={(e) => onLink(e.detail === 0)}>
         {w.person.newLink}
       </Button>
+      {p.link?.until !== undefined || p.in ? (
+        <a
+          className="pe-see"
+          href={lookPath(p.id, month)}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={w.look.openFor(p.name)}
+        >
+          {w.look.open}
+        </a>
+      ) : null}
     </li>
   );
 }

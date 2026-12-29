@@ -762,6 +762,45 @@ textarea.input {
   height: 28px;
   font-size: 13px;
 }
+.pe-see {
+  grid-column: 1 / -1;
+  justify-self: start;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* ---------- looking at a client's screens ---------- */
+.look {
+  position: sticky;
+  z-index: 30;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 16px;
+  background: var(--lil);
+  font-size: 13px;
+  line-height: 18px;
+}
+.look .btn {
+  flex: none;
+  height: 28px;
+  font-size: 13px;
+}
+.look ~ .cl .cl-top {
+  position: static;
+}
+.fm-all {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.fm-all:disabled :disabled,
+.fm-all:disabled .btn {
+  opacity: 1;
+}
 .ev {
   padding: 6px 0;
   overflow-wrap: anywhere;
