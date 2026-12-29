@@ -85,7 +85,7 @@ export const formEn = {
     quiet: "The calmest hours to film",
     collab: "Each reel as a shared post, on your account and ours",
     stories: "Stories on the day of the shoot",
-    orders: "The WhatsApp number people order on",
+    orders: "Where people order",
   },
   hint: {
     oneline: "We make this, for these people, because",
@@ -101,13 +101,13 @@ export const formEn = {
     ideas: "A scene, a joke, one line. Rough is fine.",
     love: "Paste the links, and what you like in each",
     address: "Street, city, and where to park",
-    dates: "Opening hours, quiet moments, days you're away",
+    dates: "Your hours, quiet moments, days you're away",
     decides: "One name, and their number",
     files: "Google Drive, Dropbox or WeTransfer. Or send them on WhatsApp.",
     baker: "A first name, and what they do",
     baking: "When the dough is made, when the oven goes on, what comes out and when",
-    quiet: "Before you open, between two rushes, a slow day",
-    orders: "For the reels that ask people to write",
+    quiet: "Between two batches, or a day with fewer orders",
+    orders: "The delivery apps you're on, or a number",
   } as Record<string, string>,
   pick: {
     feel: {
@@ -237,7 +237,7 @@ export const formFr: typeof formEn = {
     quiet: "Les heures les plus calmes pour filmer",
     collab: "Chaque reel en publication partagée, sur votre compte et le nôtre",
     stories: "Des stories le jour du tournage",
-    orders: "Le numéro WhatsApp où l’on commande",
+    orders: "Où l’on commande",
   },
   hint: {
     oneline: "Nous faisons ceci, pour ces gens, parce que",
@@ -258,8 +258,8 @@ export const formFr: typeof formEn = {
     files: "Google Drive, Dropbox ou WeTransfer. Ou envoyez-les sur WhatsApp.",
     baker: "Un prénom, et son rôle",
     baking: "Quand on fait la pâte, quand le four s’allume, ce qui sort et à quelle heure",
-    quiet: "Avant l’ouverture, entre deux rushs, un jour calme",
-    orders: "Pour les reels qui invitent à écrire",
+    quiet: "Entre deux fournées, ou un jour avec moins de commandes",
+    orders: "Les applis de livraison où vous êtes, ou un numéro",
   },
   pick: {
     feel: {
