@@ -37,6 +37,8 @@ interface Options {
   shelf?: (person: string) => Promise<Shelf>;
   pause?: (ms: number, wake: AbortSignal) => Promise<void>;
   page?: () => string;
+  /** Gecko looks at a client's screens (data/look.ts). Nothing pressed here goes anywhere. */
+  looking?: boolean;
 }
 
 /**
@@ -69,6 +71,10 @@ export class Store {
     readonly wire: Wire,
     private o: Options = {},
   ) {}
+
+  get looking(): boolean {
+    return !!this.o.looking;
+  }
 
   // ---------- for the screens ----------
   subscribe = (tell: () => void) => {
@@ -169,6 +175,7 @@ export class Store {
   }
   /** Signs out on this device. What was seen is forgotten, what still waits is kept for the next time. */
   async leave(): Promise<void> {
+    if (this.looking) return this.#tell({ kind: "refused", what: "only_looking" });
     await this.forget();
     await this.wire.leave();
   }
@@ -316,6 +323,12 @@ export class Store {
     void this.#add("next_type", { p_id: id, p_ops: ops }, id).catch(() => {});
   }
   #add(door: Parcel["door"], args: Parcel["args"], id: string): Promise<unknown> {
+    if (this.looking && door !== "next_problem") {
+      this.#tell({ kind: "refused", what: "only_looking" });
+      const no = Promise.reject(new Refused("only_looking"));
+      no.catch(() => {}); // said already, for whoever doesn't wait for the answer
+      return no;
+    }
     if (!this.#outbox) return Promise.reject(new Refused("sign_in"));
     if (door !== "next_problem")
       this.#trail = [
@@ -340,6 +353,7 @@ export class Store {
     void this.refresh();
   }
   say(what: string, name?: string, undo?: () => void) {
+    if (this.looking) return; // nothing was done
     this.#tell({ kind: "done", what, name, undo });
   }
   async begin(name: string): Promise<void> {

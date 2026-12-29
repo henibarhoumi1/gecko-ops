@@ -14,6 +14,7 @@ import post from "../../../../supabase/migrations/202612260010_next_post.sql?raw
 import form from "../../../../supabase/migrations/202612260011_next_form.sql?raw";
 import brandForm from "../../../../supabase/migrations/202612260012_next_brand_form.sql?raw";
 import shelf from "../../../../supabase/migrations/202612260013_next_shelf.sql?raw";
+import look from "../../../../supabase/migrations/202612260014_next_look.sql?raw";
 import base from "./base.sql?raw";
 import { fingerprint } from "../data/secret";
 import { Refused, reason } from "../data/wire";
@@ -27,6 +28,7 @@ const CAST: Record<string, string> = {
   p_from: "date",
   p_to: "date",
   p_user: "uuid",
+  p_person: "uuid",
   p_data: "jsonb",
   p_args: "jsonb",
   p_ops: "jsonb",
@@ -64,6 +66,7 @@ export class LabServer {
           form,
           brandForm,
           shelf,
+          look,
         ])
           await tx.exec(sql);
       });

@@ -4,6 +4,7 @@ import "./app.css";
 import "./write.css";
 import { Store } from "./data/store";
 import { supabaseWire } from "./data/supabaseWire";
+import { lookedAt } from "./data/look";
 import { codeIn } from "./offer/address";
 import { App } from "./pages/App";
 
@@ -35,8 +36,9 @@ function trying(): boolean {
   const link =
     (location.pathname === "/next/open" || codeIn(location.pathname)) && localStorage.getItem(TRY);
   if (link && !asked) sessionStorage.setItem(`${TRY}-who`, "");
-  if (asked || link) sessionStorage.setItem(TRY, "1");
-  return !!(asked || link);
+  const look = lookedAt(location.pathname) && localStorage.getItem(TRY);
+  if (asked || link || look) sessionStorage.setItem(TRY, "1");
+  return !!(asked || link || look);
 }
 if (__TRY_IT__ && trying()) {
   localStorage.setItem(TRY, "1");

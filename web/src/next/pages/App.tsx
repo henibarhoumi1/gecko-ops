@@ -20,6 +20,8 @@ import { Docs, DocPage } from "./Docs";
 import { Sell } from "./Sell";
 import { Team } from "./Team";
 import { codeIn } from "../offer/address";
+import { lookedAt } from "../data/look";
+import { Look } from "./Look";
 
 // The page to write on is heavy, and a client never needs it. Gecko gets it as soon as the first screen is there.
 const write = () => import("./MonthPage");
@@ -28,8 +30,10 @@ const MonthPage = lazy(() => write().then((m) => ({ default: m.MonthPage })));
 const OfferPage = lazy(() => import("./OfferPage").then((m) => ({ default: m.OfferPage })));
 
 export function App({ store, tryIt }: { store: Store; tryIt?: () => void }) {
-  useEffect(() => store.start(), [store]);
+  const person = lookedAt(location.pathname);
+  useEffect(() => (person ? undefined : store.start()), [store, person]);
   const code = codeIn(location.pathname);
+  if (person) return <Look store={store} person={person} />;
   if (code)
     return (
       <StoreContext.Provider value={store}>
