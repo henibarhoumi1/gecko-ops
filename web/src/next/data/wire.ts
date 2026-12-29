@@ -32,7 +32,6 @@ export type Door =
   | "next_delivery_paid"
   | "next_delivery_file"
   | "next_delivery_emptied"
-  | "lead_delivery"
   | "lead_offer"
   | "lead_seen"
   | "lead_yes"

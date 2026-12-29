@@ -141,16 +141,17 @@ $$;
 revoke all on function g.delivers(), g.delivery_file_row(g.delivery_files), g.delivery(text), g.delivery_room(), g.deliveries(), g.save_delivery(uuid, jsonb), g.delivery_paid(uuid, boolean), g.save_delivery_file(uuid, jsonb),
   g.delivery_emptied(uuid), g.may_deliver(text, boolean) from public, authenticated, anon;
 
-create function public.lead_delivery(p_code text) returns jsonb language sql stable security definer set search_path = '' as $$ select g.delivery(p_code) $$;
+-- Somebody signed out gets no new door: the one that opens a proposal by its code opens a delivery by its own.
+create or replace function public.lead_offer(p_code text, p_hash text default null) returns jsonb language sql stable security definer set search_path = '' as $$
+  select case when exists (select 1 from g.deliveries d where d.code = p_code) then g.delivery(p_code) else g.offer(p_code, p_hash) end $$;
 create function public.next_deliveries() returns jsonb language sql stable security definer set search_path = '' as $$ select g.deliveries() $$;
 create function public.next_delivery_save(p_id uuid, p_data jsonb) returns void language sql security definer set search_path = '' as $$ select g.save_delivery(p_id, p_data) $$;
 create function public.next_delivery_paid(p_id uuid, p_done boolean) returns void language sql security definer set search_path = '' as $$ select g.delivery_paid(p_id, p_done) $$;
 create function public.next_delivery_file(p_id uuid, p_data jsonb) returns void language sql security definer set search_path = '' as $$ select g.save_delivery_file(p_id, p_data) $$;
 create function public.next_delivery_emptied(p_id uuid) returns void language sql security definer set search_path = '' as $$ select g.delivery_emptied(p_id) $$;
 create function public.next_may_deliver(p_name text, p_take boolean default false) returns boolean language sql stable security definer set search_path = '' as $$ select g.may_deliver(p_name, p_take) $$;
-revoke all on function public.lead_delivery(text), public.next_deliveries(), public.next_delivery_save(uuid, jsonb), public.next_delivery_paid(uuid, boolean), public.next_delivery_file(uuid, jsonb), public.next_delivery_emptied(uuid),
+revoke all on function public.next_deliveries(), public.next_delivery_save(uuid, jsonb), public.next_delivery_paid(uuid, boolean), public.next_delivery_file(uuid, jsonb), public.next_delivery_emptied(uuid),
   public.next_may_deliver(text, boolean) from public, anon, authenticated;
-grant execute on function public.lead_delivery(text) to anon, authenticated;
 grant execute on function public.next_deliveries(), public.next_delivery_save(uuid, jsonb), public.next_delivery_paid(uuid, boolean), public.next_delivery_file(uuid, jsonb), public.next_delivery_emptied(uuid),
   public.next_may_deliver(text, boolean) to authenticated;
 

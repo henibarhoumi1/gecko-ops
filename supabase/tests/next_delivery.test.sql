@@ -20,7 +20,7 @@ create function pg_temp.path(n int, what text default 'v.mp4') returns text lang
 create function pg_temp.file(n int, more jsonb default '{}') returns void language sql as $$
   select public.next_delivery_file(pg_temp.id(n), jsonb_build_object('delivery', pg_temp.id(10), 'kind', 'video', 'title', 'Video ' || n, 'file', pg_temp.path(n), 'still', pg_temp.path(n, 'p.jpg'), 'size', 15000000, 'w', 720, 'h', 1280, 'seconds', 24.5, 'pos', n) || more) $$;
 create function pg_temp.mine() returns jsonb language sql as $$ select public.next_deliveries()->'list'->0 $$;
-create function pg_temp.theirs() returns jsonb language sql as $$ select public.lead_delivery('maison-test-abcdefgh23') $$;
+create function pg_temp.theirs() returns jsonb language sql as $$ select public.lead_offer('maison-test-abcdefgh23') $$;
 grant execute on all functions in schema pg_temp to authenticated, anon;
 
 -- ---------- who reaches what ----------
@@ -54,7 +54,7 @@ select extensions.is(jsonb_array_length(pg_temp.mine()->'files'), 5, 'everything
 -- ---------- the client's link, before the money ----------
 set local role anon;
 select pg_temp.as_(null);
-select extensions.throws_ok($$ select public.lead_delivery('maison-test-abcdefgh24') $$, 'P0001', 'not_found', 'one letter off is nothing');
+select extensions.throws_ok($$ select public.lead_offer('maison-test-abcdefgh24') $$, 'P0001', 'not_found', 'one letter off is nothing');
 select extensions.throws_ok($$ select public.next_deliveries() $$, '42501', null, 'and the inside has no door out here');
 select extensions.is((select string_agg(x->>'title', ', ') from jsonb_array_elements(pg_temp.theirs()->'files') x where x->>'kind' = 'video'), 'Video 21, Video 22', 'the videos, in their order');
 select extensions.is((select count(*)::int from jsonb_array_elements(pg_temp.theirs()->'files') x where x->>'kind' = 'invoice'), 1, 'one invoice: the last one');
@@ -83,7 +83,7 @@ select pg_temp.as_('b1');
 select extensions.ok(not public.next_may_deliver(pg_temp.path(21), true), 'what is shown can''t leave the shelf');
 select public.next_delivery_file(pg_temp.id(21), '{"gone": true}');
 select extensions.ok(public.next_may_deliver(pg_temp.path(21), true), 'what was taken off can');
-select extensions.is((select count(*)::int from jsonb_array_elements(public.lead_delivery('maison-test-abcdefgh23')->'files') x where x->>'title' = 'Video 21'), 0, 'and the client no longer sees it');
+select extensions.is((select count(*)::int from jsonb_array_elements(public.lead_offer('maison-test-abcdefgh23')->'files') x where x->>'title' = 'Video 21'), 0, 'and the client no longer sees it');
 select public.next_delivery_file(pg_temp.id(21), '{"gone": false, "title": "The first one"}');
 select extensions.is((select x->>'title' from jsonb_array_elements(pg_temp.theirs()->'files') x limit 1), 'The first one', 'it comes back, under another title');
 select public.next_delivery_file(pg_temp.id(21), '{"gone": true}');

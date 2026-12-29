@@ -34,7 +34,7 @@ create function pg_temp.later() returns void language sql security definer as $$
 grant execute on all functions in schema pg_temp to authenticated, anon;
 
 -- ---------- who reaches what ----------
-select extensions.is((select string_agg(p.proname, ' ' order by p.proname) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname ~ '^(lead|form)_' and has_function_privilege('anon', p.oid, 'execute')), 'form_read form_save lead_delivery lead_offer lead_seen lead_yes', 'somebody signed out has six doors, and each asks for a code');
+select extensions.is((select string_agg(p.proname, ' ' order by p.proname) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname ~ '^(lead|form)_' and has_function_privilege('anon', p.oid, 'execute')), 'form_read form_save lead_offer lead_seen lead_yes', 'somebody signed out has five doors, and each asks for a code');
 select extensions.ok(not has_table_privilege('anon', 'g.offers', 'select') and not has_table_privilege('authenticated', 'g.offers', 'select'), 'and the list of proposals is no door');
 
 -- ---------- making one ----------

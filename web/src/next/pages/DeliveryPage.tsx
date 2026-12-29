@@ -25,7 +25,7 @@ export function DeliveryPage({ code }: { code: string }) {
 
   const look = useCallback(async () => {
     try {
-      const x = await store.wire.call<Final>("lead_delivery", { p_code: code });
+      const x = await store.wire.call<Final>("lead_offer", { p_code: code });
       const at = (path: string) => store.wire.file(path, undefined, "deliveries");
       const files = await Promise.all(
         x.files.map(async (v) => ({
