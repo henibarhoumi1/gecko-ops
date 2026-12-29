@@ -12,6 +12,7 @@ import leads from "../../../../supabase/migrations/202612260008_next_leads.sql?r
 import today from "../../../../supabase/migrations/202612260009_next_today.sql?raw";
 import post from "../../../../supabase/migrations/202612260010_next_post.sql?raw";
 import form from "../../../../supabase/migrations/202612260011_next_form.sql?raw";
+import brandForm from "../../../../supabase/migrations/202612260012_next_brand_form.sql?raw";
 import base from "./base.sql?raw";
 import { fingerprint } from "../data/secret";
 import { Refused, reason } from "../data/wire";
@@ -60,6 +61,7 @@ export class LabServer {
           today,
           post,
           form,
+          brandForm,
         ])
           await tx.exec(sql);
       });

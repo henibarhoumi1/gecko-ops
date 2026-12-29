@@ -89,10 +89,14 @@ export function OfferPage({ code }: { code: string }) {
       else setOffer((had) => (typeof had === "object" ? had : "offline"));
     }
   }, [store, code]);
-  const mine = useCallback(async () => {
-    const secret = keyFor(code);
-    return secret ? await fingerprint(secret) : null;
-  }, [code]);
+  const save = useCallback(
+    async (p_data: Answers, p_done: boolean) => {
+      const secret = keyFor(code);
+      const p_hash = secret ? await fingerprint(secret) : null;
+      return store.wire.call("form_save", { p_code: code, p_hash, p_data, p_done });
+    },
+    [store, code],
+  );
   // A proposal made before links were kept with its pages: they are read out of the document itself.
   const without = typeof offer === "object" && !offer.closed && !offer.pages.some((x) => x.links);
   const [original] = files;
@@ -240,7 +244,7 @@ export function OfferPage({ code }: { code: string }) {
             <div hidden={shows !== "form"}>
               <Form
                 code={code}
-                hash={mine}
+                save={save}
                 start={offer.form ?? {}}
                 done={!!offer.form_done}
                 onDone={() => void look()}

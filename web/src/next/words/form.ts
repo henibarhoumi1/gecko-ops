@@ -1,5 +1,28 @@
 /** The questions after a yes, for the brand, and how Gecko reads the answers. */
 export const formEn = {
+  /** Inside a month that is already open. */
+  tell: (brand: string) => `Tell us about ${brand}`,
+  tellLead: {
+    brand:
+      "Your answers shape the ideas. Skip what you don't know. It saves as you type, so you can stop and come back on this same phone or computer.",
+    kitchen:
+      "The ideas are there. This helps us film them right, in your kitchen and at your hours. Skip what you don't know. It saves as you type, so you can stop and come back on this same phone or computer.",
+  },
+  tellCard: (n: number) => `${n} short questions, none required. It saves as you type.`,
+  tellOn: "Carry on",
+  tellSee: "See your answers",
+  tellBack: "Back to your month",
+  /** Gecko asks. */
+  askTitle: "Questions for them",
+  askNone: "Not asked yet. They'd answer inside their month.",
+  askGo: "Ask them",
+  askWhich: "Which questions",
+  askKind: { brand: "Any brand", kitchen: "A kitchen we film in" },
+  askCount: (n: number) =>
+    `${n} questions, none required. They see them the next time they open their month.`,
+  askSend: "Put them in their month",
+  askWait: "Waiting for their first answer.",
+  askBack: "Take back",
   tab: "About your brand",
   doc: "The proposal",
   title: "Now, tell us about you",
@@ -31,6 +54,9 @@ export const formEn = {
     buyers: "Who buys it",
     reels: "Your reels",
     day: "The shoot",
+    kitchen: "Your kitchen",
+    camera: "On camera",
+    post: "Posting and saying yes",
   },
   ask: {
     oneline: "Your brand, in one sentence",
@@ -54,6 +80,12 @@ export const formEn = {
     dates: "Days that work, and days to avoid",
     decides: "Who says yes to the scripts and videos",
     files: "A link to your logo, fonts and photos",
+    baker: "Who bakes, and what we should call them",
+    baking: "How a baking day goes",
+    quiet: "The calmest hours to film",
+    collab: "Each reel as a shared post, on your account and ours",
+    stories: "Stories on the day of the shoot",
+    orders: "The WhatsApp number people order on",
   },
   hint: {
     oneline: "We make this, for these people, because",
@@ -72,6 +104,10 @@ export const formEn = {
     dates: "Opening hours, quiet moments, days you're away",
     decides: "One name, and their number",
     files: "Google Drive, Dropbox or WeTransfer. Or send them on WhatsApp.",
+    baker: "A first name, and what they do",
+    baking: "When the dough is made, when the oven goes on, what comes out and when",
+    quiet: "Before you open, between two rushes, a slow day",
+    orders: "For the reels that ask people to write",
   } as Record<string, string>,
   pick: {
     feel: {
@@ -113,9 +149,33 @@ export const formEn = {
       studio: "In a studio",
       open: "You tell us",
     },
+    collab: { yes: "Yes", talk: "Let's talk about it", no: "No" },
+    stories: { you: "You can film some", us: "We'll film some too", no: "Not that day" },
   } as Record<string, Record<string, string>>,
 };
 export const formFr: typeof formEn = {
+  tell: (brand) => `Parlez-nous de ${brand}`,
+  tellLead: {
+    brand:
+      "Vos réponses donnent leur forme aux idées. Passez ce que vous ne savez pas. Tout s’enregistre pendant que vous écrivez : vous pouvez vous arrêter et revenir, sur ce même téléphone ou ordinateur.",
+    kitchen:
+      "Les idées sont là. Ceci nous aide à bien les filmer, dans votre cuisine et à vos heures. Passez ce que vous ne savez pas. Tout s’enregistre pendant que vous écrivez : vous pouvez vous arrêter et revenir, sur ce même téléphone ou ordinateur.",
+  },
+  tellCard: (n) =>
+    `${n} questions courtes, aucune n’est obligatoire. Tout s’enregistre pendant que vous écrivez.`,
+  tellOn: "Continuer",
+  tellSee: "Voir vos réponses",
+  tellBack: "Retour à votre mois",
+  askTitle: "Questions pour eux",
+  askNone: "Pas encore posées. Ils répondraient dans leur mois.",
+  askGo: "Leur demander",
+  askWhich: "Quelles questions",
+  askKind: { brand: "Toute marque", kitchen: "Une cuisine où l’on filme" },
+  askCount: (n) =>
+    `${n} questions, aucune n’est obligatoire. Ils les verront en ouvrant leur mois.`,
+  askSend: "Les mettre dans leur mois",
+  askWait: "En attente de leur première réponse.",
+  askBack: "Retirer",
   tab: "Votre marque",
   doc: "La proposition",
   title: "Maintenant, parlez-nous de vous",
@@ -146,6 +206,9 @@ export const formFr: typeof formEn = {
     buyers: "Qui l’achète",
     reels: "Vos reels",
     day: "Le tournage",
+    kitchen: "Votre cuisine",
+    camera: "Devant la caméra",
+    post: "Publier et valider",
   },
   ask: {
     oneline: "Votre marque, en une phrase",
@@ -169,6 +232,12 @@ export const formFr: typeof formEn = {
     dates: "Les jours possibles, et ceux à éviter",
     decides: "Qui valide les scripts et les vidéos",
     files: "Un lien vers votre logo, vos polices et vos photos",
+    baker: "Qui prépare, et comment l’appeler",
+    baking: "Comment se passe une journée de préparation",
+    quiet: "Les heures les plus calmes pour filmer",
+    collab: "Chaque reel en publication partagée, sur votre compte et le nôtre",
+    stories: "Des stories le jour du tournage",
+    orders: "Le numéro WhatsApp où l’on commande",
   },
   hint: {
     oneline: "Nous faisons ceci, pour ces gens, parce que",
@@ -187,6 +256,10 @@ export const formFr: typeof formEn = {
     dates: "Vos horaires, les moments calmes, vos absences",
     decides: "Un seul nom, et son numéro",
     files: "Google Drive, Dropbox ou WeTransfer. Ou envoyez-les sur WhatsApp.",
+    baker: "Un prénom, et son rôle",
+    baking: "Quand on fait la pâte, quand le four s’allume, ce qui sort et à quelle heure",
+    quiet: "Avant l’ouverture, entre deux rushs, un jour calme",
+    orders: "Pour les reels qui invitent à écrire",
   },
   pick: {
     feel: {
@@ -227,6 +300,12 @@ export const formFr: typeof formEn = {
       outside: "Dehors",
       studio: "En studio",
       open: "À vous de voir",
+    },
+    collab: { yes: "Oui", talk: "On en parle", no: "Non" },
+    stories: {
+      you: "Vous pouvez en filmer",
+      us: "Nous en filmerons aussi",
+      no: "Pas ce jour-là",
     },
   },
 };

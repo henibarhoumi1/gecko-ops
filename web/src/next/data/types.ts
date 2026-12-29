@@ -150,6 +150,16 @@ export interface Home {
   host?: { name: string; photo: string | null } | null;
   /** Only for whoever sells: the founder and the producer. */
   offers?: Offer[];
+  /** The months whose client is asked about the brand. Gecko's founder and producer, and the client. */
+  forms?: MonthForm[];
+}
+/** The questions inside a month, and how far the client is. */
+export interface MonthForm {
+  month: string;
+  kind: "brand" | "kitchen";
+  form: Record<string, string | string[]>;
+  form_at: string | null;
+  form_done: string | null;
 }
 /** A proposal as a link, as Gecko sees it. */
 export interface Offer {

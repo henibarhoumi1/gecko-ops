@@ -18,6 +18,7 @@ import { Sync } from "../write/sync";
 import { findReel, schema } from "../write/schema";
 import { answered } from "../offer/questions";
 import { Answers } from "./Answers";
+import { AskForm } from "./AskForm";
 import { Invite } from "./Invite";
 import { mayRun } from "./Team";
 import { CutWindow } from "./CutWindow";
@@ -36,7 +37,9 @@ export function MonthPage() {
   useEffect(() => store.look(id), [store, id]);
   const [view, setView] = useState<EditorView | null>(null);
   const [two, setTwo] = useState(() => localStorage.getItem(TWO) === "1");
-  const [tab, setTab] = useState<Tab | null>(null);
+  const [tab, setTab] = useState<Tab | null>(() =>
+    new URLSearchParams(location.search).has("answers") ? "month" : null,
+  );
   const [starting, setStarting] = useState<{ still: boolean } | null>(null);
   const [past, setPast] = useState<string | null>(null);
   const [aloud, setAloud] = useState<string | null>(null);
@@ -164,7 +167,7 @@ export function MonthPage() {
         )}
         {month?.may && add}
       </header>
-      {reading && told && <Answers offer={told} onClose={() => setReading(false)} />}
+      {reading && told && <Answers of={told} onClose={() => setReading(false)} />}
       {!month ? (
         <main className="page">
           <div className="page-in">
@@ -266,6 +269,7 @@ function About({ month }: { month: Month }) {
       <ShootPart month={month} may={mayRun(store.home()?.me)} />
       <MoneyPart month={month} may={mayRun(store.home()?.me)} />
       {mayRun(store.home()?.me) && month.people && <People month={month} people={month.people} />}
+      {mayRun(store.home()?.me) && <AskForm month={month} />}
       <section>
         <div className="side-h">
           <h2 className="h2">{w.month.log}</h2>

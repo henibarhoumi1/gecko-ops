@@ -75,6 +75,15 @@ export function Today() {
         ...{ key: o.id, text: <Said>{t.yes(o.name)}</Said>, to: "/sell" },
         under: o.form_done ? t.yesForm : t.yesDo,
       });
+  // Answers that came in the last days, until there is something newer to look at.
+  for (const f of home.forms ?? []) {
+    const m = home.months.find((x) => x.id === f.month);
+    if (m && f.form_done && days(f.form_done) < 4)
+      moves.push({
+        ...{ key: `form ${m.id}`, text: <Said>{t.told(brand(m.brand))}</Said>, under: t.toldDo },
+        to: `/months/${m.id}?answers`,
+      });
+  }
   const back = per("back", t.answered, (r) => r.stand === "change");
   for (const s of value?.shoots ?? []) {
     const n = between(today, s.day);
