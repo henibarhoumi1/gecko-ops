@@ -35,6 +35,7 @@ export const financeEn = {
   notYet: "Not yet",
   paidOn: (day: string) => `Paid, ${day}`,
   forShoot: (title: string) => (title ? `Shoot, ${title}` : "Shoot"),
+  laterIn: (sum: string) => `And ${sum} later, once the files are ready.`,
   months: "What each project leaves",
   monthsLead: "The price, less the shoot and everything paid for it.",
   // lines
@@ -262,6 +263,7 @@ export const financeFr: typeof financeEn = {
   notYet: "Pas encore",
   paidOn: (day) => `Payé, ${day}`,
   forShoot: (title) => (title ? `Tournage, ${title}` : "Tournage"),
+  laterIn: (sum) => `Et ${sum} plus tard, quand les fichiers seront prêts.`,
   months: "Ce que laisse chaque projet",
   monthsLead: "Le prix, moins le tournage et tout ce qui a été payé pour lui.",
   line: { in: "Une entrée", out: "Une sortie" },

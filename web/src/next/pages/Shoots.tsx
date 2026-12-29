@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useApp } from "../base/context";
-import { Button, Icon, Said, Stateful } from "../base/pieces";
+import { Button, Icon, Joined, Stateful } from "../base/pieces";
 import { OldCopy, Saved } from "../base/Trouble";
 import { here } from "../day/day";
 import type { DayRow } from "../shoot/day";
@@ -34,11 +34,7 @@ export function Shoots() {
             {d.at && `, ${d.at}`}
           </b>
           <span className="mt">
-            <Said>
-              {[d.title, brands(d), d.place, d.reels && all.months.reels(d.reels)]
-                .filter(Boolean)
-                .join(", ")}
-            </Said>
+            <Joined of={[d.title, brands(d), d.place, d.reels && all.months.reels(d.reels)]} />
           </span>
         </span>
         <span className="mt">{w.state[d.state]}</span>

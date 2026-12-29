@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useEffect,
   useId,
   useRef,
@@ -25,6 +26,20 @@ export function Said({ children, className = "" }: { children: string; className
   );
 }
 
+/** Several things on one line, in any script: a name in Arabic doesn't pull the comma to its other side. */
+export function Joined({ of }: { of: readonly (string | number | false | null | undefined)[] }) {
+  const parts = of.filter(Boolean).map(String);
+  return (
+    <span>
+      {parts.map((text, i) => (
+        <Fragment key={i}>
+          {i > 0 && ", "}
+          <bdi className={isArabic(text) ? "ar" : undefined}>{text}</bdi>
+        </Fragment>
+      ))}
+    </span>
+  );
+}
 export function Logo() {
   const drawing = logo
     .replace(/ role="img" aria-label="[^"]*"/, ' role="img" aria-label="Gecko" class="logo"')

@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { originFor } from "@/lib/hosts";
 import { useApp } from "../base/context";
 import { keepFile } from "../base/keep";
-import { Bad, Button, Icon, Ring, Said, Waiting, stageOf } from "../base/pieces";
+import { Bad, Button, Icon, Ring, Joined, Said, Waiting, stageOf } from "../base/pieces";
 import { COLS, colOf, type Board, type Card } from "../day/board";
 import { here } from "../day/day";
 import type { Month, MonthRow, Reel } from "../data/types";
@@ -12,7 +12,7 @@ import { dinars } from "../offer/address";
 import type { DayRow } from "../shoot/day";
 import { AskPart } from "../studio/Asks";
 import type { BrandPage as Page, Facts } from "../studio/brands";
-import { movesOf, sum, type Money as Books, type Move } from "../studio/money";
+import { movesOf, sum, toCome, type Money as Books, type Move } from "../studio/money";
 import { Nudges } from "../studio/Nudges";
 import { TaskRow, TaskWindow } from "../studio/TaskPart";
 import { byDay, type Task, type Tasks } from "../studio/tasks";
@@ -85,9 +85,7 @@ function DayLine({ d }: { d: DayRow }) {
             {d.at && `, ${d.at}`}
           </b>
           <span className="mt">
-            <Said>
-              {[d.title, d.place, d.reels && all.months.reels(d.reels)].filter(Boolean).join(", ")}
-            </Said>
+            <Joined of={[d.title, d.place, d.reels && all.months.reels(d.reels)]} />
           </span>
         </span>
         <span className="mt">{all.shoots.state[d.state]}</span>
@@ -136,6 +134,7 @@ export function Overview({
 }: Room & { months: Page["months"]; log: ReactNode }) {
   const { store } = useApp();
   const { list: tasks } = useList<Tasks>("tasks");
+  const { list: books } = useList<Books>("money");
   const all = useWords();
   const w = all.brands;
   const s = all.space;
@@ -150,7 +149,7 @@ export function Overview({
   const waits =
     reels.filter((r) => r.turn === "client").length +
     (home.asks?.filter((a) => a.brand === id && !a.state).length ?? 0);
-  const due = sum(months.map((m) => m.due));
+  const due = books ? toCome(books, id) : sum(months.map((m) => m.due));
   const theirs = (tasks?.items ?? []).filter((t) => t.brand === id && !t.done).sort(byDay);
   return (
     <>
@@ -575,19 +574,18 @@ export function Money({ id, page, month }: Room) {
   const words = useMoveWords();
   if (!list || !month) return <Waiting />;
   const moves = movesOf(list).filter((x) => x.brand === id);
-  const total = (paid: boolean) =>
-    sum(moves.filter((x) => x.dir === "in" && x.paid === paid).map((x) => x.amount));
+  const paid = sum(moves.filter((x) => x.dir === "in" && x.paid).map((x) => x.amount));
   const said = (x: Move) =>
     (!x.paid ? s.expected : x.dir === "in" ? s.arrived : s.left)(dayName(`${x.day}T12:00`, lang));
   return (
     <>
       <dl className="to-n sp-n">
         <div>
-          <dd>{dinars(total(true), lang)}</dd>
+          <dd>{dinars(paid, lang)}</dd>
           <dt className="mt">{s.paidAll}</dt>
         </div>
         <div>
-          <dd>{dinars(total(false), lang)}</dd>
+          <dd>{dinars(toCome(list, id), lang)}</dd>
           <dt className="mt">{s.dueAll}</dt>
         </div>
       </dl>
@@ -637,7 +635,7 @@ function Bills({ page }: { page: Page }) {
         {page.docs.map((d) => (
           <li key={d.id}>
             <Link to={`/finance/${d.id}`}>
-              <Said>{[d.number ?? w.draft, d.title].join(", ")}</Said>
+              <Joined of={[d.number ?? w.draft, d.title]} />
             </Link>
             <span className="mt">{dinars(d.total, lang)}</span>
           </li>

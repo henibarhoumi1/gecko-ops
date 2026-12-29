@@ -3,14 +3,14 @@ import { Link } from "react-router-dom";
 import type { MonthRow, Reel } from "../data/types";
 import { useApp } from "../base/context";
 import { Face } from "../base/Face";
-import { Icon, Said } from "../base/pieces";
+import { Icon, Joined, Said } from "../base/pieces";
 import { OldCopy, Saved } from "../base/Trouble";
 import type { DayRow } from "../shoot/day";
 import { between, here, plus, type Calendar, type DateRow } from "../day/day";
 import { colOf, type Board } from "../day/board";
 import { useAsked, type Web } from "../leads/leads";
 import { calendarDay, dayName, monthName, useLang, useWords, type Lang } from "../words";
-import { monthOf, movesOf, isLate, type Money } from "../studio/money";
+import { monthOf, movesOf, isLate, toCome, type Money } from "../studio/money";
 import { Nudges } from "../studio/Nudges";
 import { byDay, groupOf, isLateTask, type Tasks } from "../studio/tasks";
 import { useList } from "../studio/things";
@@ -46,6 +46,7 @@ export function Today() {
   const { value: web } = useAsked<Web>(runs ? "next_web" : null);
   const { list: tasks } = useList<Tasks>("tasks");
   const [win, setWin] = useState<DateRow | null>(null);
+  const { list: books } = useList<Money>("money", runs);
   useTitle(t.title);
   const today = value?.today ?? from;
   const brand = (id: string | null) => home.brands.find((b) => b.id === id)?.name ?? "";
@@ -115,7 +116,7 @@ export function Today() {
     if (d.state !== "wrapped" && n >= 0 && n <= 4)
       moves.push({
         ...{ key: `day ${d.id}`, text: t.shootIn(n), to: `/shoots/${d.id}` },
-        under: <Said>{[filmed(d), d.at, d.place].filter(Boolean).join(", ")}</Said>,
+        under: <Joined of={[filmed(d), d.at, d.place]} />,
       });
   }
   for (const a of home.asks ?? [])
@@ -130,7 +131,7 @@ export function Today() {
     if (n >= 0 && n <= 4)
       moves.push({
         ...{ key: `shoot ${s.month}`, text: t.shootIn(n), to: `/months/${s.month}` },
-        under: <Said>{[brand(s.brand), s.at, s.place].filter(Boolean).join(", ")}</Said>,
+        under: <Joined of={[brand(s.brand), s.at, s.place]} />,
       });
   }
   for (const d of value?.dates ?? [])
@@ -179,7 +180,7 @@ export function Today() {
       : [t.forToday, x.at].filter(Boolean).join(", ");
     (lateNow ? late : moves).push({
       ...{ key: `task ${x.id}`, text: <Said>{x.title}</Said>, to: `/tasks?id=${x.id}` },
-      under: <Said>{[when, who, brand(x.brand)].filter(Boolean).join(", ")}</Said>,
+      under: <Joined of={[when, who, brand(x.brand)]} />,
     });
   }
   const check = runs ? (board?.reels.filter((r) => colOf(r) === "check") ?? []) : [];
@@ -230,7 +231,7 @@ export function Today() {
   theirs.sort((a, b) => b.old - a.old);
   const withThem = theirs.reduce((n, x) => n + x.n, 0);
   const owed = value?.owed ?? [];
-  const total = owed.reduce((n, x) => n + Number(x.amount), 0);
+  const total = books ? toCome(books) : owed.reduce((n, x) => n + Number(x.amount), 0);
   const counts = [
     [mine, t.count.move],
     [withThem, t.count.client],
@@ -352,11 +353,9 @@ export function Today() {
                     <Link className="to-next" to={`/shoots/${next.id}`}>
                       <b>{t.shootIn(between(today, next.day))}</b>
                       <span className="mt">
-                        <Said>
-                          {[calendarDay(next.day, lang), next.at, filmed(next), next.place]
-                            .filter(Boolean)
-                            .join(", ")}
-                        </Said>
+                        <Joined
+                          of={[calendarDay(next.day, lang), next.at, filmed(next), next.place]}
+                        />
                       </span>
                     </Link>
                   ) : (

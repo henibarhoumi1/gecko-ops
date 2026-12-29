@@ -205,6 +205,23 @@ export function movesOf(m: Money): Move[] {
         });
   return all.sort((a, b) => a.day.localeCompare(b.day) || a.label.localeCompare(b.label));
 }
+/** Payments nobody owes yet: the second half of a price, until its files are ready. */
+export const laterOf = (m: Money, brand?: string) => {
+  const asked = new Set(movesOf(m).map((x) => x.id));
+  return sum(
+    m.payments
+      .filter((p) => !p.paid && !asked.has(p.id) && (!brand || p.brand === brand))
+      .map((p) => p.amount),
+  );
+};
+/** Everything clients still have to pay, now or later. Every screen that says "to come" says this number. */
+export const toCome = (m: Money, brand?: string) =>
+  sum([
+    laterOf(m, brand),
+    ...movesOf(m)
+      .filter((x) => x.dir === "in" && !x.paid && (!brand || x.brand === brand))
+      .map((x) => x.amount),
+  ]);
 export const isLate = (x: Move, today: string) => !x.paid && x.day < today;
 
 /** What moved in one month of the calendar, "2027-01", and what is still to come in it. */

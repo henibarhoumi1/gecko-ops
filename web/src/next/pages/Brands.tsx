@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { Face } from "../base/Face";
-import { Said, Stateful } from "../base/pieces";
+import { Joined, Said, Stateful } from "../base/pieces";
 import { NoCopy, OldCopy, Saved } from "../base/Trouble";
 import type { BrandRow, Brands as All } from "../studio/brands";
 import { useList } from "../studio/things";
@@ -29,7 +29,7 @@ export function Brands() {
             <Said>{b.name}</Said>
           </b>
           <span className="mt">
-            <Said>{[b.who, b.city, b.offer && w.offered(b.offer)].filter(Boolean).join(", ")}</Said>
+            <Joined of={[b.who, b.city, b.offer && w.offered(b.offer)]} />
           </span>
         </span>
         <span className="mt">

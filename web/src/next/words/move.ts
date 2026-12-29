@@ -224,7 +224,7 @@ export const setFr: SetWords = {
       "Les vidéos, la voix et les tâches de ses marques. Ni argent, ni numéros, ni prospects.",
     ],
     ["En tournage", "Une journée, par un lien : quand, où, avec qui, quoi apporter. Rien d’autre."],
-    ["Client·e", "Ce qui leur a été donné. Qui paie voit aussi les paiements et les factures."],
+    ["Client", "Ce qui leur a été donné. Qui paie voit aussi les paiements et les factures."],
   ],
   prices: "Prix et coordonnées",
   pricesLead:

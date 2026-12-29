@@ -170,7 +170,9 @@ function Happened({ x, words: w, month }: { x: Page["log"][number]; words: Words
   const who = x.me ? w.log.you : x.who;
   const known = w.log[x.what as "month"] as ((who: string, name: string) => string) | undefined;
   const said = x.lead
-    ? [`${who}: ${w.leads.logOf[x.what] ?? x.what}`, x.text].filter(Boolean).join(". ")
+    ? [`${who}${lang === "fr" ? "\u00a0" : ""}: ${w.leads.logOf[x.what] ?? x.what}`, x.text]
+        .filter(Boolean)
+        .join(". ")
     : (known ?? w.log.other)(who, x.name ?? "");
   return (
     <li className={`ev${x.undone ? " off" : ""}`}>
