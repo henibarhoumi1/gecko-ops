@@ -34,18 +34,18 @@ export const offerEn = {
   shut: "Close it",
   reopen: "Open it again",
   arrived: "Deposit arrived",
-  openMonth: "Open their month",
-  toMonth: "Their month",
+  openMonth: "Open their project",
+  toMonth: "Their project",
   unopened: "Not opened yet",
   opened: (n: number, when: string) =>
     n === 1 ? `Opened ${when}` : `Opened ${n} times, last ${when}`,
   saidYes: (who: string, when: string) => `${who} said yes ${when}`,
   isClient: "A client now",
   closed: "Closed. The link says so, politely.",
-  paidTitle: (name: string) => `Open ${name}'s month`,
+  paidTitle: (name: string) => `Open ${name}'s project`,
   paidLead: (sum: string) =>
-    `You have the ${sum}. The month opens on the phone that said yes, with its price and its payments already in.`,
-  freeLead: "The month opens on the phone that said yes.",
+    `You have the ${sum}. The project opens on the phone that said yes, with its price and its payments already in.`,
+  freeLead: "The project opens on the phone that said yes.",
 };
 
 export const leadEn = {
@@ -76,14 +76,14 @@ export const leadEn = {
   sending: "Sending",
   thanks: (name: string) => `Thank you, ${name}. Gecko knows, and will write to you.`,
   somebody: "Somebody from your side already said yes. The next steps are on their phone.",
-  deposit: "You book your month",
+  deposit: "You book your project",
   depositLead: (first: string, rest: string) =>
     `${first} to book. The other ${rest} comes at the end, before you get the files.`,
   fullLead: (sum: string) => `${sum}, once, to book.`,
-  waiting: "Once it arrives, your month opens here, on this same page.",
-  month: "Your month opens",
+  waiting: "Once it arrives, your project opens here, on this same page.",
+  month: "Your project opens",
   monthLead: "Ideas, scripts and videos to read, change and agree, in one place. No password.",
-  monthReady: "It's open. Everything about your month is in there.",
+  monthReady: "It's open. Everything about your project is in there.",
   otherDevice: "Open this page on the phone that said yes, or ask Gecko for a link.",
   ask: "Ask Gecko",
   question: (name: string) =>
@@ -129,17 +129,17 @@ export const offerFr: typeof offerEn = {
   shut: "La fermer",
   reopen: "La rouvrir",
   arrived: "Acompte reçu",
-  openMonth: "Ouvrir leur mois",
-  toMonth: "Leur mois",
+  openMonth: "Ouvrir leur projet",
+  toMonth: "Leur projet",
   unopened: "Pas encore ouverte",
   opened: (n, when) => (n === 1 ? `Ouverte ${when}` : `Ouverte ${n} fois, la dernière ${when}`),
   saidYes: (who, when) => `${who} a dit oui ${when}`,
   isClient: "C’est un client maintenant",
   closed: "Fermée. Le lien le dit, poliment.",
-  paidTitle: (name) => `Ouvrir le mois de ${name}`,
+  paidTitle: (name) => `Ouvrir le projet de ${name}`,
   paidLead: (sum) =>
-    `Vous avez reçu ${sum}. Le mois s’ouvre sur le téléphone qui a dit oui, avec son prix et ses paiements déjà notés.`,
-  freeLead: "Le mois s’ouvre sur le téléphone qui a dit oui.",
+    `Vous avez reçu ${sum}. Le projet s’ouvre sur le téléphone qui a dit oui, avec son prix et ses paiements déjà notés.`,
+  freeLead: "Le projet s’ouvre sur le téléphone qui a dit oui.",
 };
 
 export const leadFr: typeof leadEn = {
@@ -170,15 +170,15 @@ export const leadFr: typeof leadEn = {
   sending: "Envoi",
   thanks: (name) => `Merci ${name}. Gecko est au courant, et vous écrira.`,
   somebody: "Quelqu’un de chez vous a déjà dit oui. La suite est sur son téléphone.",
-  deposit: "Vous réservez votre mois",
+  deposit: "Vous réservez votre projet",
   depositLead: (first, rest) =>
     `${first} pour réserver. Les ${rest} restants se règlent à la fin, avant de recevoir les fichiers.`,
   fullLead: (sum) => `${sum}, en une fois, pour réserver.`,
-  waiting: "Dès que nous l’avons reçu, votre mois s’ouvre ici, sur cette même page.",
-  month: "Votre mois s’ouvre",
+  waiting: "Dès que nous l’avons reçu, votre projet s’ouvre ici, sur cette même page.",
+  month: "Votre projet s’ouvre",
   monthLead:
     "Idées, scripts et vidéos à lire, à changer et à valider, au même endroit. Sans mot de passe.",
-  monthReady: "Il est ouvert. Tout votre mois est dedans.",
+  monthReady: "Il est ouvert. Tout votre projet est dedans.",
   otherDevice: "Ouvrez cette page sur le téléphone qui a dit oui, ou demandez un lien à Gecko.",
   ask: "Écrire à Gecko",
   question: (name) =>

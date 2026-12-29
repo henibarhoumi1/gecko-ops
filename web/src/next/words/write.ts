@@ -62,7 +62,7 @@ export const writeEn = {
     "Show it: one thing, big",
     "What to do with it",
   ],
-  tabs: { design: "Design", day: "Shoot day", month: "Month" },
+  tabs: { design: "Design", day: "Shoot day", month: "Project" },
   number: (kind: string, n: string | number) => `${kind} ${n}`,
   seconds: (n: number) => `${sec(n)} s`,
   tooLong: (n: number) => `The words need ${sec(Math.round(n * 10) / 10)} s more`,
@@ -277,7 +277,7 @@ export const writeFr: WriteWords = {
     "Le montrer : une seule chose, en grand",
     "Ce qu’on en fait",
   ],
-  tabs: { design: "Plan", day: "Tournage", month: "Mois" },
+  tabs: { design: "Plan", day: "Tournage", month: "Projet" },
   number: (kind, n) => `${kind} ${n}`,
   seconds: (n) => `${sec(n).replace(".", ",")} s`,
   tooLong: (n) => `Il manque ${sec(Math.round(n * 10) / 10).replace(".", ",")} s pour les mots`,
@@ -428,7 +428,7 @@ export const writeFr: WriteWords = {
 /** What a client reads and presses. */
 export const readEn = {
   open: "Read",
-  back: "Back to the month",
+  back: "Back to the project",
   idea: "The idea",
   hooks: (n: number) =>
     n === 1 ? "How it opens" : `${n} openings. We film ${n === 2 ? "both" : "them all"}.`,
@@ -464,7 +464,7 @@ export const readEn = {
 };
 export const readFr: typeof readEn = {
   open: "Lire",
-  back: "Retour au mois",
+  back: "Retour au projet",
   idea: "L’idée",
   hooks: (n) =>
     n === 1 ? "Comment ça commence" : `${n} débuts. On filme ${n === 2 ? "les deux" : "tout"}.`,

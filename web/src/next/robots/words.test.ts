@@ -44,6 +44,8 @@ const SAME = [
   "shelf.may.gecko",
   "paper.all",
   "results.sheet.reels",
+  "brands.title",
+  "box.brands",
 ];
 
 describe("days and months", () => {

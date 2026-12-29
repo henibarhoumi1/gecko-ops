@@ -4,7 +4,7 @@ const s = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${man
 export const resultsEn = {
   title: "Results",
   empty: "Nothing is online yet",
-  lead: "Seven days after a reel goes online, its numbers go here. Again after thirty, and the month has its report.",
+  lead: "Seven days after a reel goes online, its numbers go here. Again after thirty, and the project has its report.",
   count: "Numbers to write down",
   countNone: "Every reel that is old enough has its numbers.",
   at: { 7: "after 7 days", 30: "after 30 days" },
@@ -62,12 +62,12 @@ export const resultsEn = {
   back: "Take it back",
   pdf: "Print or save as a PDF",
   language: "Language of the page",
-  toMonth: "Open the month",
+  toMonth: "Open the project",
   sheet: {
-    title: "What your month did",
+    title: "What your project did",
     kind: "Report",
     brand: "For",
-    month: "Month",
+    month: "Project",
     counted: "Counted on",
     reels: (n: number, all: number) =>
       n === all ? s(n, "1 reel", "reels") : `${n} of ${all} reels`,
@@ -85,7 +85,7 @@ export type ResultsWords = typeof resultsEn;
 export const resultsFr: ResultsWords = {
   title: "Résultats",
   empty: "Rien n’est encore en ligne",
-  lead: "Sept jours après la mise en ligne d’un reel, ses chiffres viennent ici. Encore après trente jours, et le mois a son bilan.",
+  lead: "Sept jours après la mise en ligne d’un reel, ses chiffres viennent ici. Encore après trente jours, et le projet a son bilan.",
   count: "Chiffres à noter",
   countNone: "Tous les reels assez anciens ont leurs chiffres.",
   at: { 7: "après 7 jours", 30: "après 30 jours" },
@@ -143,12 +143,12 @@ export const resultsFr: ResultsWords = {
   back: "Le reprendre",
   pdf: "Imprimer ou enregistrer en PDF",
   language: "Langue de la page",
-  toMonth: "Ouvrir le mois",
+  toMonth: "Ouvrir le projet",
   sheet: {
-    title: "Ce que votre mois a fait",
+    title: "Ce que votre projet a fait",
     kind: "Bilan",
     brand: "Pour",
-    month: "Mois",
+    month: "Projet",
     counted: "Compté sur",
     reels: (n, all) =>
       n === all ? s(n, "1 reel", "reels") : `${n} ${n < 2 ? "reel" : "reels"} sur ${all}`,

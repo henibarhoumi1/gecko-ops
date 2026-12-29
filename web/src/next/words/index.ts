@@ -66,8 +66,8 @@ export const whenBig = (at: string | number, lang: Lang) => big(when(at, lang));
 /** The message that carries a client's link. Heni can change every word before it goes. */
 export function inviteMessage(lang: Lang, name: string, link: string): string {
   return lang === "fr"
-    ? `Bonjour ${name}, votre mois avec Gecko est prêt. Tout se passe sur cette page, sans mot de passe :\n${link}`
-    : `Hello ${name}, your month with Gecko is ready. Everything happens on this page, no password needed:\n${link}`;
+    ? `Bonjour ${name}, votre projet avec Gecko est prêt. Tout se passe sur cette page, sans mot de passe :\n${link}`
+    : `Hello ${name}, your project with Gecko is ready. Everything happens on this page, no password needed:\n${link}`;
 }
 
 /** The message that carries a proposal. The link stands alone on its line, so it can be pressed. */

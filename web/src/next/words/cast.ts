@@ -127,7 +127,7 @@ export const castEn = {
   toShootNone: "No other shoot is planned",
   onShoot: (name: string) => `${name} is on the shoot.`,
   toClient: "Ask a client",
-  pickMonth: "Which month",
+  pickMonth: "Which project",
   pickDay: "Which shoot",
 };
 export type CastWords = typeof castEn;
@@ -255,6 +255,6 @@ export const castFr: CastWords = {
   toShootNone: "Aucun autre tournage n’est prévu",
   onShoot: (name) => `${name} est sur le tournage.`,
   toClient: "Demander à un client",
-  pickMonth: "Quel mois",
+  pickMonth: "Quel projet",
   pickDay: "Quel tournage",
 };

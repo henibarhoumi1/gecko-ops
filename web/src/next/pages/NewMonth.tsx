@@ -20,7 +20,10 @@ export function NewMonth({ onClose, still }: { onClose: () => void; still?: bool
   const start = new Date().getDate() > 14 ? 1 : 0;
   const free = months.filter((m) => !home.months.some((x) => x.brand === brand && x.name === m));
   const [picked, setMonth] = useState("");
-  const month = picked || (free.find((m) => m >= months[start]!) ?? months[start]!);
+  const [own, setOwn] = useState("");
+  const calendar = picked || (free.find((m) => m >= months[start]!) ?? months[start]!);
+  // "2027-01" by itself, or the name somebody gave it: "Ramadan launch".
+  const month = own.trim() || calendar;
   const [bad, setBad] = useState("");
 
   function open(e: FormEvent) {
@@ -70,9 +73,17 @@ export function NewMonth({ onClose, still }: { onClose: () => void; still?: bool
         )}
         <Choice
           label={w.newMonth.month}
-          value={month}
+          value={calendar}
           onPick={(m) => (setMonth(m), setBad(""))}
           options={months.map((m) => ({ value: m, label: monthName(m, lang) }))}
+        />
+        <Field
+          label={w.newMonth.called}
+          value={own}
+          maxLength={80}
+          autoComplete="off"
+          placeholder={w.newMonth.calledHint}
+          onChange={(e) => (setOwn(e.target.value), setBad(""))}
         />
         {bad && <Bad>{bad}</Bad>}
         <div className="win-end">

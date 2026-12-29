@@ -7,7 +7,7 @@ export const shelfEn = {
   // references, on Gecko's side
   tab: "References",
   forReel: "For this reel",
-  forMonth: "For the whole month",
+  forMonth: "For the whole project",
   none: "No reference yet.",
   fromNotes: "From your private lines",
   add: "Add",
@@ -98,8 +98,8 @@ export const shelfEn = {
   helpNeeds: "Write the amount.",
   helpText:
     "We're bringing top-tier camera and lighting for your day. If you'd be happy to help cover the gear, any contribution goes straight to that. If not, nothing changes: same day, same care.",
-  helpShow: "Show it in their month",
-  backMonth: "Back to your month",
+  helpShow: "Show it in their project",
+  backMonth: "Back to your project",
 };
 export const shelfFr: typeof shelfEn = {
   play: "Regarder",
@@ -107,7 +107,7 @@ export const shelfFr: typeof shelfEn = {
   openAt: (site) => `Ouvrir sur ${site}`,
   tab: "Références",
   forReel: "Pour ce reel",
-  forMonth: "Pour tout le mois",
+  forMonth: "Pour tout le projet",
   none: "Pas encore de référence.",
   fromNotes: "Dans vos lignes privées",
   add: "Ajouter",
@@ -195,6 +195,6 @@ export const shelfFr: typeof shelfEn = {
   helpNeeds: "Écrivez le montant.",
   helpText:
     "Nous venons avec une caméra et des lumières haut de gamme pour votre journée. Si vous avez envie d’aider pour le matériel, toute contribution y va directement. Sinon, rien ne change : la même journée, le même soin.",
-  helpShow: "Le montrer dans leur mois",
-  backMonth: "Retour à votre mois",
+  helpShow: "Le montrer dans leur projet",
+  backMonth: "Retour à votre projet",
 };
