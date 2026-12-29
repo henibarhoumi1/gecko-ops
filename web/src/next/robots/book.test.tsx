@@ -121,10 +121,7 @@ describe.each(LANGS)("people, places and gear, in %s", (lang) => {
       expect(names()).toEqual(["Sana", "Nour"]);
       // Who is missing something, and one press puts it right.
       await v.press(c.todo(3));
-      await v.press(
-        c.gender.woman,
-        screen.getByRole("group", { name: `${c.facet.gender}, Nour` }),
-      );
+      await v.press(c.gender.woman, screen.getByRole("group", { name: `${c.facet.gender}, Nour` }));
       await v.settled();
       expect(await s.count("from g.things where data->>'gender' = 'woman'")).toBe(2);
       await v.press(c.clear);
