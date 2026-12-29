@@ -4,6 +4,7 @@ import { calendarFr, faceFr, joinFr, todayFr } from "./today";
 import { leadFr, offerFr } from "./sell";
 import { filesFr } from "./files";
 import { reviewFr } from "./review";
+import { shootsFr } from "./shoots";
 import { formFr } from "./form";
 import { bringFr, cutFr, moneyFr } from "./film";
 import { readFr, writeFr } from "./write";
@@ -274,6 +275,7 @@ export const fr: Words = {
   cut: cutFr,
   files: filesFr,
   review: reviewFr,
+  shoots: shootsFr,
   money: moneyFr,
   bring: bringFr,
   today: todayFr,

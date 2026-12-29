@@ -2,6 +2,7 @@ import type { Home, Month, Offer, Shoot } from "./types";
 import type { Parcel } from "./shelf";
 import type { Op } from "./typist";
 import { pressed, typed } from "./reels";
+import { dayPresses, overDays } from "../shoot/day";
 
 /** What a press looks like before the server has answered: shown at once, on top of the last copy. */
 type Press = { p_id: string; p_what: string; p_on: string; p_data: Record<string, unknown> };
@@ -35,7 +36,8 @@ export function overHome(home: Home, waiting: readonly Parcel[]): Home {
       if (brand) brands = brands.filter((b) => b.id !== brand);
     }
   }
-  return { ...home, brands, months, ...(offers && { offers }) };
+  const now = { ...home, brands, months, ...(offers && { offers }) };
+  return home.days ? { ...now, days: overDays(home.days, now, dayPresses(waiting)) } : now;
 }
 
 type Pressed = ReturnType<typeof presses>[number];

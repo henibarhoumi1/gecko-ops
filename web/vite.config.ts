@@ -31,7 +31,7 @@ const nextPage: Plugin = {
   name: "next-page",
   configureServer(server) {
     server.middlewares.use((req, _res, go) => {
-      if (/^\/(next(\/|\?|$)|for\/)/.test(req.url ?? "")) req.url = "/next.html";
+      if (/^\/(next(\/|\?|$)|(for|call)\/)/.test(req.url ?? "")) req.url = "/next.html";
       go();
     });
   },

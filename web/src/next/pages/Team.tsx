@@ -91,6 +91,12 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
                 <span>{w.months.new}</span>
               </button>
             )}
+            {mayRun(me) && (
+              <NavLink to="/shoots" className="row">
+                <Icon name="camera" />
+                <span>{w.shoots.title}</span>
+              </NavLink>
+            )}
             <h2 className="nav-h">{w.post.title}</h2>
             <NavLink to="/post" className="row">
               <Icon name="film" />

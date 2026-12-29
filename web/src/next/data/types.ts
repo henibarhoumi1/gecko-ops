@@ -1,3 +1,5 @@
+import type { DayRow } from "../shoot/day";
+
 export type Side = "gecko" | "client";
 export type Role = "founder" | "producer" | "editor";
 export type Step = "idea" | "script" | "shoot" | "edit" | "ready" | "live";
@@ -97,6 +99,8 @@ export interface FullReel extends Reel {
   /** The clean files. Locked: they are there, and wait for the balance. */
   final?: Final | null;
   notes?: CutNote[];
+  /** What was said on set, for the edit. Gecko's alone. */
+  set?: { id: string; text: string; who: string; at: string; about: string }[];
 }
 export interface Kept {
   id: string;
@@ -174,6 +178,8 @@ export interface Home {
   host?: { name: string; photo: string | null } | null;
   /** Only for whoever sells: the founder and the producer. */
   offers?: Offer[];
+  /** The shoot days, the latest first. For the same two. */
+  days?: DayRow[];
 }
 /** A proposal as a link, as Gecko sees it. */
 export interface Offer {

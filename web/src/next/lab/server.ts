@@ -14,6 +14,7 @@ import post from "../../../../supabase/migrations/202612260010_next_post.sql?raw
 import form from "../../../../supabase/migrations/202612260011_next_form.sql?raw";
 import filesSql from "../../../../supabase/migrations/202612290012_next_files.sql?raw";
 import reviewSql from "../../../../supabase/migrations/202612290013_next_review.sql?raw";
+import daysSql from "../../../../supabase/migrations/202612290014_next_days.sql?raw";
 import base from "./base.sql?raw";
 import { fingerprint } from "../data/secret";
 import { Refused, reason } from "../data/wire";
@@ -24,6 +25,7 @@ const CAST: Record<string, string> = {
   p_month: "uuid",
   p_reel: "uuid",
   p_lead: "uuid",
+  p_day: "uuid",
   p_from: "date",
   p_to: "date",
   p_user: "uuid",
@@ -65,6 +67,7 @@ export class LabServer {
           form,
           filesSql,
           reviewSql,
+          daysSql,
         ])
           await tx.exec(sql);
       });
@@ -86,7 +89,7 @@ export class LabServer {
 
   /** One request, as the API makes it: its own transaction, with the rights of whoever asks. */
   async call(user: string | null, door: string, args: Args = {}, role: Role = "authenticated") {
-    if (!/^(next|lead|form|claude)_[a-z_]+$/.test(door)) throw new Refused("not_ready");
+    if (!/^(next|lead|form|crew|claude)_[a-z_]+$/.test(door)) throw new Refused("not_ready");
     const names = Object.keys(args);
     const list = names.map((n, i) => `${n} => $${i + 1}::${CAST[n] ?? "text"}`).join(", ");
     const values = names.map((n) => {

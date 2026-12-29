@@ -2310,7 +2310,7 @@ fieldset.bare {
   width: min(100%, calc(min(62dvh, 640px) * 9 / 16));
 }
 .beside .pics-by {
-  gap: 4px;
+  gap: 0;
 }
 .beside .pics-by .btn {
   padding-inline: 4px;

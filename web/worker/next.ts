@@ -4,9 +4,9 @@ import type { Env } from "./types";
 
 type Ask = typeof fetch;
 
-/** Every address under /next, and every proposal (/for/brookie-x7k2m9), is one page. The app inside reads the rest of the address. */
+/** Every address under /next, every proposal (/for/brookie-x7k2m9) and every crew link (/call/…) is one page. The app inside reads the rest of the address. */
 export const isNextPage = (path: string) =>
-  path === "/next" || path.startsWith("/next/") || /^\/for\/[^/]+\/?$/.test(path);
+  path === "/next" || path.startsWith("/next/") || /^\/(for|call)\/[^/]+\/?$/.test(path);
 
 export async function nextPage(request: Request, env: Env, ask: Ask = fetch): Promise<Response> {
   if (request.method !== "GET" && request.method !== "HEAD")
