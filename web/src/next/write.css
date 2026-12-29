@@ -826,6 +826,10 @@ dl + .lib-t {
   .write {
     --g: 76px;
   }
+  /* Under 16px an iPhone zooms in on what is being written. */
+  .write .ProseMirror {
+    font-size: 16px;
+  }
   .lib {
     grid-template-columns: minmax(0, 1fr);
     overflow: auto;

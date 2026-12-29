@@ -643,6 +643,8 @@ textarea.input {
   min-height: 0;
 }
 .page {
+  /* What only a screen reader hears stays inside, or it makes the whole window scroll. */
+  position: relative;
   overflow: auto;
   padding: 28px 34px 80px;
   scrollbar-width: thin;
@@ -2006,6 +2008,11 @@ fieldset.bare > legend.h2 {
   display: grid;
   min-width: 0;
 }
+/* A word at the end of a row keeps its room. */
+.to-list a > .mt:last-child,
+.to-list button > .mt:last-child {
+  flex: none;
+}
 .to-list b {
   font-weight: 500;
   font-size: 15px;
@@ -2184,6 +2191,12 @@ fieldset.bare > legend.h2 {
   }
   .ca-n b {
     display: none;
+  }
+  .ca-i {
+    font-size: 14px;
+    line-height: 20px;
+    padding: 9px 10px;
+    margin-top: 4px;
   }
 }
 
