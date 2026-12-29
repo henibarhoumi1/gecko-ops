@@ -4,7 +4,20 @@ Two moves, both Heni's. Nothing here is done by a merge alone.
 
 ## Move A: the team's address opens the new app
 
-Before it: the branch is merged, `deploy-production` has run, and the "Moving in" page (New app > your name > Settings > Moving in) has been pressed through. Not in the two days around a shoot.
+### Before it, in this order
+
+1. **The bucket.** Cloudflare > R2 > Create bucket, name `gecko-finals`, public access off. Then the `r2_buckets` line in `web/wrangler.jsonc` can go in (never before: a deploy fails if the bucket isn't there). Without it files go on Supabase's shelf, 50 MB each.
+2. **The admin key.** Cloudflare > `gecko-app` > Settings > Variables and Secrets > Add, type **Secret**, name `SUPABASE_SERVICE_KEY`: the live project's service key (Supabase > Project Settings > API Keys). Without it no client link opens, and no file goes up or comes down.
+3. **The sender.** Supabase > the live project > Authentication > Emails > SMTP Settings, as in `DEPLOY.md`, step 1.4, so sign-in emails come from gecko-creative.com.
+4. **Merge** the pull request, wait for `deploy-testing`, and look at the testing app.
+5. **Deploy.** Actions > `deploy-production` > Run workflow, and approve it.
+6. **Moving in.** New app > your name > Settings > Moving in: the campaigns first, then people and places, money, tasks. Save the old pages in a file. Every press can be taken back.
+7. **Prices and details.** New app > Finance > Prices and details: read the prices, and write the bank details that go at the foot of an invoice.
+8. Look in the old app for anything newer than what came over, and press "Moving in" once more if there is.
+
+Not in the two days around a shoot.
+
+### The switch
 
 1. Cloudflare > Workers & Pages > `gecko-app` > Settings > Variables and Secrets > Add. Type **Secret**, name `NEW_APP`, value `on`. Deploy.
 2. Open `https://app.gecko-creative.com` in a private window. The new app's sign-in is there.

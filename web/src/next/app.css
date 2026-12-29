@@ -4500,6 +4500,10 @@ span[dir="auto"] {
   .top > .crumb {
     max-width: 100%;
   }
+  .top > .mt,
+  .top > .late {
+    white-space: nowrap;
+  }
   .mo {
     grid-template-columns: minmax(0, 1fr) auto;
   }
