@@ -121,7 +121,7 @@ function Names({
 }
 
 export function Design() {
-  const { state, view, still } = useDesk();
+  const { store, state, view, still } = useDesk();
   const all = useWords();
   const w = all.write;
   const id = cursorLine(state);
@@ -161,8 +161,10 @@ export function Design() {
   const line = id!;
   const text = plain(f.node);
   const set = (part: Partial<About>) => setAbout(view, line, part);
-  const everywhere = (pick: (a: About) => string[]) => {
-    const out = new Set<string>();
+  const book = (kind: string) =>
+    (store.home()?.book ?? []).filter((x) => x.kind === kind).map((x) => x.name);
+  const everywhere = (pick: (a: About) => string[], kind: string) => {
+    const out = new Set<string>(book(kind));
     state.doc.forEach((r) =>
       pageOf(r).forEach((l: PageLine) => pick(l.about).forEach((x) => out.add(x))),
     );
@@ -246,21 +248,21 @@ export function Design() {
             label={w.where}
             single
             now={about.where ? [about.where] : []}
-            known={everywhere((x) => (x.where ? [x.where] : []))}
+            known={everywhere((x) => (x.where ? [x.where] : []), "place")}
             set={([where]) => set({ where })}
           />
           <Names
             key={`${line} who`}
             label={w.who}
             now={about.who ?? []}
-            known={everywhere((x) => x.who ?? [])}
+            known={everywhere((x) => x.who ?? [], "person")}
             set={(who) => set({ who })}
           />
           <Names
             key={`${line} bring`}
             label={w.bring}
             now={about.bring ?? []}
-            known={everywhere((x) => x.bring ?? [])}
+            known={everywhere((x) => x.bring ?? [], "gear")}
             set={(bring) => set({ bring })}
           />
           <One

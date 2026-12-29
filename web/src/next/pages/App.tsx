@@ -13,6 +13,7 @@ import { ClientMonth } from "./ClientMonth";
 import { Months } from "./Months";
 import { OpenLink } from "./OpenLink";
 import { SignIn } from "./SignIn";
+import { Book } from "./Book";
 import { Calendar } from "./Calendar";
 import { Leads } from "./Leads";
 import { Today } from "./Today";
@@ -140,6 +141,7 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
           />
           <Route path="/shoots" element={<Shoots />} />
           <Route path="/shoots/:id" element={<DayPage />} />
+          <Route path="/book" element={<Book />} />
           <Route path="/leads" element={<Leads />} />
           <Route path="/docs" element={<Docs />} />
           <Route path="/docs/:id" element={<DocPage />} />

@@ -3,6 +3,7 @@ import type { Parcel } from "./shelf";
 import type { Op } from "./typist";
 import { pressed, typed } from "./reels";
 import { dayPresses, overDays } from "../shoot/day";
+import { overAsks, overBook } from "../studio/things";
 
 /** What a press looks like before the server has answered: shown at once, on top of the last copy. */
 type Press = { p_id: string; p_what: string; p_on: string; p_data: Record<string, unknown> };
@@ -36,7 +37,15 @@ export function overHome(home: Home, waiting: readonly Parcel[]): Home {
       if (brand) brands = brands.filter((b) => b.id !== brand);
     }
   }
-  const now = { ...home, brands, months, ...(offers && { offers }) };
+  const book = home.book && overBook(home.book, waiting);
+  const asks = home.asks && overAsks(home.asks, waiting, home.me?.name ?? "");
+  const now = {
+    ...home,
+    ...{ brands, months },
+    ...(offers && { offers }),
+    ...(book && { book }),
+    ...(asks && { asks }),
+  };
   return home.days ? { ...now, days: overDays(home.days, now, dayPresses(waiting)) } : now;
 }
 
@@ -155,5 +164,6 @@ export function overMonth(
     if (p.door === "next_press") reels = pressed(reels, p.args as unknown as Press, side);
   }
   if (typing.length) reels = typed(reels, id, typing);
-  return { ...m, people, log, shoot, money, reels };
+  const asks = m.asks && overAsks(m.asks, waiting, home.me?.name ?? "");
+  return { ...m, people, log, shoot, money, reels, ...(asks && { asks }) };
 }

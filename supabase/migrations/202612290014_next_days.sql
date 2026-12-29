@@ -84,7 +84,7 @@ begin
   if d.id is null then return null; end if;
   return (g.day_row(d) - 'id' - 'brands' - 'reels') || jsonb_build_object('today', g.today(), 'address', d.address, 'map', d.map, 'note', d.note, 'sort', d.sort, 'own', d.own, 'script', g.day_script(d.id, true),
     'brands', (select coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'name', b.name) order by lower(b.name)), '[]') from g.brands b where b.id = any(g.day_brands(d.id)) or b.id in (select t.brand_id from g.day_things t where t.day_id = d.id and not t.gone and t.kind <> 'cost')),
-    'things', (select coalesce(jsonb_agg((case when t.kind = 'who' and (t.data->>'show')::boolean is not true then t.data - 'phone' else t.data end) || jsonb_build_object('id', t.id, 'kind', t.kind, 'brand', t.brand_id, 'pos', t.pos) order by t.pos, t.made_at, t.id), '[]')
+    'things', (select coalesce(jsonb_agg((case when t.kind = 'who' and (t.data->>'show')::boolean is not true then t.data - 'phone' else t.data end) - 'book' || jsonb_build_object('id', t.id, 'kind', t.kind, 'brand', t.brand_id, 'pos', t.pos) order by t.pos, t.made_at, t.id), '[]')
       from g.day_things t where t.day_id = d.id and not t.gone and t.kind <> 'cost'),
     'marks', (select coalesce(jsonb_agg(jsonb_build_object('shot', s.shot_id, 'state', s.state, 'takes', s.takes, 'at', s.at) order by s.at, s.shot_id), '[]') from g.day_shots s where s.day_id = d.id));
 end
@@ -126,7 +126,9 @@ begin
   foreach k in array array['name', 'role', 'phone', 'text', 'where', 'label'] loop if length(coalesce(d->>k, '')) > 500 then raise exception 'bad_call'; end if; end loop;
   if p_kind = 'who' then
     if trim(coalesce(d->>'name', '')) = '' then raise exception 'needs_words'; end if;
-    x := jsonb_build_object('name', trim(d->>'name'), 'role', trim(coalesce(d->>'role', '')), 'phone', trim(coalesce(d->>'phone', '')), 'at', to_char(nullif(d->>'at', '')::time, 'HH24:MI'), 'show', coalesce((d->>'show')::boolean, false));
+    x := jsonb_build_object('name', trim(d->>'name'), 'role', trim(coalesce(d->>'role', '')), 'phone', trim(coalesce(d->>'phone', '')), 'at', to_char(nullif(d->>'at', '')::time, 'HH24:MI'), 'show', coalesce((d->>'show')::boolean, false))
+      -- Who it is in the studio's own book, so that day is a busy one there.
+      || jsonb_strip_nulls(jsonb_build_object('book', nullif(d->>'book', '')::uuid));
   elsif p_kind = 'slot' then
     x := jsonb_build_object('at', to_char((d->>'at')::time, 'HH24:MI'), 'text', say);
     if x->>'at' is null then raise exception 'bad_call'; end if;

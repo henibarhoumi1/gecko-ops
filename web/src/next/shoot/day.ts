@@ -34,6 +34,8 @@ export interface Thing {
   name?: string;
   role?: string;
   phone?: string;
+  /** Who it is in the studio's book. */
+  book?: string;
   show?: boolean;
   at?: string | null;
   text?: string;

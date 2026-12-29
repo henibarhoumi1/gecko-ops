@@ -7,6 +7,7 @@ import { Typist, type Op } from "./typist";
 import { Uploads } from "./upload";
 import type { Home, Month } from "./types";
 import { dayPresses, overDay, type Day } from "../shoot/day";
+import { overList, type List } from "../studio/things";
 
 /** What the last asking gave: the thing itself, how old it is, and what went wrong since. */
 export interface Copy<T> {
@@ -22,6 +23,8 @@ export interface State {
   home: Copy<Home>;
   months: Record<string, Copy<Month>>;
   days: Record<string, Copy<Day>>;
+  /** What the studio keeps: "book", "money"... (studio/things.ts). */
+  lists: Record<string, Copy<List>>;
   waiting: number;
   /** The last try to send got no answer. */
   silent: boolean;
@@ -36,7 +39,7 @@ export interface Note {
   undo?: () => void;
 }
 
-const NOTHING = { home: {}, months: {}, days: {}, waiting: 0, silent: false };
+const NOTHING = { home: {}, months: {}, days: {}, lists: {}, waiting: 0, silent: false };
 
 interface Options {
   shelf?: (person: string) => Promise<Shelf>;
@@ -47,7 +50,8 @@ interface Options {
 }
 
 const isDay = (what: string) => what.startsWith("day ");
-const shelfName = (what: string) => (isDay(what) ? what : `month ${what}`);
+const isList = (what: string) => what.startsWith("list ");
+const shelfName = (what: string) => (isDay(what) || isList(what) ? what : `month ${what}`);
 
 /**
  * Everything the screens show, and the only way they change anything. Reads come from the server and stay on the device for
@@ -128,6 +132,12 @@ export class Store {
     return h && overDay(this.#state.days[id]?.value, id, h, dayPresses(all), typing);
   }
 
+  /** What the studio keeps under one name, with what was just pressed on it. */
+  list<T extends List>(what: string): T | undefined {
+    const value = this.#state.lists[what]?.value as T | undefined;
+    return value && overList(value, this.#onTop());
+  }
+
   // ---------- starting and leaving ----------
   start(): () => void {
     const back = () => {
@@ -205,7 +215,7 @@ export class Store {
   }
 
   // ---------- reading ----------
-  /** A screen says which month it shows, or which day ("day <id>"). */
+  /** A screen says which month it shows, which day ("day <id>"), or which list ("list <name>"). */
   look(id: string): () => void {
     this.#open.add(id);
     void this.#look(id);
@@ -217,7 +227,9 @@ export class Store {
   async #look(id: string) {
     const now = () => this.#copy(id);
     if (!now()?.value) {
-      const kept = await this.#shelf?.kept<Copy<Month & Day>>(shelfName(id)).catch(() => undefined);
+      const kept = await this.#shelf
+        ?.kept<Copy<Month & Day & List>>(shelfName(id))
+        .catch(() => undefined);
       // "No signal" can come back faster than the device finds its own copy. A no from the server stands.
       const trouble = now()?.trouble;
       if (kept && !now()?.value && (!trouble || trouble === "offline"))
@@ -229,12 +241,14 @@ export class Store {
     if (this.#state.phase !== "in") return;
     await Promise.all([this.#read("home"), ...[...this.#open].map((id) => this.#read(id))]);
   }
-  #copy(what: string): Copy<Month | Day> | undefined {
+  #copy(what: string): Copy<Month | Day | List> | undefined {
+    if (isList(what)) return this.#state.lists[what.slice(5)];
     return isDay(what) ? this.#state.days[what.slice(4)] : this.#state.months[what];
   }
   #put(what: string, copy: Copy<unknown>) {
-    const { days, months } = this.#state;
-    if (isDay(what)) this.#set({ days: { ...days, [what.slice(4)]: copy as Copy<Day> } });
+    const { days, months, lists } = this.#state;
+    if (isList(what)) this.#set({ lists: { ...lists, [what.slice(5)]: copy as Copy<List> } });
+    else if (isDay(what)) this.#set({ days: { ...days, [what.slice(4)]: copy as Copy<Day> } });
     else this.#set({ months: { ...months, [what]: copy as Copy<Month> } });
   }
   /** One question at a time about the same thing. Asked again meanwhile: it asks once more when the first is back. */
@@ -267,9 +281,11 @@ export class Store {
         this.#set({ home: { value, at: Date.now() } });
         this.#listen(value);
       } else {
-        const value = isDay(what)
-          ? await this.wire.call<Day>("next_day", { p_day: what.slice(4) })
-          : await this.wire.call<Month>("next_month", { p_month: what });
+        const value = isList(what)
+          ? await this.wire.call<List>("next_list", { p_what: what.slice(5) })
+          : isDay(what)
+            ? await this.wire.call<Day>("next_day", { p_day: what.slice(4) })
+            : await this.wire.call<Month>("next_month", { p_month: what });
         if (this.#person !== person) return;
         this.#put(what, { value, at: Date.now() });
       }
@@ -307,6 +323,8 @@ export class Store {
   #listen(home: Home) {
     const side = home.me?.side;
     const wanted = new Set(side ? home.brands.map((b) => `g:${b.id}:${side}`) : []);
+    // What belongs to no brand, or to all of them.
+    if (home.me?.role === "founder" || home.me?.role === "producer") wanted.add("g:leads:gecko");
     for (const [topic, off] of this.#hearing)
       if (!wanted.has(topic)) {
         off();
@@ -395,7 +413,7 @@ export class Store {
     if (this.#state.silent || this.#state.home.trouble === "offline") return;
     this.typist.flush();
     await this.#shelf?.forget().catch(() => {});
-    this.#set({ months: {}, days: {} });
+    this.#set({ months: {}, days: {}, lists: {} });
     await this.refresh();
   }
 

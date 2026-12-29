@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { useApp } from "../base/context";
 import { Bad, Button, Choice, Field, Said, Tick, Window } from "../base/pieces";
+import { dinars } from "../offer/address";
+import { takenOn, useList, type Book } from "../studio/things";
 import { LENSES, LIGHTS } from "../write/formats";
 import { monthName, useLang, useWords } from "../words";
 import type { Day, Thing, ThingKind } from "./day";
@@ -15,8 +17,10 @@ export function FactsWindow({
   onClose,
   onMade,
 }: Shut & { day?: Day; onMade?: (id: string) => void }) {
-  const { store } = useApp();
-  const w = useWords().shoots;
+  const { store, list } = useList<Book>("book");
+  const words = useWords();
+  const w = words.shoots;
+  const places = list?.items.filter((p) => p.kind === "place") ?? [];
   const [x, setX] = useState(
     () =>
       Object.fromEntries(TEXTS.map((k) => [k, day?.[k] ?? ""])) as Record<
@@ -25,13 +29,23 @@ export function FactsWindow({
       >,
   );
   const [bad, setBad] = useState<"day" | "map" | null>(null);
+  /** A place from the book brings its address and its map. */
+  const put = (k: (typeof TEXTS)[number], v: string) => {
+    const p = k === "place" && places.find((y) => y.name === v);
+    setX({ ...x, [k]: v, ...(p && { address: p.address ?? "", map: p.map ?? "" }) });
+  };
   const field = (k: (typeof TEXTS)[number], more: object = {}) => ({
     value: x[k],
-    onChange: (e: { target: { value: string } }) => (
-      setX({ ...x, [k]: e.target.value }), setBad(null)
-    ),
+    onChange: (e: { target: { value: string } }) => {
+      put(k, e.target.value);
+      setBad(null);
+    },
     ...more,
   });
+  const known = places.find((p) => p.name === x.place);
+  // On the day itself, a place is taken by this very shoot.
+  const same = day?.day === x.day && day?.place === x.place;
+  const taken = known && x.day && !same && takenOn(list!, known, x.day) ? known.name : "";
   const save = (e: FormEvent) => {
     e.preventDefault();
     if (!x.day) return setBad("day");
@@ -68,7 +82,17 @@ export function FactsWindow({
           <Field label={w.until} type="time" {...field("until")} />
         </div>
         <Field label={w.name} maxLength={120} placeholder={w.namePlace} {...field("title")} />
-        <Field label={w.place} maxLength={200} {...field("place")} />
+        <Field label={w.place} maxLength={200} list="sd-places" {...field("place")} />
+        <datalist id="sd-places">
+          {places.map((p) => (
+            <option key={p.id} value={p.name} />
+          ))}
+        </datalist>
+        {taken && (
+          <p className="sd-warn" role="status">
+            {words.book.busyWarn(taken)}
+          </p>
+        )}
         <Field label={w.address} maxLength={400} {...field("address")} />
         <Field
           label={w.map}
@@ -174,7 +198,9 @@ export function ThingWindow({
   thing,
   onClose,
 }: Shut & { day: Day; kind: ThingKind; thing?: Thing }) {
-  const { store } = useApp();
+  const { store, list } = useList<Book>("book");
+  const lang = useLang();
+  const [paid, setPaid] = useState(true);
   const all = useWords();
   const w = all.shoots;
   const f = w.field;
@@ -183,6 +209,12 @@ export function ThingWindow({
   const [amount, setAmount] = useState(thing?.amount !== undefined ? String(thing.amount) : "");
   const [bad, setBad] = useState("");
   const set = (part: Partial<Thing>) => (setX({ ...x, ...part }), setBad(""));
+  const people = list?.items.filter((p) => p.kind === "person") ?? [];
+  const who = people.find((p) => p.id === x.book);
+  const fromBook = (id: string) => {
+    const p = people.find((y) => y.id === id);
+    set({ book: p?.id, name: p?.name ?? "", role: p?.role ?? "", phone: p?.phone ?? "" });
+  };
   const text = (
     k: "name" | "role" | "phone" | "text" | "where" | "label" | "at",
     label: string,
@@ -214,6 +246,11 @@ export function ThingWindow({
       ...(kind !== "shot" && { what: undefined }),
     };
     putThing(store, day.id, made, thing);
+    if (kind === "who" && !thing && who?.price && paid) {
+      const cost = { label: who.name, amount: who.price, pos: nextPos(day, "cost"), brand: null };
+      const id = crypto.randomUUID();
+      putThing(store, day.id, { id, kind: "cost", ...cost }, undefined, false);
+    }
     onClose();
   };
   const brands = (label: string, none: string) => (
@@ -242,6 +279,28 @@ export function ThingWindow({
       <form className="sd-form" onSubmit={save}>
         {kind === "who" && (
           <>
+            {!thing && people.length > 0 && (
+              <label className="field">
+                <span>{all.book.pickFrom}</span>
+                <select
+                  className="input"
+                  value={x.book ?? ""}
+                  onChange={(e) => fromBook(e.target.value)}
+                >
+                  <option value="">{all.book.pickNone}</option>
+                  {people.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.role ? `${p.name}, ${p.role}` : p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {who && takenOn(list!, who, day.day) && !thing && (
+              <p className="sd-warn" role="status">
+                {all.book.busyWarn(who.name)}
+              </p>
+            )}
             {text("name", f.name, { "data-first": true, bad: needs })}
             {text("role", f.role)}
             <div className="two">
@@ -249,6 +308,9 @@ export function ThingWindow({
               {text("at", f.at, { type: "time" })}
             </div>
             <Tick label={f.show} on={!!x.show} onSet={(show) => set({ show })} />
+            {!thing && !!who?.price && (
+              <Tick label={all.book.alsoCost(dinars(who.price, lang))} on={paid} onSet={setPaid} />
+            )}
           </>
         )}
         {kind === "slot" && (

@@ -1,0 +1,189 @@
+import { useEffect } from "react";
+import { useApp } from "../base/context";
+import type { Store } from "../data/store";
+import type { Parcel } from "../data/shelf";
+
+/** Something the studio keeps: somebody, a place, a payment, a task. Its own fields stand beside these. */
+export interface Thing {
+  id: string;
+  kind: string;
+  brand: string | null;
+  month: string | null;
+  reel: string | null;
+  day: string | null;
+  made?: string;
+}
+export interface List {
+  what: string;
+  today: string;
+  items: Thing[];
+}
+type Fields = Record<string, unknown>;
+
+export interface Stay {
+  from: string;
+  to: string;
+  why?: string;
+}
+/** A person, a place, or gear. */
+export interface BookThing extends Thing {
+  kind: "person" | "place" | "gear";
+  name: string;
+  role?: string;
+  phone?: string;
+  email?: string;
+  contact?: string;
+  ig?: string;
+  link?: string;
+  map?: string;
+  city?: string;
+  address?: string;
+  from?: string;
+  count?: number;
+  price?: number;
+  per?: Per;
+  rating?: number;
+  light?: string;
+  tags?: string[];
+  note?: string;
+  /** A small square, and the ids of the full pictures. */
+  photo?: string;
+  photos?: string[];
+  busy?: Stay[];
+}
+export const PER = ["hour", "half", "day", "shoot", "week", "item"] as const;
+export type Per = (typeof PER)[number];
+export interface Book extends List {
+  items: BookThing[];
+  /** The days they are on a shoot. */
+  shoots: { who: string; day: string; shoot: string }[];
+}
+
+// ---------- what was pressed, before the server has answered ----------
+interface Press {
+  p_what: string;
+  p_on: string;
+  p_data: Fields;
+}
+/** An undo carries what it puts back, as the press that would do it. */
+const things = (waiting: readonly Parcel[]): Press[] =>
+  waiting.flatMap((p) => {
+    if (p.door !== "next_press") return [];
+    const { p_what, p_on, p_data } = p.args as unknown as Press;
+    if (p_what === "undo" && p_data.thing)
+      return [{ p_what: "item", p_on: String(p_data.thing), p_data: p_data.back as Fields }];
+    return /^item|^ask_answer$/.test(p_what) ? [{ p_what, p_on, p_data }] : [];
+  });
+const OWN = new Set(["id", "kind", "brand", "month", "reel", "day"]);
+const merged = (had: Thing | undefined, id: string, d: Fields): Thing =>
+  Object.fromEntries(
+    Object.entries({ brand: null, month: null, reel: null, day: null, ...had, ...d, id }).filter(
+      ([k, v]) => OWN.has(k) || (v !== null && v !== undefined && v !== ""),
+    ),
+  ) as unknown as Thing;
+
+/** Which kinds stand in which list, so a new thing shows in its own. */
+const KINDS: Record<string, string[]> = { book: ["person", "place", "gear"] };
+
+export function overList<T extends List>(list: T, waiting: readonly Parcel[]): T {
+  let { items } = list;
+  for (const { p_what, p_on, p_data } of things(waiting)) {
+    const had = items.find((x) => x.id === p_on);
+    if (p_what === "item_drop" || (p_what === "item" && p_data.gone))
+      items = items.filter((x) => x.id !== p_on);
+    else if (p_what === "item" && had)
+      items = items.map((x) => (x === had ? merged(x, p_on, p_data) : x));
+    else if (p_what === "item" && KINDS[list.what]?.includes(String(p_data.kind)))
+      items = [...items, merged(undefined, p_on, p_data)];
+  }
+  return items === list.items ? list : { ...list, items };
+}
+type Name = { id: string; kind: BookThing["kind"]; name: string; role?: string };
+export function overBook(book: Name[], waiting: readonly Parcel[]): Name[] {
+  for (const { p_what, p_on, p_data: d } of things(waiting)) {
+    const had = book.find((x) => x.id === p_on);
+    if (p_what === "item_drop" || (p_what === "item" && d.gone))
+      book = book.filter((x) => x !== had);
+    else if (p_what === "item" && (had || KINDS.book!.includes(String(d.kind)))) {
+      const { name = had?.name ?? "", role = had?.role, kind = had?.kind } = d as Partial<Name>;
+      const now = { id: p_on, kind: kind!, name, ...(role && { role }) };
+      book = had ? book.map((x) => (x === had ? now : x)) : [...book, now];
+    }
+  }
+  return book;
+}
+/** The answers a client just gave, and the questions Gecko just took back. */
+export function overAsks<T extends { id: string }>(
+  asks: T[],
+  waiting: readonly Parcel[],
+  me: string,
+): T[] {
+  for (const { p_what, p_on, p_data: d } of things(waiting)) {
+    if (p_what === "item_drop") asks = asks.filter((x) => x.id !== p_on);
+    if (p_what === "ask_answer")
+      asks = asks.map((x) =>
+        x.id === p_on ? { ...x, state: d.state, answer: d.answer || undefined, by: me } : x,
+      );
+    if (p_what === "item" && "state" in d)
+      asks = asks.map((x) => (x.id === p_on ? { ...x, state: d.state ?? undefined } : x));
+  }
+  return asks;
+}
+
+// ---------- pressing ----------
+export function useList<T extends List>(what: string) {
+  const { store, state } = useApp();
+  useEffect(() => store.look(`list ${what}`), [store, what]);
+  return { store, list: store.list<T>(what), copy: state.lists[what] };
+}
+
+const same = (a: unknown, b: unknown) =>
+  (a ?? null) === (b ?? null) || JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+/** Writes a thing down. Only what is different goes, so two people on one page don't write over each other. */
+export function putThing(
+  store: Store,
+  {
+    id = crypto.randomUUID(),
+    was,
+    kind,
+    data,
+  }: {
+    id?: string;
+    kind: string;
+    was?: object;
+    data: Fields;
+  },
+  toast?: string,
+  name?: string,
+): string {
+  const old = (was ?? {}) as Fields;
+  const patch = Object.fromEntries(
+    Object.entries(data)
+      .filter(([k, v]) => !same(v === "" ? null : v, old[k]))
+      .map(([k, v]) => [k, v === "" || v === undefined ? null : v]),
+  );
+  if (was && !Object.keys(patch).length) return id;
+  const { id: press } = store.press("item", id, was ? patch : { ...patch, kind });
+  const back = was
+    ? Object.fromEntries(Object.keys(patch).map((k) => [k, old[k] ?? null]))
+    : { gone: true };
+  const undo = () => void store.press("undo", press, { thing: id, back });
+  if (toast) store.say(`studio.${toast}`, name, undo);
+  return id;
+}
+export function dropThing(store: Store, t: Thing, name: string, toast = "aside") {
+  const { id: press } = store.press("item_drop", t.id);
+  store.say(
+    `studio.${toast}`,
+    name,
+    () => void store.press("undo", press, { thing: t.id, back: { ...t } }),
+  );
+}
+
+/** Is this person or this place taken on a day, and by what? */
+export function takenOn(book: Pick<Book, "shoots">, t: BookThing, day: string): Stay | null {
+  const stay = t.busy?.find((b) => b.from <= day && day <= b.to);
+  if (stay) return stay;
+  const shoot = book.shoots.some((s) => s.who === t.id && s.day === day);
+  return shoot ? { from: day, to: day } : null;
+}

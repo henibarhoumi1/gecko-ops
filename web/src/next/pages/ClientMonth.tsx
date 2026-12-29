@@ -11,6 +11,7 @@ import { HelpCard } from "./Help";
 import { MoneyPart } from "./MoneyPart";
 import { ClientReel } from "./ClientReel";
 import { PaperPage, YourPapers } from "./Papers";
+import { AskCards } from "../studio/Asks";
 import { GeckoRefs, YourRefs } from "./Refs";
 import { TellCard, TellUs } from "./TellUs";
 import { useTitle } from "./title";
@@ -156,8 +157,11 @@ function Inside({ month, name }: { month: Month; name: string }) {
   if (paper && month.papers?.some((p) => p.id === paper))
     return <PaperPage id={paper} onBack={() => show(null)} />;
   const card = asks && <TellCard asks={asks} brand={month.brand.name} onOpen={() => tell(true)} />;
+  // Who and where: with the rest when it was answered, before it while it waits.
+  const asking = month.asks?.some((a) => !a.state);
   const around = (
     <>
+      {!asking && <AskCards month={month} />}
       <GeckoRefs month={month} reel={null} />
       <YourRefs month={month} reel={null} />
       <YourPapers papers={month.papers ?? []} onRead={show} />
@@ -180,6 +184,7 @@ function Inside({ month, name }: { month: Month; name: string }) {
       <>
         <h1 className="h1 big">{w.client.emptyTitle(title)}</h1>
         <p className="lead">{w.client.empty}</p>
+        {asking && <AskCards month={month} />}
         {card}
         <HelpCard month={month} />
         {around}
@@ -187,7 +192,13 @@ function Inside({ month, name }: { month: Month; name: string }) {
     );
   return (
     <>
-      <h1 className="h1 big">{waiting ? w.client.waitingTitle(waiting) : w.client.nothingTitle}</h1>
+      <h1 className="h1 big">
+        {waiting
+          ? w.client.waitingTitle(waiting)
+          : asking
+            ? w.book.clientTitle
+            : w.client.nothingTitle}
+      </h1>
       <p className="lead">
         <Said>{w.client.hello(name, month.brand.name)}</Said>
       </p>
@@ -202,6 +213,7 @@ function Inside({ month, name }: { month: Month; name: string }) {
           {w.read.open}
         </Button>
       )}
+      {asking && <AskCards month={month} />}
       <HelpCard month={month} />
       <h2 className="h2">{w.client.list(title)}</h2>
       <ul className="list">

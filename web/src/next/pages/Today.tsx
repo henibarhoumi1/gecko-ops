@@ -104,6 +104,13 @@ export function Today() {
         under: <Said>{[filmed(d), d.at, d.place].filter(Boolean).join(", ")}</Said>,
       });
   }
+  for (const a of home.asks ?? [])
+    if (a.state)
+      moves.push({
+        ...{ key: `ask ${a.id}`, to: `/months/${a.month}` },
+        text: (a.state === "yes" ? w.book.todayYes : w.book.todayNo)(a.by ?? "", a.name),
+        under: <Said>{brand(a.brand)}</Said>,
+      });
   for (const s of value?.shoots ?? []) {
     const n = between(today, s.day);
     if (n >= 0 && n <= 4)

@@ -178,6 +178,18 @@ export interface Home {
   host?: { name: string; photo: string | null } | null;
   /** Only for whoever sells: the founder and the producer. */
   offers?: Offer[];
+  /** People, places and gear by name, for the same two. */
+  book?: { id: string; kind: "person" | "place" | "gear"; name: string; role?: string }[];
+  /** Who and where a client is asked about, and for two days what they said. */
+  asks?: {
+    id: string;
+    month: string;
+    brand: string;
+    name: string;
+    state?: "yes" | "no";
+    by?: string;
+    at: string;
+  }[];
   /** The shoot days, the latest first. For the same two. */
   days?: DayRow[];
   /** The months whose client is asked about the brand. Gecko's founder and producer, and the client. */
@@ -263,12 +275,29 @@ export interface Month {
   money?: Payment[] | null;
   people: Person[] | null;
   log: LogLine[] | null;
+  /** Who and where, for the client to say yes to. */
+  asks?: Ask[];
   /** What to look at, and ideas, from both sides. */
   refs?: Ref[];
   /** What is kept about this brand, as far as this person may open it. */
   papers?: Paper[];
   /** An invitation to help with the day of a collaboration. A wish, never a payment. */
   help?: Help | null;
+}
+/** One question to a client: is this person, or this place, right? They see this and nothing else about them. */
+export interface Ask {
+  id: string;
+  who: string;
+  kind: "person" | "place";
+  name: string;
+  role?: string;
+  photo?: string;
+  photos?: string[];
+  words?: string;
+  state?: "yes" | "no";
+  answer?: string;
+  by?: string;
+  at: string;
 }
 export interface Help {
   amount: number;

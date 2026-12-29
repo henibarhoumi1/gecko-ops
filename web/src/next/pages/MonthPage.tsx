@@ -22,6 +22,7 @@ import { Answers } from "./Answers";
 import { AskForm } from "./AskForm";
 import { HelpPart } from "./Help";
 import { MonthPapers } from "./Papers";
+import { AskPart } from "../studio/Asks";
 import { MonthRefs, RefsTab } from "./Refs";
 import { Invite } from "./Invite";
 import { mayRun } from "./Team";
@@ -283,6 +284,7 @@ function About({ month }: { month: Month }) {
       <ShootPart month={month} may={mayRun(store.home()?.me)} />
       <MoneyPart month={month} may={mayRun(store.home()?.me)} />
       {mayRun(store.home()?.me) && month.people && <People month={month} people={month.people} />}
+      {mayRun(store.home()?.me) && <AskPart month={month} />}
       {mayRun(store.home()?.me) && <AskForm month={month} />}
       {mayRun(store.home()?.me) && <HelpPart month={month} />}
       <section>
