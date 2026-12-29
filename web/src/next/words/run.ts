@@ -197,7 +197,7 @@ export const brandsFr: typeof brandsEn = {
   months: (n) => s(n, "1 mois", "mois"),
   live: (n) => s(n, "1 reel en ligne", "reels en ligne"),
   offered: (title) => `Proposition : ${title}`,
-  oldPortal: "Ses vidéos dans l'ancien portail",
+  oldPortal: "Ses vidéos dans l’ancien portail",
   rename: "Changer le nom",
   name: "Nom de la marque",
   who: "Qui ils sont",

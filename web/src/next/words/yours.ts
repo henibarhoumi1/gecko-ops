@@ -37,7 +37,7 @@ export const yoursFr: YoursWords = {
   results: "Résultats",
   brand: "Votre marque",
   shootNone:
-    "Le jour n'est pas encore choisi. Il sera ici, avec où venir et ce qu'il faut apporter.",
+    "Le jour n’est pas encore choisi. Il sera ici, avec où venir et ce qu’il faut apporter.",
   where: "Où",
   map: "Ouvrir la carte",
   who: "Qui sera là",
@@ -45,14 +45,14 @@ export const yoursFr: YoursWords = {
   past: "Ce jour est passé. Merci.",
   filesNone: "Vos vidéos finies seront ici, prêtes à télécharger.",
   filesLead: (n) => s(n, "Une est prête.", "sont prêtes."),
-  locked: "Les fichiers s'ouvrent quand le solde est arrivé.",
+  locked: "Les fichiers s’ouvrent quand le solde est arrivé.",
   voice: "Comment parle votre marque",
   dos: "Toujours",
   donts: "Jamais",
   voiceLead:
-    "C'est ce qu'on garde en tête en écrivant pour vous. Dites-nous si quelque chose sonne faux.",
-  with: "Qui d'autre voit cette page",
+    "C’est ce qu’on garde en tête en écrivant pour vous. Dites-nous si quelque chose sonne faux.",
+  with: "Qui d’autre voit cette page",
   you: "vous",
   may: { decides: "dit oui et change les mots", reads: "lit seulement", money: "voit les prix" },
-  gecko: "Et l'équipe de Gecko.",
+  gecko: "Et l’équipe de Gecko.",
 };

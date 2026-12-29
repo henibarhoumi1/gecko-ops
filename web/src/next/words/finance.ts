@@ -362,7 +362,7 @@ export const financeFr: typeof financeEn = {
   cancelGo: "L’annuler",
   toInvoice: "Faire la facture",
   payFor: "Le paiement concerné",
-  payForHint: "Liée au paiement d'un mois, elle est comptée une seule fois.",
+  payForHint: "Liée au paiement d’un mois, elle est comptée une seule fois.",
   payAlone: "Aucun, elle est à part",
   half: (amount) => `La première moitié, ${amount}`,
   whole: (amount) => `La totalité, ${amount}`,

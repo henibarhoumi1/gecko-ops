@@ -75,10 +75,10 @@ export const moveEn = {
 export type MoveWords = typeof moveEn;
 export const moveFr: MoveWords = {
   title: "Emménager",
-  lead: "Ce que contient l'ancienne application arrive d'un geste. C'est une copie : rien ne change là-bas, et vous pouvez recommencer dès qu'il y a du nouveau.",
+  lead: "Ce que contient l’ancienne application arrive d’un geste. C’est une copie : rien ne change là-bas, et vous pouvez recommencer dès qu’il y a du nouveau.",
   there: (there, here) =>
     there === 0
-      ? "L'ancienne application n'en a pas"
+      ? "L’ancienne application n’en a pas"
       : here >= there
         ? `Tout est là : ${there}`
         : here
@@ -98,7 +98,7 @@ export const moveFr: MoveWords = {
   money: "Argent et factures",
   moneyLead: "Ce qui est entré, ce qui est sorti, et chaque facture avec son numéro.",
   tasks: "Tâches et dates à venir",
-  tasksLead: "Ce qui n'est pas encore fait, et ce qui vient dans le calendrier.",
+  tasksLead: "Ce qui n’est pas encore fait, et ce qui vient dans le calendrier.",
   came: (n, known) =>
     n === 0
       ? "Rien de nouveau là-bas."
@@ -111,19 +111,19 @@ export const moveFr: MoveWords = {
   photosLeft: (n) =>
     s(
       n,
-      "1 photo est sur un site qui ne la laisse pas copier. Elle s'affiche de là-bas.",
-      "photos sont sur des sites qui ne les laissent pas copier. Elles s'affichent de là-bas.",
+      "1 photo est sur un site qui ne la laisse pas copier. Elle s’affiche de là-bas.",
+      "photos sont sur des sites qui ne les laissent pas copier. Elles s’affichent de là-bas.",
     ),
   photosAgain: "Copier les photos",
   latest: "Prendre les nouveautés",
   latestOf: (month) => `Prendre les nouveautés de ${month}`,
-  latestTitle: "Les nouveautés de l'ancienne application",
+  latestTitle: "Les nouveautés de l’ancienne application",
   latestLead:
     "Les nouvelles vidéos, leurs versions, chaque remarque avec sa seconde, et qui a dit oui.",
   news: (n) => s(n, "1 vidéo a du nouveau là-bas", "vidéos ont du nouveau là-bas"),
   noNews: "Rien de nouveau là-bas",
   pair: "À quel reel va chaque vidéo ?",
-  pairLead: "Regardez chacune avant d'appuyer. Deux vidéos ne partagent pas un reel.",
+  pairLead: "Regardez chacune avant d’appuyer. Deux vidéos ne partagent pas un reel.",
   fixed: (reel) => `Va sur ${reel}, comme avant`,
   alone: "Un reel à elle",
   about: (versions, notes) =>
@@ -139,11 +139,11 @@ export const moveFr: MoveWords = {
   latestLeft: (names) => `Laissées telles quelles, car leur reel a déjà sa vidéo ici : ${names}`,
   pages: "Pages et documents",
   pagesLead:
-    "Ce que vous avez écrit dans les pages de l'ancienne application. Elles ne viennent pas : gardez-les dans un fichier.",
+    "Ce que vous avez écrit dans les pages de l’ancienne application. Elles ne viennent pas : gardez-les dans un fichier.",
   pagesN: (n) => s(n, "une page", "pages en tout"),
-  pagesNone: "Vous n'y avez écrit aucune page",
+  pagesNone: "Vous n’y avez écrit aucune page",
   pagesKeep: "Les garder dans un fichier",
-  pagesFile: "Pages de l'ancienne application",
+  pagesFile: "Pages de l’ancienne application",
 };
 
 export const setEn = {
@@ -212,38 +212,38 @@ export const setFr: SetWords = {
   title: "Réglages",
   team: "Qui travaille ici",
   teamLead: "Chacun entre avec son propre lien, et voit ce dont son travail a besoin.",
-  open: "Ouvrir l'équipe",
+  open: "Ouvrir l’équipe",
   roles: [
     [
       "Fondateur",
-      "Tout, et le seul à changer qui travaille ici, ces réglages et l'adresse de Claude.",
+      "Tout, et le seul à changer qui travaille ici, ces réglages et l’adresse de Claude.",
     ],
-    ["Production", "Chaque marque, chaque mois, l'argent et les prospects. Parle aux clients."],
+    ["Production", "Chaque marque, chaque mois, l’argent et les prospects. Parle aux clients."],
     [
       "Montage",
       "Les vidéos, la voix et les tâches de ses marques. Ni argent, ni numéros, ni prospects.",
     ],
-    ["En tournage", "Une journée, par un lien : quand, où, avec qui, quoi apporter. Rien d'autre."],
+    ["En tournage", "Une journée, par un lien : quand, où, avec qui, quoi apporter. Rien d’autre."],
     ["Client·e", "Ce qui leur a été donné. Qui paie voit aussi les paiements et les factures."],
   ],
   prices: "Prix et coordonnées",
   pricesLead:
-    "Les formules, ce que coûtent les gens, l'objectif du mois, et le bas de vos papiers.",
+    "Les formules, ce que coûtent les gens, l’objectif du mois, et le bas de vos papiers.",
   pricesOpen: "Ouvrir les prix",
   dates: "Délais",
   patience: "Un mot sur WhatsApp est prêt après tant de jours sans réponse",
-  editDays: "Un montage prend tant de jours, si personne n'a choisi",
+  editDays: "Un montage prend tant de jours, si personne n’a choisi",
   days: (n) => s(n, "1 jour", "jours"),
   moving: "Emménager",
-  movingLead: "Faites venir ce que l'ancienne application contient encore.",
-  movingOpen: "Ouvrir l'emménagement",
+  movingLead: "Faites venir ce que l’ancienne application contient encore.",
+  movingOpen: "Ouvrir l’emménagement",
   space: "Place pour les fichiers",
   broke: "Ce qui a cassé",
-  brokeLead: "Les problèmes se signalent tout seuls. Vous n'avez rien à noter.",
+  brokeLead: "Les problèmes se signalent tout seuls. Vous n’avez rien à noter.",
   brokeOpen: "Les voir",
   aside: "Mis de côté",
-  asideLead: "Rien n'est jamais supprimé. Ce qui a été mis de côté attend ici.",
-  asideNone: "Rien n'est de côté.",
+  asideLead: "Rien n’est jamais supprimé. Ce qui a été mis de côté attend ici.",
+  asideNone: "Rien n’est de côté.",
   asideNot: "Rien ici sous ce nom.",
   back: "Remettre",
   backOf: (name) => `Remettre ${name}`,
