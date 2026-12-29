@@ -119,7 +119,7 @@ export function ReportSheet({
                   {wins.map((r) => (
                     <span key={r.id} className="a4-text">
                       <Said>
-                        {`${name(r)}: ${w.won(
+                        {`${name(r)}${lang === "fr" ? " :" : ":"} ${w.won(
                           w.whichBig[r.won.hook],
                           n(Math.max(r.won.a, r.won.b), lang),
                           n(Math.min(r.won.a, r.won.b), lang),

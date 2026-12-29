@@ -150,7 +150,8 @@ export const resultsFr: ResultsWords = {
     brand: "Pour",
     month: "Mois",
     counted: "Compté sur",
-    reels: (n, all) => (n === all ? s(n, "1 reel", "reels") : `${n} reels sur ${all}`),
+    reels: (n, all) =>
+      n === all ? s(n, "1 reel", "reels") : `${n} ${n < 2 ? "reel" : "reels"} sur ${all}`,
     reel: "Le reel",
     best: "Celui qui est allé le plus loin",
     hooks: "Deux débuts, un gagnant",
