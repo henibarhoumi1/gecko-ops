@@ -212,6 +212,14 @@ export const fr: Words = {
     emptyTitle: (month) => `${month} commence ici`,
     empty:
       "Gecko prépare vos idées. Vous recevrez un seul message, quand il y aura quelque chose à lire.",
+    road: "Où en est votre projet",
+    stage: {
+      creative: "idées et scripts",
+      production: "à tourner",
+      post: "au montage",
+      ready: "prêts",
+      live: "en ligne",
+    },
     waitingTitle: (n) =>
       n === 1 ? "Une chose attend votre oui" : `${n} choses attendent votre oui`,
     nothingTitle: "Rien ne vous attend",

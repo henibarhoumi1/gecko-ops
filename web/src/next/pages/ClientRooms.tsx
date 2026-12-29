@@ -6,6 +6,7 @@ import { keepFile } from "../base/keep";
 import { Bad, Button, Icon, Ring, Joined, Said, Waiting, stageOf } from "../base/pieces";
 import { COLS, colOf, type Board, type Card } from "../day/board";
 import { here } from "../day/day";
+import { STAGES, roomOf } from "../day/rooms";
 import type { Month, MonthRow, Reel } from "../data/types";
 import { instagram, useAsked } from "../leads/leads";
 import { dinars } from "../offer/address";
@@ -39,16 +40,6 @@ interface Room {
   onWho: () => void;
 }
 
-/** Where a reel stands, in the words the rooms have. */
-const roomOf = (r: Reel) =>
-  r.step === "idea" || r.step === "script"
-    ? "creative"
-    : r.step === "shoot"
-      ? "production"
-      : r.step === "edit"
-        ? "post"
-        : r.step;
-const STAGES = ["creative", "production", "post", "ready", "live"] as const;
 const WAY = {
   creative: "/creative",
   production: "/production",

@@ -207,6 +207,14 @@ export const en = {
     hello: (name: string, brand: string) => `Hello ${name}, this is where ${brand} stands.`,
     emptyTitle: (month: string) => `${month} starts here`,
     empty: "Gecko is preparing your ideas. You'll get one message when there's something to read.",
+    road: "Where your project stands",
+    stage: {
+      creative: "ideas and scripts",
+      production: "to film",
+      post: "in the edit",
+      ready: "ready",
+      live: "online",
+    },
     waitingTitle: (n: number) =>
       n === 1 ? "One thing needs your yes" : `${n} things need your yes`,
     nothingTitle: "Nothing waits for you",

@@ -967,8 +967,8 @@ textarea.input {
   white-space: nowrap;
 }
 .cl-top nav a[aria-current="page"] {
-  background: var(--ink);
-  color: #fff;
+  background: var(--w2);
+  color: var(--ink);
 }
 .cl-top .me {
   width: auto;
@@ -4230,7 +4230,7 @@ video.pl-f {
   gap: 6px;
   margin-top: 10px;
 }
-.sp-steps a {
+.sp-steps :is(a, p) {
   display: grid;
   gap: 2px;
   height: 100%;
@@ -4244,7 +4244,7 @@ video.pl-f {
 .sp-steps b {
   font: 400 24px/26px var(--se);
 }
-.sp-steps .none a {
+.sp-steps .none :is(a, p) {
   background: none;
   box-shadow: inset 0 0 0 1px var(--ln);
   color: var(--t2);
