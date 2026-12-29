@@ -94,6 +94,7 @@ select pg_temp.did(833, 'undo', '{}', 832); select extensions.is(pg_temp.pays(),
 select pg_temp.did(834, 'month_price', '{"price": 490}', 31); select extensions.is((select jsonb_agg(jsonb_build_array(y->>'label', y->'amount')) from jsonb_array_elements(public.next_month(pg_temp.id(31))->'money') y), '[["full", 490.000]]', 'a small one is paid at once');
 select pg_temp.did(835, 'month_price', '{"price": 2999, "deposit": 1499.5}', 31); select extensions.is((select sum((y->>'amount')::numeric) from jsonb_array_elements(public.next_month(pg_temp.id(31))->'money') y), 2999.000, 'or in two');
 select extensions.is(jsonb_array_length(public.next_list('money')->'payments'), 4, 'a payment of nothing is no payment');
+select pg_temp.did(836, 'month_price', '{"price": 0}', 31); select extensions.is((select count(*)::int from jsonb_array_elements(public.next_month(pg_temp.id(31))->'money') y where y->>'opens' is not null), 0, 'a month for nothing waits for no money');
 
 reset role;
 select extensions.ok(not has_function_privilege('anon', 'g.press(uuid, text, uuid, text, jsonb)', 'execute') and not has_function_privilege('authenticated', 'g.list_money()', 'execute') and not has_function_privilege('authenticated', 'g.press_things(uuid, text, uuid, text, jsonb)', 'execute'), 'the back doors are shut');

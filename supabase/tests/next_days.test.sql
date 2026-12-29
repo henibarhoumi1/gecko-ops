@@ -96,6 +96,11 @@ select pg_temp.did(437, 'day_reels', pg_temp.reels(61, 62)); select pg_temp.did(
 select extensions.is(pg_temp.mark(170)->>'takes', '4', 'filmed after the reel left the plan: filmed all the same'); select pg_temp.did(439, 'day_reels', pg_temp.reels(60, 61, 62));
 select pg_temp.did(440, 'shot_note', jsonb_build_object('shot', pg_temp.id(170), 'text', 'Take two, the steam')); select pg_temp.did(441, 'shot_note', jsonb_build_object('shot', pg_temp.id(170), 'text', 'Oops')); select pg_temp.did(442, 'undo', '{}', 441);
 select extensions.is(jsonb_array_length(pg_temp.d()->'notes'), 1, 'one note stays');
+select pg_temp.did(443, 'shot_note', jsonb_build_object('shot', pg_temp.id(170), 'id', pg_temp.id(440), 'gone', true)); select extensions.is(jsonb_array_length(pg_temp.d()->'notes'), 0, 'a note can be taken away');
+select extensions.throws_ok($$select pg_temp.did(444, 'shot_note', jsonb_build_object('shot', pg_temp.id(170), 'id', pg_temp.id(440), 'gone', true))$$, 'P0001', 'not_found', 'once');
+select pg_temp.did(445, 'undo', '{}', 443); select extensions.is(pg_temp.d()->'notes'->0->>'text', 'Take two, the steam', 'and come back');
+select pg_temp.did(446, 'shot', jsonb_build_object('shot', pg_temp.id(170), 'state', 'again', 'takes', 3)); select extensions.is(pg_temp.mark(170)->>'state' || (pg_temp.mark(170)->>'takes'), 'again3', 'a press taken back, long after, is one try less');
+select pg_temp.did(447, 'shot', jsonb_build_object('shot', pg_temp.id(170), 'state', 'got', 'takes', 99)); select extensions.is(pg_temp.mark(170)->>'takes', '3', 'and never one more');
 select pg_temp.as_('a3'); select extensions.is((select x->'set'->0->>'text' from jsonb_array_elements(public.next_month(pg_temp.id(30))->'reels') x where x->>'id' = pg_temp.id(60)::text), 'Take two, the steam', 'the editor finds it beside the video');
 select extensions.throws_ok($$select pg_temp.d()$$, 'P0001', 'not_you', 'and not the day'); select extensions.is(public.next_home()->'days', null, 'nor the days');
 select pg_temp.as_('a5'); select extensions.throws_ok($$select pg_temp.d()$$, 'P0001', 'not_you', 'a client reads no plan'); select extensions.unalike(public.next_month(pg_temp.id(30))::text, '%the steam%', 'nor what was said on set');

@@ -59,7 +59,7 @@ export function LatestWindow({
         x.left.length && w.latestLeft(x.left.join(", ")),
       ];
       store.say("studio.latest", text.filter(Boolean).join(" "), () => {
-        store.press("undo", press.id, { month });
+        store.press("undo", press.id);
         store.say("undone");
       });
     } catch (error) {

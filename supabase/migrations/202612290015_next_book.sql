@@ -214,6 +214,8 @@ begin
         -- An answer is the client's to give. Asked again, or in other words, the question is open again.
         if i.kind = 'ask' then d := d - 'state' - 'answer' - 'by' - 'at'; i.data := i.data - 'state' - 'answer' - 'by' - 'at'; end if;
         i.data := g.clean(i.data || d, spec);
+        -- There is one of each of these, under an id of its own. Written again after it was taken back, it is there again.
+        if i.kind in ('brand', 'report', 'studio') then i.gone := false; end if;
         if i.reel_id is not null then select * into r from g.reels where id = i.reel_id and not gone; if r.id is null then raise exception 'not_found'; end if; i.month_id := r.month_id; end if;
         if i.month_id is not null then select * into m from g.months where id = i.month_id and not gone; if m.id is null then raise exception 'not_found'; end if; i.brand_id := m.brand_id; end if;
         if i.brand_id is not null and not exists (select 1 from g.brands b where b.id = i.brand_id and not b.gone and g.sees(me, b.id)) then raise exception 'not_found'; end if;

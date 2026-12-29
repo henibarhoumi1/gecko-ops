@@ -20,7 +20,7 @@ import {
   type PaperLine,
 } from "../studio/money";
 import { dropThing, putThing, useList } from "../studio/things";
-import { WORDS, useLang, useWords } from "../words";
+import { WORDS, monthName, useLang, useWords } from "../words";
 import { paidOn, standing } from "./Finance";
 import { useNo } from "./no";
 import { mayRun } from "./Team";
@@ -322,6 +322,21 @@ function Done({ money, paper: p }: { money: Money; paper: Paper }) {
         },
       })}`,
     );
+  // The payments it can stand for: its brand's, without another invoice.
+  const pays = money.payments.filter(
+    (x) =>
+      (!p.brand || x.brand === p.brand) &&
+      !papersOf(money).some((d) => d.id !== p.id && d.money === x.id && d.state !== "void"),
+  );
+  const brands = store.home()?.brands;
+  const payName = (x: Money["payments"][number]) =>
+    [
+      brands?.find((b) => b.id === x.brand)?.name,
+      monthName(x.name, lang, true),
+      `${all.money.label[x.label as "deposit"] ?? x.label} ${dinars(x.amount, lang)}`,
+    ]
+      .filter(Boolean)
+      .join(", ");
   const invoice = (half: boolean) => {
     const first = WORDS[p.lang].paper.deposit;
     make({
@@ -362,7 +377,8 @@ function Done({ money, paper: p }: { money: Money; paper: Paper }) {
             {p.paid ? w.notYet : w.arrived}
           </Button>
         )}
-        <Button onClick={() => make({})}>{w.copy}</Button>
+        {/* The one that takes the place of a cancelled one is for the same payment. */}
+        <Button onClick={() => make(p.state === "void" ? { money: p.money } : {})}>{w.copy}</Button>
         {p.type === "invoice" && p.state !== "void" && !paidOn(money, p) && (
           <Button look="quiet" onClick={() => setAsking(true)}>
             {w.cancel}
@@ -377,6 +393,29 @@ function Done({ money, paper: p }: { money: Money; paper: Paper }) {
             <Button onClick={() => invoice(false)}>{w.whole(dinars(total, lang))}</Button>
           </span>
         </section>
+      )}
+      {p.type === "invoice" && p.state !== "void" && pays.length > 0 && (
+        <label className="field">
+          <span>{w.payFor}</span>
+          <select
+            className="input"
+            value={p.money ?? ""}
+            onChange={(e) => {
+              const x = pays.find((y) => y.id === e.target.value);
+              say(x ? { money: x.id, month: x.month, brand: x.brand } : { money: undefined });
+              // It came in already, so the payment did.
+              if (x && p.paid && !x.paid) store.press("paid", x.id);
+            }}
+          >
+            <option value="">{w.payAlone}</option>
+            {pays.map((x) => (
+              <option key={x.id} value={x.id}>
+                {payName(x)}
+              </option>
+            ))}
+          </select>
+          <span className="mt">{w.payForHint}</span>
+        </label>
       )}
       {asking && (
         <Window title={w.cancelTitle(p.number!)} onClose={() => setAsking(false)}>

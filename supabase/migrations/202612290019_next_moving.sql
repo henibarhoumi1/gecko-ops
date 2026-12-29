@@ -7,7 +7,7 @@
 -- 5. The latest of a campaign that was copied before: its new videos, versions, notes and yeses, each on the reel the founder said.
 -- 6. Only the founder, and only from a studio where they are the founder. Ten minutes to take it back.
 
-create table g.came (old text primary key, kind text not null, to_id uuid not null, press uuid not null, at timestamptz not null default clock_timestamp(), gone boolean not null default false);
+create table g.came (old text primary key, kind text not null, to_id uuid not null, press uuid not null, month_id uuid, at timestamptz not null default clock_timestamp(), gone boolean not null default false);  -- month_id: a line or an invoice that turned out to be a payment of that month
 create index on g.came (press);
 create table g.moves (id uuid primary key, n bigint generated always as identity, at timestamptz not null default clock_timestamp(), person_id uuid not null references g.people(id), what text not null, was jsonb not null default '{}', now jsonb not null default '{}', undone boolean not null default false);
 alter table g.came enable row level security; alter table g.moves enable row level security;
@@ -43,10 +43,17 @@ $$;
 
 -- One thing, cleaned as if somebody had typed it. True: it came. False: it is here already.
 create function g.move_in(p_press uuid, me g.people, p_old text, p_kind text, d jsonb, p_day date default null, p_brand uuid default null, p_month uuid default null) returns boolean language plpgsql set search_path = '' as $$
-declare i uuid := gen_random_uuid(); c g.came;
+declare i uuid := gen_random_uuid(); c g.came; back boolean;
 begin
   select * into c from g.came where old = p_old;
   if c.old is not null and not c.gone then return false; end if;
+  -- It came before and was taken back: the same one is there again. If somebody brought it back by hand, it is theirs, as it is.
+  if c.kind = p_kind and exists (select 1 from g.things t where t.id = c.to_id) then
+    update g.things set gone = false, brand_id = p_brand, month_id = p_month, day = p_day, data = data || g.clean(jsonb_strip_nulls(d), g.thing_spec(p_kind)), changed_at = clock_timestamp() where id = c.to_id and gone;
+    back := found;
+    update g.came set gone = false, press = case when back then p_press else press end, month_id = null, at = clock_timestamp() where old = p_old;
+    return back;
+  end if;
   insert into g.things (id, kind, brand_id, month_id, day, data, by_id) values (i, p_kind, p_brand, p_month, p_day, g.clean(jsonb_strip_nulls(d), g.thing_spec(p_kind)), me.id);
   insert into g.came (old, kind, to_id, press) values (p_old, p_kind, i, p_press) on conflict (old) do update set to_id = i, kind = p_kind, press = p_press, gone = false, at = clock_timestamp();
   return true;
@@ -194,13 +201,51 @@ begin
 
   -- What stands on our invoices, if nobody wrote it here yet.
   select * into s from public.invoice_settings t where t.workspace_id = any (ws) and trim(t.legal_name || t.payment) <> '' limit 1;
-  if s.workspace_id is not null and not exists (select 1 from g.things t where t.id = '00000000-0000-4000-9000-000000000020') and not g.has_come('details') then
+  if s.workspace_id is not null and not exists (select 1 from g.things t where t.id = '00000000-0000-4000-9000-000000000020' and not t.gone) and not g.has_come('details') then
     begin
-      insert into g.things (id, kind, data, by_id) values ('00000000-0000-4000-9000-000000000020', 'studio', g.clean(jsonb_strip_nulls(jsonb_build_object('goal', 3000, 'valid', 14, 'days', s.due_days, 'seller', left(g.stack(s.legal_name, s.address, s.tax_id, s.contact), 1000), 'seller_en', left(g.stack(s.legal_name, s.address, s.tax_id, s.contact), 1000), 'terms', s.payment, 'terms_en', s.payment)), g.thing_spec('studio')), me.id);
+      insert into g.things (id, kind, data, by_id) values ('00000000-0000-4000-9000-000000000020', 'studio', g.clean(jsonb_strip_nulls(jsonb_build_object('goal', 3000, 'valid', 14, 'days', s.due_days, 'seller', left(g.stack(s.legal_name, s.address, s.tax_id, s.contact), 1000), 'seller_en', left(g.stack(s.legal_name, s.address, s.tax_id, s.contact), 1000), 'terms', s.payment, 'terms_en', s.payment)), g.thing_spec('studio')), me.id) on conflict (id) do update set data = excluded.data, gone = false, changed_at = clock_timestamp();
       perform g.came_as(p_press, 'details', 'studio', '00000000-0000-4000-9000-000000000020'); n := n + 1;
     exception when others then bad := bad || to_jsonb(s.legal_name); end;
   end if;
   return jsonb_build_object('new', n, 'known', known, 'left', bad, 'paid', paid);
+end
+$$;
+
+-- A campaign that comes after its money: what was a line or an invoice by itself is a payment of the month now, and is counted there.
+create function g.settle(p_month uuid) returns void language plpgsql security definer set search_path = '' as $$
+declare b g.brought; pay record; x record;
+begin
+  select * into b from g.brought where month_id = p_month;
+  for pay in select y.*, m.brand_id from g.money y join g.months m on m.id = y.month_id where y.month_id = p_month and y.dir = 'in' and y.amount > 0 order by y.label <> 'deposit' loop
+    -- Its invoice, if there is one that is for no other payment.
+    select t.id, i.paid_on into x from public.invoices i join g.came c on c.old = 'invoice:' || i.id and not c.gone join g.things t on t.id = c.to_id and not t.gone
+      where i.workspace_id = b.workspace_id and i.client_id = b.client_id and i.status <> 'void' and i.total = pay.amount and not t.data ? 'money' order by i.kind <> pay.label, i.issue_date limit 1;
+    if x.id is not null then
+      update g.things set data = data || jsonb_build_object('money', pay.id), month_id = p_month, brand_id = pay.brand_id, changed_at = clock_timestamp() where id = x.id;
+      update g.came set month_id = p_month where to_id = x.id and not gone and kind = 'doc';
+      update g.money set paid_on = coalesce(paid_on, x.paid_on) where id = pay.id;
+    end if;
+    x := null;
+    -- And the line somebody wrote when it came in.
+    select t.id, f.done_on, f.status into x from public.finance_entries f join g.came c on c.old = 'entry:' || f.id and not c.gone and c.kind = 'line' join g.things t on t.id = c.to_id and not t.gone
+      where f.workspace_id = b.workspace_id and f.client_id = b.client_id and f.kind = 'in' and f.category in ('client', 'deposit') and f.amount = pay.amount order by (f.category = 'deposit') <> (pay.label = 'deposit'), f.done_on limit 1;
+    if x.id is not null then
+      update g.things set gone = true, changed_at = clock_timestamp() where id = x.id;
+      update g.came set month_id = p_month where to_id = x.id and not gone and kind = 'line';
+      if x.status = 'done' then update g.money set paid_on = coalesce(paid_on, x.done_on) where id = pay.id; end if;
+    end if;
+    x := null;
+  end loop;
+end
+$$;
+-- The campaign was taken back: they stand by themselves again.
+create function g.unsettle(p_month uuid) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  update g.things t set gone = false, changed_at = clock_timestamp() from g.came c where c.month_id = p_month and c.to_id = t.id and c.kind = 'line' and not c.gone;
+  update g.things t set data = data - 'money', month_id = null, changed_at = clock_timestamp() from g.came c where c.month_id = p_month and c.to_id = t.id and c.kind = 'doc' and not c.gone;
+  update g.came set month_id = null where month_id = p_month;
+  -- What had only been marked on its payments can come again by itself.
+  update g.came c set gone = true from g.money y where y.month_id = p_month and c.kind = 'payment' and c.to_id = y.id;
 end
 $$;
 
@@ -251,7 +296,7 @@ begin
 end
 $$;
 create function g.bring_latest(p_press uuid, me g.people, p_month uuid, p_pairs jsonb) returns jsonb language plpgsql set search_path = '' as $$
-declare b g.brought; m g.months; c record; r g.reels; x record; to_reel uuid; was jsonb := '{"reels": [], "fresh": [], "versions": [], "given": [], "items": [], "states": [], "paid": []}'; n int := 0; notes int := 0; vs int := 0; who uuid; client uuid; it g.items; ti text; st text; sd text; tbl int; yes_ jsonb; opened boolean; p record; left_ jsonb := '[]'; seen uuid[] := '{}'; pos_n int;
+declare b g.brought; m g.months; c record; r g.reels; x record; to_reel uuid; was jsonb := '{"reels": [], "fresh": [], "versions": [], "given": [], "items": [], "states": [], "paid": [], "events": []}'; ev uuid; n int := 0; notes int := 0; vs int := 0; who uuid; client uuid; it g.items; ti text; st text; sd text; tbl int; yes_ jsonb; opened boolean; p record; left_ jsonb := '[]'; seen uuid[] := '{}'; pos_n int;
 begin
   select * into m from g.months where id = p_month and not gone; select * into b from g.brought where month_id = p_month;
   if b.month_id is null or m.id is null then raise exception 'not_found'; end if;
@@ -306,7 +351,8 @@ begin
         if yes_->>'edit' is distinct from c.approved_version::text then
           yes_ := yes_ || jsonb_build_object('edit', c.approved_version);
           select q.id into who from g.people q join g.seats t on t.person_id = q.id and t.brand_id = m.brand_id where not q.gone and q.side = 'client' and lower(q.name) = lower(trim(coalesce(c.approved_by, ''))) limit 1;
-          insert into g.events (id, at, person_id, brand_id, month_id, reel_id, what, was, now) values (gen_random_uuid(), coalesce(c.approved_at, clock_timestamp()), coalesce(who, client, me.id), m.brand_id, p_month, r.id, 'yes', jsonb_build_object('ok', r.ok), jsonb_build_object('ok', yes_));
+          ev := gen_random_uuid(); was := jsonb_set(was, '{events}', was->'events' || to_jsonb(ev));
+          insert into g.events (id, at, person_id, brand_id, month_id, reel_id, what, was, now) values (ev, coalesce(c.approved_at, clock_timestamp()), coalesce(who, client, me.id), m.brand_id, p_month, r.id, 'yes', jsonb_build_object('ok', r.ok), jsonb_build_object('ok', yes_));
         end if;
         if c.final_link is not null and not exists (select 1 from g.versions v where v.reel_id = r.id and v.what = 'final') then
           insert into g.versions (reel_id, what, v, content, side, by_id, at, given) values (r.id, 'final', 1, jsonb_build_object('link', c.final_link, 'note', c.final_note), 'gecko', me.id, coalesce(c.delivered_at, clock_timestamp()), true);
@@ -336,10 +382,16 @@ $$;
 alter function g.press(uuid, text, uuid, text, jsonb) rename to press_studio;
 create function g.press(p_id uuid, p_what text, p_on uuid, p_seen text default null, p_data jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare me g.people := g.me(); d jsonb := coalesce(p_data, '{}'); o g.moves; nw jsonb; w jsonb; x jsonb; r uuid;
+declare me g.people := g.me(); d jsonb := coalesce(p_data, '{}'); o g.moves; nw jsonb; w jsonb; x jsonb; r uuid; first_ boolean;
 begin
   if p_what = 'undo' then select * into o from g.moves where id = p_on; end if;
-  if p_what is null or (p_what not in ('move_in', 'latest') and o.id is null) then return g.press_studio(p_id, p_what, p_on, p_seen, p_data); end if;
+  if p_what is null or (p_what not in ('move_in', 'latest') and o.id is null) then
+    if p_what = 'undo' then select e.month_id into r from g.events e where e.id = p_on and e.what = 'bring' and not e.undone; end if;
+    first_ := p_what = 'bring' and not exists (select 1 from g.events e where e.id = p_id);
+    nw := g.press_studio(p_id, p_what, p_on, p_seen, p_data);
+    if first_ then perform g.settle(p_on); elsif r is not null then perform g.unsettle(r); end if;
+    return nw;
+  end if;
   if me.id is null then raise exception 'sign_in'; end if;
   if me.role is distinct from 'founder' then raise exception 'not_you'; end if;
   if p_id is null or p_on is null or jsonb_typeof(d) <> 'object' then raise exception 'bad_call'; end if;
@@ -368,6 +420,7 @@ begin
       update g.items i set reel_id = r where i.reel_id = (x->>'id')::uuid and w->'items' ? i.id::text;
       update g.reels set step = x->>'step', stand = x->>'stand', on_table = (x->>'table')::int, scope = x->>'scope', ok = x->'ok', if_done = (x->>'if_done')::boolean, gone = w->'fresh' ? (x->>'id') where id = (x->>'id')::uuid;
     end loop;
+    update g.events e set undone = true where w->'events' ? e.id::text;
     update g.versions v set given = false from jsonb_array_elements(w->'given') q where v.reel_id = (q->>'reel')::uuid and v.what = 'cut' and v.v = (q->>'v')::int;
     update g.items i set state = q->>'state' from jsonb_array_elements(w->'states') q where i.id = (q->>'id')::uuid;
     perform g.ping((select m.brand_id from g.months m where m.id = (w->>'month')::uuid), array['gecko', 'client']);
@@ -409,7 +462,7 @@ end
 $$;
 
 revoke all on function g.my_old(), g.old_brand(uuid, text), g.old_name(uuid, text), g.stack(text[]), g.https(text), g.per(text), g.move_in(uuid, g.people, text, text, jsonb, date, uuid, uuid), g.came_as(uuid, text, text, uuid), g.has_come(text), g.knows(text, text[]),
-  g.move_people(uuid, g.people), g.move_money(uuid, g.people), g.move_tasks(uuid, g.people), g.reel_of(uuid), g.own_cut(uuid), g.cut_mark(uuid), g.latest(uuid), g.bring_latest(uuid, g.people, uuid, jsonb), g.moving(), g.old_pages(),
+  g.move_people(uuid, g.people), g.move_money(uuid, g.people), g.move_tasks(uuid, g.people), g.settle(uuid), g.unsettle(uuid), g.reel_of(uuid), g.own_cut(uuid), g.cut_mark(uuid), g.latest(uuid), g.bring_latest(uuid, g.people, uuid, jsonb), g.moving(), g.old_pages(),
   g.press(uuid, text, uuid, text, jsonb), g.press_studio(uuid, text, uuid, text, jsonb) from public, authenticated, anon;
 grant execute on function g.press(uuid, text, uuid, text, jsonb) to authenticated;
 create function public.next_moving() returns jsonb language sql stable security definer set search_path = '' as $$ select g.moving() $$;

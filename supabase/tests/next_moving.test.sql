@@ -153,9 +153,41 @@ select extensions.lives_ok($$select public.next_press(pg_temp.id(144), 'undo', p
 select extensions.lives_ok($$select public.next_press(pg_temp.id(145), 'undo', pg_temp.id(142))$$, 'and the first');
 select extensions.is(pg_temp.at('The Tank') || ', ' || pg_temp.at('A Voice Note') || ', ' || (pg_temp.reel('V01 hook 2') is null), 'edit sent 1, shoot making, true', 'as it was before');
 select extensions.is(jsonb_array_length(coalesce(pg_temp.reel('The Tank')->'notes', '[]')), 0, 'without the notes');
+select extensions.is((select count(*)::int from jsonb_array_elements(public.next_month(pg_temp.id(10))->'log') y where y->>'what' = 'yes' and y->>'reel' = pg_temp.reel('A Voice Note')->>'id'), 0, 'nor their yes');
 select extensions.is(pg_temp.pairs(jsonb_build_object(pg_temp.id(601), 'new'), 146)->>'videos', '1', 'and paired another way');
 select extensions.is(pg_temp.at('V13 A Message') || ', ' || pg_temp.at('A Voice Note'), 'ready making 1, shoot making', 'on a reel of its own');
 
+-- ---------- taken back and brought again: the same ones, and none twice ----------
+select extensions.is((select count(*)::int from jsonb_array_elements(public.next_list('tasks')->'items') x where x->>'title' = 'Meet the baker'), 1, 'one baker');
+select public.next_press(pg_temp.id(147), 'undo', pg_temp.id(146)); select public.next_press(pg_temp.id(148), 'undo', pg_temp.id(122));
+select extensions.lives_ok($$select public.next_press(pg_temp.id(150), 'undo', pg_temp.id(121))$$, 'the money goes back');
+select extensions.is(pg_temp.one('money', 'Lunch'), null, 'all of it');
+select extensions.is(pg_temp.pays(), 'balance waits, deposit 2026-11-22', 'and its payment waits again');
+select extensions.is(pg_temp.move(152, 'money')->>'left', '[]', 'and comes again');
+select extensions.is((select jsonb_build_array(x->'terms', x->'days') from jsonb_array_elements(public.next_list('money')->'items') x where x->>'kind' = 'studio'), '["By transfer", 10]'::jsonb, 'our details are there again');
+select extensions.is((select count(*)::int from jsonb_array_elements(public.next_list('money')->'items') x where x->>'label' = 'Lunch'), 1, 'one lunch, always');
+select extensions.is(pg_temp.pays(), 'balance 2026-12-20, deposit 2026-11-22', 'and the payment came');
+select extensions.is((select count(*)::int from public.next_aside() a, jsonb_array_elements(a) x where x->>'name' = 'Lunch'), 0, 'nothing double was set aside');
+
+-- ---------- the money first, then its campaign: counted once ----------
+select pg_temp.live($$insert into public.clients (workspace_id, id, brand) values (pg_temp.ws(), 'c-two', 'Maison Two')$$);
+select pg_temp.live($$insert into public.projects (workspace_id, id, client_id, name) values (pg_temp.ws(), 'p-two', 'c-two', 'Spring')$$);
+select pg_temp.live($$insert into public.client_portals (workspace_id, client_id, price, deposit_status, balance_status) values (pg_temp.ws(), 'c-two', 900, 'due', 'due') on conflict (workspace_id, client_id) do update set price = 900$$);
+select pg_temp.live($$insert into public.scripts (id, workspace_id, client_id, project_id, title, seconds, hooks, beats, cta, status, version, position, author_name) values (pg_temp.id(510), pg_temp.ws(), 'c-two', 'p-two', 'The Door', 25, '[{"hear": "Knock."}]', '[{"hear": "Words"}]', '', 'draft', 1, 1, 'Founder')$$);
+select pg_temp.live($$insert into public.invoices (id, workspace_id, client_id, project_id, kind, status, number, lang, title, issue_date, due_date, bill_to, seller, lines, taxes, subtotal, tax_total, total, paid_on) values (pg_temp.id(805), pg_temp.ws(), 'c-two', 'p-two', 'deposit', 'paid', 'GK-2026-009', 'fr', '', '2026-12-02', '2026-12-09', '{"name": "Maison Two"}', '{}', '[{"label": "Acompte", "qty": 1, "unit": 450}]', '[]', 450, 0, 450, '2026-12-03')$$);
+select pg_temp.live($$insert into public.finance_entries (id, workspace_id, kind, status, title, category, counterparty, client_id, amount, vat_rate, method, reference, due_on, done_on, note) values (pg_temp.id(815), pg_temp.ws(), 'in', 'done', 'First half', 'deposit', '', 'c-two', 450, 0, 'cash', '', null, '2026-12-03', '')$$);
+create function pg_temp.sums() returns text language sql as $$ select concat_ws(', ', (select count(*) from jsonb_array_elements(l->'items') x where x->>'kind' = 'line' and (x->>'amount')::numeric = 450), (select count(*) from jsonb_array_elements(l->'items') x where x->>'number' = 'GK-2026-009' and not x ? 'money')) from public.next_list('money') l $$;
+create function pg_temp.two(n int) returns jsonb language sql as $$ select public.next_press(pg_temp.id(n), 'bring', pg_temp.id(n + 100), null, jsonb_build_object('workspace', pg_temp.ws(), 'client', 'c-two', 'project', 'p-two', 'name', 'Spring', 'join', '{}'::jsonb)) $$;
+create function pg_temp.half(n int) returns text language sql as $$ select string_agg((m->>'label') || ' ' || coalesce(m->>'paid_on', 'waits'), ', ' order by m->>'label') from jsonb_array_elements(public.next_month(pg_temp.id(n + 100))->'money') m $$;
+select extensions.is(pg_temp.move(160, 'money')->>'new', '2', 'its invoice and its line came first');
+select extensions.is(pg_temp.sums(), '1, 1', 'by themselves');
+select extensions.lives_ok($$select pg_temp.two(161)$$, 'then the campaign');
+select extensions.is(pg_temp.sums() || ' ' || pg_temp.half(161), '0, 0 balance waits, deposit 2026-12-03', 'what was for its payment is its payment, with its day');
+select extensions.is((select count(*)::int from public.next_aside() a, jsonb_array_elements(a) x where x::text like '%First half%'), 0, 'and it isn''t among the things somebody set aside');
+select extensions.lives_ok($$select public.next_press(pg_temp.id(162), 'undo', pg_temp.id(161))$$, 'the campaign goes back');
+select extensions.is(pg_temp.sums(), '1, 1', 'they stand by themselves again');
+select extensions.lives_ok($$select pg_temp.two(163)$$, 'and it comes once more');
+select extensions.is(pg_temp.sums() || ' ' || pg_temp.half(163), '0, 0 balance waits, deposit 2026-12-03', 'once is once');
 select extensions.is(public.next_old_pages()->0->>'title', 'How we film', 'the pages somebody wrote can be taken along');
 
 select * from extensions.finish();

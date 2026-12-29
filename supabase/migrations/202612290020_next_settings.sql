@@ -10,7 +10,7 @@ begin
   if me.id is null then raise exception 'sign_in'; end if;
   if not g.boss(me) then raise exception 'not_you'; end if;
   return (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'kind', x.kind, 'name', x.name, 'brand', b.name, 'at', x.at) order by x.at desc nulls last, x.name), '[]') from (
-    select t.id, t.kind, coalesce(t.data->>'name', t.data->>'title', t.data->>'label', '') as name, t.brand_id, t.changed_at as at from g.things t where t.gone and t.kind in ('person', 'place', 'gear', 'line', 'doc', 'task', 'format', 'plan', 'rate')
+    select t.id, t.kind, coalesce(t.data->>'name', t.data->>'title', t.data->>'label', '') as name, t.brand_id, t.changed_at as at from g.things t where t.gone and not exists (select 1 from g.came c where c.to_id = t.id and c.month_id is not null and not c.gone) and t.kind in ('person', 'place', 'gear', 'line', 'doc', 'task', 'format', 'plan', 'rate')
     union all select r.id, 'reel', l.text, r.brand_id, r.since from g.reels r join g.months m on m.id = r.month_id and not m.gone join g.lines l on l.reel_id = r.id and l.kind = 'title' where r.gone and trim(l.text) <> ''
     union all select m.id, 'month', m.name, m.brand_id, m.at from g.months m where m.gone
     union all select l.id, 'lead', l.name, null, l.moved_at from g.leads l where l.gone

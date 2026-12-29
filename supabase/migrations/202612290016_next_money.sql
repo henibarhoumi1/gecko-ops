@@ -35,7 +35,7 @@ create function g.usual(p_kinds text[]) returns jsonb language sql stable securi
     (11, 'rate', '{"label": "Assistant", "amount": 120, "per": "day"}'), (12, 'rate', '{"label": "Camera or director", "amount": 350, "per": "day"}'), (13, 'rate', '{"label": "Editing", "amount": 60, "per": "reel"}'),
     (20, 'studio', '{"goal": 3000, "days": 7, "valid": 14, "seller": "GECKO Creative Studio\nTunis", "seller_en": "GECKO Creative Studio\nTunis"}'))
   select coalesce(jsonb_agg(x.data || jsonb_build_object('id', ('00000000-0000-4000-9000-' || lpad(x.n::text, 12, '0'))::uuid, 'kind', x.kind, 'usual', true) order by x.n), '[]')
-    from x where x.kind = any (p_kinds) and not exists (select 1 from g.things t where t.id = ('00000000-0000-4000-9000-' || lpad(x.n::text, 12, '0'))::uuid)
+    from x where x.kind = any (p_kinds) and not exists (select 1 from g.things t where t.id = ('00000000-0000-4000-9000-' || lpad(x.n::text, 12, '0'))::uuid and (x.kind <> 'studio' or not t.gone))
 $$;
 
 create function g.doc_total(d jsonb) returns numeric language sql immutable set search_path = '' as $$
@@ -106,7 +106,7 @@ create or replace function g.thing_may(me g.people, i g.things, p_what text, d j
 begin
   if not g.boss(me) then return false; end if;
   if i.kind = 'doc' then
-    if i.data ? 'number' and (p_what = 'item_drop' or exists (select 1 from jsonb_object_keys(d) k where k not in ('kind', 'state', 'paid', 'note', 'costs'))) then raise exception 'not_now'; end if;
+    if i.data ? 'number' and (p_what = 'item_drop' or exists (select 1 from jsonb_object_keys(d) k where k not in ('kind', 'state', 'paid', 'note', 'costs', 'money', 'month', 'brand'))) then raise exception 'not_now'; end if;
     if not i.data ? 'number' and (d ? 'number' or d ? 'state' or d ? 'paid') then raise exception 'bad_call'; end if;
   end if;
   return true;
@@ -176,7 +176,7 @@ begin
     if m.id is null or not g.sees(me, m.brand_id) then raise exception 'not_found'; end if;
     begin cost := round((d->>'price')::numeric, 3); first := round(coalesce(nullif(d->>'deposit', ''), d->>'price')::numeric, 3); exception when others then raise exception 'bad_call'; end;
     if cost is null or cost not between 0 and 100000000 or first not between 0 and cost then raise exception 'bad_call'; end if;
-    want := case when first = cost then jsonb_build_array(jsonb_build_object('label', 'full', 'amount', cost, 'opens', 'shoot'))
+    want := case when cost = 0 then '[]' when first = cost then jsonb_build_array(jsonb_build_object('label', 'full', 'amount', cost, 'opens', 'shoot'))
       when first = 0 then jsonb_build_array(jsonb_build_object('label', 'balance', 'amount', cost, 'opens', 'files'))
       else jsonb_build_array(jsonb_build_object('label', 'deposit', 'amount', first, 'opens', 'shoot'), jsonb_build_object('label', 'balance', 'amount', cost - first, 'opens', 'files')) end;
   end if;

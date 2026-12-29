@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { useApp } from "../base/context";
 import { Button, Icon, IconButton, Said } from "../base/pieces";
 import { useWords } from "../words";
-import { groupsOf, wrapAt, type Day, type Shot } from "./day";
+import { groupsOf, wrapAt, type Day, type Mark, type Shot } from "./day";
 import { Reader } from "./Reader";
 import { clock, dayPress, memo, minText, useHow, useNameOf } from "./use";
 import { NoteWindow, ThingWindow, WrapWindow } from "./windows";
@@ -19,8 +19,9 @@ export function OnSet({ day }: { day: Day }) {
   const [late, setLate] = useState(() => memo.get(`gecko-late-${day.id}`) === "1");
   const [win, setWin] = useState<Win>(null);
   const [reading, setReading] = useState<string | null>(null);
-  // The last press on each shot from this screen, so taking it back takes back exactly that one.
-  const last = useRef(new Map<string, () => void>());
+  // What each shot was before the last press on this screen, so taking it back puts exactly that
+  // there again, however long ago it was.
+  const last = useRef(new Map<string, { at: string; state: Mark["state"]; takes: number }>());
   const home = store.home()!;
   const brand = (id?: string | null) => home.brands.find((b) => b.id === id)?.name ?? "";
   const marks = useMemo(() => new Map(day.marks.map((m) => [m.shot, m])), [day.marks]);
@@ -51,24 +52,29 @@ export function OnSet({ day }: { day: Day }) {
     return Math.max(0, (end.at - +plan) / 60_000);
   })();
 
-  const mark = (s: Shot, state: "" | "got" | "again") => {
+  const mark = (s: Shot, state: Mark["state"], takes?: number) => {
     const had = marks.get(s.id);
-    const data = { shot: s.id, state, at_time: new Date().toISOString() };
+    const data = {
+      ...{ shot: s.id, state, at_time: new Date().toISOString() },
+      ...(takes !== undefined && { takes }),
+    };
     const back = {
       shot: s.id,
       state: had?.state ?? "",
       takes: had?.takes ?? 0,
       at_time: had?.at ?? data.at_time,
     };
-    const { undo } = dayPress(store, day.id, "shot", data, { what: "shot", data: back });
-    if (state) last.current.set(s.id, undo!);
+    dayPress(store, day.id, "shot", data, { what: "shot", data: back });
+    if (takes === undefined)
+      last.current.set(s.id, { at: data.at_time, state: back.state, takes: back.takes });
     else last.current.delete(s.id);
   };
   const takeBack = (s: Shot) => {
-    const undo = last.current.get(s.id);
-    last.current.delete(s.id);
-    if (undo) undo();
-    else mark(s, "");
+    const m = marks.get(s.id)!;
+    const had = last.current.get(s.id);
+    // Somebody else's press since, or a page opened again: it is only not done any more.
+    if (had && +new Date(had.at) === +new Date(m.at)) mark(s, had.state, had.takes);
+    else mark(s, "", Math.max(0, m.takes - 1));
   };
   const press = (s: Shot, state: "got" | "again") =>
     state === "got" && is(s, "got") ? takeBack(s) : mark(s, state);

@@ -235,14 +235,21 @@ begin
         if coalesce(d->>'state', '?') not in ('', 'got', 'again') then raise exception 'bad_call'; end if;
         if s.at is null or s.at <= made then
           insert into g.day_shots as y (day_id, shot_id, reel_id, state, takes, at, by_id) values (x.id, shot, reel, d->>'state', case when d->>'state' = '' then 0 else 1 end, made, me.id)
-            on conflict (day_id, shot_id) do update set state = excluded.state, takes = y.takes + excluded.takes, at = excluded.at, by_id = excluded.by_id returning * into s;
-        elsif d->>'state' <> '' then update g.day_shots y set takes = y.takes + 1 where y.day_id = x.id and y.shot_id = shot returning * into s; end if;
+            -- Taken back, with what it was before: that many tries, not one more.
+            on conflict (day_id, shot_id) do update set state = excluded.state, takes = case when d ? 'takes' then least(greatest((d->>'takes')::int, 0), y.takes) else y.takes + excluded.takes end, at = excluded.at, by_id = excluded.by_id returning * into s;
+        elsif d->>'state' <> '' and not d ? 'takes' then update g.day_shots y set takes = y.takes + 1 where y.day_id = x.id and y.shot_id = shot returning * into s; end if;
         nw := jsonb_build_object('shot', shot, 'state', s.state, 'takes', s.takes);
         if x.state = 'plan' and s.state <> '' then update g.days set state = 'on', began = coalesce(began, made) where id = x.id; end if;
       else
+        if (d->>'gone')::boolean then
+          goal := 'note ' || (d->>'id'); was := '{"gone": false}'; nw := jsonb_build_object('note', d->>'id');
+          update g.day_notes set gone = true where id = (d->>'id')::uuid and day_id = x.id and not gone;
+          if not found then raise exception 'not_found'; end if;
+        else
         goal := 'note ' || p_id;
         if trim(coalesce(d->>'text', '')) = '' then raise exception 'needs_words'; end if;
         insert into g.day_notes (id, day_id, shot_id, reel_id, text, at, by_id) values (p_id, x.id, shot, reel, trim(d->>'text'), made, me.id); nw := jsonb_build_object('note', p_id);
+        end if;
       end if;
     else  -- undo: your own, within ten minutes, if nobody touched the same thing since
       if old.person_id <> me.id or old.undone or old.what = 'undo' or old.at < clock_timestamp() - interval '10 minutes' or exists (select 1 from g.day_log y where y.day_id = old.day_id and y.target = old.target and y.n > old.n and not y.undone and y.what <> 'undo') then raise exception 'nothing_to_undo'; end if;
@@ -268,7 +275,7 @@ begin
         shot := (old.now->>'shot')::uuid;
         if old.was is null then update g.day_shots set state = '', takes = 0 where day_id = x.id and shot_id = shot;
         else update g.day_shots y set (state, takes, at, by_id) = (select z.state, z.takes, z.at, z.by_id from jsonb_populate_record(null::g.day_shots, old.was) z) where y.day_id = x.id and y.shot_id = shot; end if;
-      elsif old.what = 'shot_note' then update g.day_notes set gone = true where id = old.id;
+      elsif old.what = 'shot_note' then update g.day_notes set gone = old.was is null where id = (old.now->>'note')::uuid;
       end if;
       update g.day_log set undone = true where id = old.id; nw := jsonb_build_object('undone', old.id);
     end if;

@@ -618,6 +618,12 @@ textarea.input {
 .crumb b {
   color: var(--ink);
 }
+.crumb a + b::before {
+  content: "/" / "";
+  margin: 0 7px;
+  font-weight: 400;
+  color: #9a9aa2;
+}
 .saved {
   font-size: 12.5px;
   color: var(--t2);
@@ -1934,6 +1940,10 @@ fieldset.bare {
   margin: 0;
   display: grid;
   gap: 14px;
+}
+/* A legend isn't one of the grid's rows, so it keeps its own distance. */
+fieldset.bare > legend.h2 {
+  padding: 8px 0 6px;
 }
 .two {
   display: grid;

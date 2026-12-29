@@ -22,6 +22,7 @@ Before it: the branch is merged, `deploy-production` has run, and the "Moving in
 | `/for/<code>`, `/call/<code>` | new app's public links | the same |
 
 - The client whose videos are being reviewed in the old portal stays there, whole. The brand's page in the new app has one link to the old page, to answer notes and put up a second version.
+- To open the old app at `/old` once the switch is on, sign in with the email and password. An emailed link asked for there lands on `/`, which is the new app by then.
 - New clients get links from the new app.
 - The rule is in `web/worker/switch.ts`, and its test next to it.
 

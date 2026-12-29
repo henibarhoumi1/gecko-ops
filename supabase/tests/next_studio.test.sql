@@ -43,6 +43,8 @@ select pg_temp.did(802, 'item', jsonb_build_object('kind', 'brand', 'brand', pg_
 select extensions.is(pg_temp.page()->'facts'->>'phone', '+000 20 999 999', 'what is written wins'); select extensions.is(pg_temp.page()->'facts'->>'ig', '@maison0', 'and the rest stays');
 select extensions.is(public.next_home()->'reach'->pg_temp.id(20)::text->>'phone', '+000 20 999 999', 'the number to write to');
 select pg_temp.did(803, 'brand_name', '{"name": " Maison Zéro "}', 20); select extensions.is(pg_temp.page()->>'name', 'Maison Zéro', 'it has a new name');
+select pg_temp.did(840, 'item', jsonb_build_object('kind', 'brand', 'brand', pg_temp.id(21), 'voice', 'One'), 21); select pg_temp.did(841, 'undo', '{}', 840); select pg_temp.did(842, 'item', jsonb_build_object('kind', 'brand', 'brand', pg_temp.id(21), 'voice', 'Two'), 21);
+select extensions.is(public.next_list('brand ' || pg_temp.id(21))->'facts'->>'voice', 'Two', 'taken back and written again, it is there');
 select extensions.throws_ok($$select pg_temp.did(804, 'brand_name', '{"name": " "}', 20)$$, 'P0001', 'needs_words', 'never none');
 select pg_temp.did(805, 'undo', '{}', 803); select extensions.is(pg_temp.page()->>'name', 'Maison 0', 'and its old one back');
 select extensions.is(jsonb_array_length(public.next_list('brands')->'items'), 2, 'both are in the list');

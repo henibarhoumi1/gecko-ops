@@ -142,11 +142,25 @@ describe.each(LANGS)("a shoot of three brands, in %s", (lang) => {
       await on(HAND, t.again);
       await on(HAND, t.got);
       await v.sees(new RegExp(t.tries(2)));
+      // Pressed again, it is what it was before, and pressed once more it is got.
+      await on(HAND, t.got);
+      await v.sees(new RegExp(t.tries(1)));
+      await v.sees(t.progress(1, 5));
+      await on(HAND, t.got);
+      await v.sees(t.progress(2, 5));
       await on(HAND, t.toEdit);
       win = await v.window(t.toEdit);
       await v.hand.type(within(win).getByRole("textbox"), "The second take is the one");
       await v.press(t.noteAdd, win);
       await v.sees("The second take is the one");
+      // One too many goes again.
+      await on(HAND, t.toEdit);
+      win = await v.window(t.toEdit);
+      await v.hand.type(within(win).getByRole("textbox"), "Not this one");
+      await v.press(t.noteAdd, win);
+      const extra = (await screen.findByText("Not this one")).closest<HTMLElement>(".on-note")!;
+      await v.press(t.noteGone, extra);
+      await waitFor(() => expect(screen.queryByText("Not this one")).toBeNull());
       // A word changes on set, and the script has it.
       await v.hand.click(within(await shot(CLAY)).getByRole("button", { name: new RegExp(CLAY) }));
       win = await v.window(t.read);

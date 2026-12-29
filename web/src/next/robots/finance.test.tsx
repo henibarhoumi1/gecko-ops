@@ -123,6 +123,18 @@ describe.each(LANGS)("finance, in %s", (lang) => {
     await g.press(f.number);
     await g.sees(f.numbered(`GK-${here().slice(0, 4)}-001`));
     await g.settled();
+    // By itself it is counted beside the payment. Tied to it, once.
+    const due = async () =>
+      (await s.count("from g.things t join g.money m on m.id = (t.data->>'money')::uuid")) === 1;
+    const tied = () => screen.getByLabelText(new RegExp(`^${f.payFor}`));
+    const what = (tied() as HTMLSelectElement).value;
+    expect(await due()).toBe(true);
+    await hand.selectOptions(tied(), "");
+    await g.settled();
+    expect(await due()).toBe(false);
+    await hand.selectOptions(tied(), what);
+    await g.settled();
+    expect(await due()).toBe(true);
     g.close();
 
     // The client pays, so the client reads it.
