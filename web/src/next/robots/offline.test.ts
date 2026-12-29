@@ -12,14 +12,17 @@ function browser(
   shelves = new Map<string, Shelf>(),
   scope = "/next/",
 ) {
-  const net = { on: true, slow: false, missing: "", asked: [] as string[] };
+  const net = { on: true, slow: false, missing: "", html: "", asked: [] as string[] };
   const listens: Record<string, (e: unknown) => void> = {};
   const fetch = async (x: string | Request) => {
     net.asked.push(path(x));
     if (!net.on) throw new TypeError("no network");
     if (net.slow) return new Promise<Response>(() => {});
     if (path(x) === net.missing) return new Response("", { status: 404 });
-    return new Response(`net ${path(x)}`);
+    const page = path(x) === net.html || path(x) === "/next/";
+    return new Response(`net ${path(x)}`, {
+      headers: { "content-type": page ? "text/html; charset=utf-8" : "text/javascript" },
+    });
   };
   const caches = {
     keys: async () => [...shelves.keys()],
@@ -31,11 +34,6 @@ function browser(
       return {
         put,
         match: async (x: string | Request) => shelf.get(path(x))?.clone(),
-        addAll: async (all: string[]) => {
-          const got = await Promise.all(all.map(fetch));
-          if (got.some((r) => !r.ok)) throw new TypeError("a file is missing");
-          await Promise.all(all.map((x, i) => put(x, got[i]!)));
-        },
       };
     },
   };
@@ -131,6 +129,23 @@ it("half a download is no download, and a new version clears only its own shelf"
   expect([...old.shelves.keys()].sort()).toEqual(
     ["gecko-next:/call/:one", "gecko-next:/next/:two", "somebody else's"].sort(),
   );
+});
+
+it("a page sent in place of a file is never kept as the file", async () => {
+  // While a new version goes out, a missing file is answered with the app's page.
+  const b = browser([]);
+  await b.install();
+  b.net.html = "/assets/late.js";
+  await b.get("/assets/late.js");
+  b.net.html = "";
+  await b.get("/assets/late.js");
+  b.net.asked.length = 0;
+  expect(await b.get("/assets/late.js")).toBe("net /assets/late.js");
+  expect(b.net.asked).toEqual([]);
+
+  const early = browser(["/assets/a.js"]);
+  early.net.html = "/assets/a.js";
+  await expect(early.install()).rejects.toThrow("no /assets/a.js");
 });
 
 it("only the new app and the crew's link have it", () => {

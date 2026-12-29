@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, type ReactNode } from "react";
+import { Suspense, useEffect, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import type { Store } from "../data/store";
 import { StoreContext, useApp } from "../base/context";
@@ -7,6 +7,7 @@ import { NoCopy } from "../base/Trouble";
 import { Going } from "../base/Going";
 import { Notes } from "../base/Notes";
 import { Safe } from "../base/Safe";
+import { part } from "../base/part";
 import { useWords } from "../words";
 import { Begin } from "./Begin";
 import { ClientMonth } from "./ClientMonth";
@@ -38,12 +39,12 @@ import { Look } from "./Look";
 
 // The page to write on is heavy, and a client never needs it. Gecko gets it as soon as the first screen is there.
 const write = () => import("./MonthPage");
-const MonthPage = lazy(() => write().then((m) => ({ default: m.MonthPage })));
+const MonthPage = part("MonthPage", write);
 // A lead opens this and nothing else, on a phone. The rest of the app doesn't come with it.
-const Results = lazy(() => import("./Results").then((m) => ({ default: m.Results })));
-const ScriptsPage = lazy(() => import("./ScriptsPage").then((m) => ({ default: m.ScriptsPage })));
-const OfferPage = lazy(() => import("./OfferPage").then((m) => ({ default: m.OfferPage })));
-const CrewPage = lazy(() => import("./CrewPage").then((m) => ({ default: m.CrewPage })));
+const Results = part("Results", () => import("./Results"));
+const ScriptsPage = part("ScriptsPage", () => import("./ScriptsPage"));
+const OfferPage = part("OfferPage", () => import("./OfferPage"));
+const CrewPage = part("CrewPage", () => import("./CrewPage"));
 
 export function App({ store, tryIt }: { store: Store; tryIt?: () => void }) {
   const person = lookedAt(location.pathname);

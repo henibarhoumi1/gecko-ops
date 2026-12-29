@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useApp } from "../base/context";
 import { Face } from "../base/Face";
+import { useNarrow } from "../base/narrow";
 import { Button, Icon, Said, Stateful, Tick } from "../base/pieces";
 import { NoCopy, OldCopy, Saved } from "../base/Trouble";
 import { dinars } from "../offer/address";
@@ -76,6 +77,7 @@ function Shelf({ page, book }: { page: Page; book: TheBook }) {
   const [at, setAt] = useSearchParams();
   const [adding, setAdding] = useState<Partial<BookThing> | null>(null);
   const [wide, setWide] = useState(false);
+  const narrow = useNarrow();
   useTitle(w.pages[page]);
   const put = (part: Record<string, string>) => {
     const next = new URLSearchParams(at);
@@ -127,9 +129,9 @@ function Shelf({ page, book }: { page: Page; book: TheBook }) {
     );
   };
   const add = (look: "main" | "plain") => (
-    <Button look={look} onClick={() => setAdding(START[page])}>
+    <Button look={look} aria-label={w.add[page]} onClick={() => setAdding(START[page])}>
       <Icon name="plus" />
-      {w.add[page]}
+      {narrow && look === "plain" ? all.studio.add : w.add[page]}
     </Button>
   );
   const house = page === "gear" && (

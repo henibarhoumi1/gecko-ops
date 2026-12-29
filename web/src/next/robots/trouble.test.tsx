@@ -1,4 +1,5 @@
 import { screen } from "@testing-library/react";
+import { got } from "../base/part";
 import { LANGS, PEOPLE, cleanDevice, stage, visit } from "./kit";
 
 beforeEach(cleanDevice);
@@ -47,4 +48,17 @@ describe.each(LANGS)("when something breaks, in %s", (lang) => {
     await v.press(v.w.me.broke);
     await v.sees(v.w.problems.empty);
   });
+});
+
+it("a page whose file went with an old version opens the app again, once", async () => {
+  sessionStorage.clear();
+  const open = vi.fn();
+  const gone = () => Promise.reject(new TypeError("Failed to fetch dynamically imported module"));
+  void got(gone, open);
+  await vi.waitFor(() => expect(open).toHaveBeenCalledOnce());
+  // A second time in a minute it isn't the version: the page says what happened.
+  await expect(got(gone, open)).rejects.toThrow("Failed to fetch");
+  expect(open).toHaveBeenCalledOnce();
+  await expect(got(() => Promise.resolve(1), open)).resolves.toBe(1);
+  sessionStorage.clear();
 });

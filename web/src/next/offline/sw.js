@@ -9,13 +9,25 @@ const PAGE = "/next/";
 const MINE = `gecko-next:${new URL(self.registration.scope).pathname}:`;
 const SHELF = `${MINE}${__VERSION__}`;
 
+/**
+ * While a new version goes out, a file that isn't there yet is answered with the app's page, and a 200. Kept under the file's name
+ * it would break that page of the app for good.
+ */
+const real = (r) => r.ok && !/text\/html/.test(r.headers.get("content-type") ?? "");
+
 self.addEventListener("install", (e) => {
   e.waitUntil(
     caches.open(SHELF).then(async (shelf) => {
       const page = await fetch(PAGE, { cache: "reload" });
       if (!page.ok || page.redirected) throw new Error("no page");
       await shelf.put(PAGE, page);
-      await shelf.addAll(FILES);
+      await Promise.all(
+        FILES.map(async (f) => {
+          const got = await fetch(f, { cache: "reload" });
+          if (!real(got)) throw new Error(`no ${f}`);
+          await shelf.put(f, got);
+        }),
+      );
     }),
   );
 });
@@ -51,9 +63,9 @@ async function page(request) {
 async function file(request) {
   const shelf = await caches.open(SHELF);
   const had = await shelf.match(request, { ignoreVary: true });
-  if (had) return had;
+  if (had && real(had)) return had;
   const got = await fetch(request);
-  if (got.ok) await shelf.put(request, got.clone());
+  if (real(got)) await shelf.put(request, got.clone());
   return got;
 }
 
