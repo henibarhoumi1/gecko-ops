@@ -1,5 +1,5 @@
 /** The address of a proposal: the brand's name, so it reads well, and six letters nobody can guess. */
-export function codeFor(brand: string): string {
+export function codeFor(brand: string, many = 6): string {
   const name =
     brand
       .normalize("NFD")
@@ -11,12 +11,14 @@ export function codeFor(brand: string): string {
       .replace(/-+$/, "") || "gecko";
   // No letter that looks like another one: somebody may have to read it aloud.
   const letters = "abcdefghjkmnpqrstuvwxyz23456789";
-  const six = [...crypto.getRandomValues(new Uint32Array(6))]
+  const end = [...crypto.getRandomValues(new Uint32Array(many))]
     .map((n) => letters[n % letters.length])
     .join("");
-  return `${name}-${six}`;
+  return `${name}-${end}`;
 }
 export const offerPath = (code: string) => `/for/${code}`;
+/** A delivery's address ends in ten letters, a proposal's in six. */
+export const isDelivery = (code: string) => /-[a-z0-9]{10}$/.test(code);
 export const codeIn = (path: string) => /^\/for\/([a-z0-9-]{8,80})\/?$/.exec(path)?.[1] ?? null;
 
 /** "Brookie x Gecko - Collaboration proposal.pdf" says whose it is, and what it is. */

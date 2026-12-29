@@ -46,6 +46,9 @@ export function Notes() {
     if (n.what === "cut_shown") return w.post.shown;
     if (n.what === "joined") return w.join.done;
     if (n.what === "filmed") return w.cut.filmed;
+    if (n.what === "delivery_paid") return w.delivery.arrivedNow;
+    if (n.what === "delivery_unpaid") return w.delivery.shutAgain;
+    if (n.what === "delivery_off") return w.delivery.takenOff;
     if (n.what === "removed") return w.shelf.removed;
     if (n.what === "ideaSent") return w.shelf.sent;
     if (n.what === "answered") return w.read.thanks;

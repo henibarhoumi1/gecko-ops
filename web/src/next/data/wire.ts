@@ -27,6 +27,11 @@ export type Door =
   | "next_papers"
   | "next_paper"
   | "next_paper_save"
+  | "next_deliveries"
+  | "next_delivery_save"
+  | "next_delivery_paid"
+  | "next_delivery_file"
+  | "next_delivery_emptied"
   | "lead_offer"
   | "lead_seen"
   | "lead_yes"
@@ -45,11 +50,13 @@ export interface Wire {
   openLink(secret: string): Promise<void>;
   leave(): Promise<void>;
   /** Puts a file on a shelf: a proposal's pages, a video, or a document. */
-  put(shelf: "offers" | "cuts" | "papers", path: string, file: Blob): Promise<void>;
+  put(shelf: "offers" | "cuts" | "papers" | "deliveries", path: string, file: Blob): Promise<void>;
+  /** Takes files of a delivery off their shelf, for good. The shelf refuses the ones that are still shown. */
+  take(paths: string[]): Promise<void>;
   /** An address for a video ("cuts/...") or a document ("papers/..."), good for an hour, if this person may open it. */
   watch(file: string): Promise<string>;
-  /** Where a proposal's file can be read. With a name, it is kept under that name instead of shown. */
-  file(path: string, name?: string): Promise<string>;
+  /** Where a file of a proposal or of a delivery can be read. With a name, it is kept under that name instead of shown. */
+  file(path: string, name?: string, shelf?: "offers" | "deliveries"): Promise<string>;
   /** The live line of one side of a brand. `news` gets a number, `joined` runs each time the line is up again. */
   hear(topic: string, news: (n: number) => void, joined: () => void): () => void;
 }

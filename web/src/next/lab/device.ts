@@ -73,7 +73,16 @@ export function labDevice(host: Host, start: Start = {}): Device {
         if (!(await may)) throw new Refused("not_found");
         return files.read(file);
       }),
-    file: (path) => files.read(path),
+    take: (paths) =>
+      through(async () => {
+        for (const path of paths) {
+          if (!(await host.call(user, "next_may_deliver", { p_name: path, p_take: true })))
+            throw new Refused("not_now");
+          await files.drop(`deliveries/${path}`);
+        }
+      }),
+    file: (path, _name, shelf = "offers") =>
+      files.read(shelf === "offers" ? path : `${shelf}/${path}`),
     hear(topic, news, joined) {
       let off = () => {};
       let may = false;

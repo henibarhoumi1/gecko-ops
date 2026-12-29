@@ -17,9 +17,10 @@ import { Leads } from "./Leads";
 import { Today } from "./Today";
 import { Post } from "./Post";
 import { Docs, DocPage } from "./Docs";
+import { Deliveries, DeliveryDesk } from "./Deliveries";
 import { Sell } from "./Sell";
 import { Team } from "./Team";
-import { codeIn } from "../offer/address";
+import { codeIn, isDelivery } from "../offer/address";
 import { lookedAt } from "../data/look";
 import { Look } from "./Look";
 
@@ -28,6 +29,10 @@ const write = () => import("./MonthPage");
 const MonthPage = lazy(() => write().then((m) => ({ default: m.MonthPage })));
 // A lead opens this and nothing else, on a phone. The rest of the app doesn't come with it.
 const OfferPage = lazy(() => import("./OfferPage").then((m) => ({ default: m.OfferPage })));
+
+const DeliveryPage = lazy(() =>
+  import("./DeliveryPage").then((m) => ({ default: m.DeliveryPage })),
+);
 
 export function App({ store, tryIt }: { store: Store; tryIt?: () => void }) {
   const person = lookedAt(location.pathname);
@@ -39,7 +44,7 @@ export function App({ store, tryIt }: { store: Store; tryIt?: () => void }) {
       <StoreContext.Provider value={store}>
         <Safe store={store}>
           <Suspense fallback={<Waiting />}>
-            <OfferPage code={code} />
+            {isDelivery(code) ? <DeliveryPage code={code} /> : <OfferPage code={code} />}
           </Suspense>
         </Safe>
       </StoreContext.Provider>
@@ -135,6 +140,8 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
           <Route path="/docs" element={<Docs />} />
           <Route path="/docs/:id" element={<DocPage />} />
           <Route path="/sell" element={<Sell />} />
+          <Route path="/deliveries" element={<Deliveries />} />
+          <Route path="/deliveries/:id" element={<DeliveryDesk />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Safe>

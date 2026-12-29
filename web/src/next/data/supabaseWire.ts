@@ -107,9 +107,15 @@ export function supabaseWire(config: BackendConfig): Wire {
       const status = Number((error as { status?: number }).status ?? 0);
       throw reason({ status, message: error.message });
     },
-    async file(path, name) {
-      return db.storage.from("offers").getPublicUrl(path, name ? { download: name } : undefined)
-        .data.publicUrl;
+    async take(paths) {
+      const { error } = await db.storage.from("deliveries").remove(paths);
+      if (!error) return;
+      const status = Number((error as { status?: number }).status ?? 0);
+      throw reason({ status, message: error.message });
+    },
+    async file(path, name, shelf = "offers") {
+      return db.storage.from(shelf).getPublicUrl(path, name ? { download: name } : undefined).data
+        .publicUrl;
     },
     hear(topic, news, joined) {
       const line = db
