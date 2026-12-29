@@ -76,7 +76,7 @@ export const calendarEn = {
   saved: (name: string) => `${name} is in the calendar.`,
   dropped: (name: string) => `${name} is out of the calendar.`,
   more: (n: number) => `${n} more`,
-  shoot: (brand: string) => `Shoot, ${brand}`,
+  shoot: (brand: string) => (brand ? `Shoot, ${brand}` : "Shoot"),
   on: (day: string) => `New date on ${day}`,
 };
 export const faceEn = {
@@ -175,7 +175,7 @@ export const calendarFr: typeof calendarEn = {
   saved: (name) => `${name} est dans le calendrier.`,
   dropped: (name) => `${name} n’est plus dans le calendrier.`,
   more: (n) => `${n} de plus`,
-  shoot: (brand) => `Tournage, ${brand}`,
+  shoot: (brand) => (brand ? `Tournage, ${brand}` : "Tournage"),
   on: (day) => `Nouvelle date, ${day}`,
 };
 export const faceFr: typeof faceEn = {

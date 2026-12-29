@@ -5,6 +5,7 @@ import { useApp } from "../base/context";
 import { Face } from "../base/Face";
 import { Icon, Said } from "../base/pieces";
 import { OldCopy, Saved } from "../base/Trouble";
+import type { DayRow } from "../shoot/day";
 import { between, here, plus, type Calendar, type DateRow } from "../day/day";
 import { colOf, type Board } from "../day/board";
 import { useAsked } from "../leads/leads";
@@ -92,7 +93,17 @@ export function Today() {
         to: `/months/${m.id}?ideas`,
       });
   }
+  /** Who is filmed that day, or the name somebody gave it. */
+  const filmed = (d: DayRow) => d.title || d.brands.map(brand).filter(Boolean).join(", ");
   const back = per("back", t.answered, (r) => r.stand === "change");
+  for (const d of value?.days ?? []) {
+    const n = between(today, d.day);
+    if (d.state !== "wrapped" && n >= 0 && n <= 4)
+      moves.push({
+        ...{ key: `day ${d.id}`, text: t.shootIn(n), to: `/shoots/${d.id}` },
+        under: <Said>{[filmed(d), d.at, d.place].filter(Boolean).join(", ")}</Said>,
+      });
+  }
   for (const s of value?.shoots ?? []) {
     const n = between(today, s.day);
     if (n >= 0 && n <= 4)
@@ -179,11 +190,12 @@ export function Today() {
     .map((day) => ({
       day,
       dates: value?.dates.filter((d) => d.day === day && !d.done) ?? [],
+      days: value?.days?.filter((d) => d.day === day) ?? [],
       shoots: value?.shoots.filter((s) => s.day === day) ?? [],
       cuts: value?.cuts.filter((c) => c.day === day) ?? [],
       leads: value?.leads?.filter((l) => l.day === day).length ?? 0,
     }))
-    .filter((x) => x.dates.length || x.shoots.length || x.cuts.length || x.leads);
+    .filter((x) => x.dates.length || x.days.length || x.shoots.length || x.cuts.length || x.leads);
 
   return (
     <div className="mid">
@@ -278,6 +290,11 @@ export function Today() {
                       <span className="mt">
                         {x.day === plus(today, 1) ? t.tomorrow : calendarDay(x.day, lang)}
                       </span>
+                      {x.days.map((d) => (
+                        <Link key={d.id} to={`/shoots/${d.id}`}>
+                          {d.at} <Said>{w.calendar.shoot(filmed(d))}</Said>
+                        </Link>
+                      ))}
                       {x.shoots.map((s) => (
                         <Link key={s.month} to={`/months/${s.month}`}>
                           {s.at} <Said>{w.calendar.shoot(brand(s.brand))}</Said>

@@ -34,6 +34,14 @@ export function Calendar() {
   const names = grid[0]!.map((d) => calendarDay(d, lang).split(/[ ,]/)[0]!);
 
   const things = (day: string) => [
+    ...(value?.days ?? [])
+      .filter((d) => d.day === day)
+      .map((d) => (
+        <Link key={d.id} className="ca-i shoot" to={`/shoots/${d.id}`}>
+          {d.at && <time>{d.at}</time>}{" "}
+          <Said>{c.shoot(d.title || d.brands.map(brand).filter(Boolean).join(", "))}</Said>
+        </Link>
+      )),
     ...(value?.shoots ?? [])
       .filter((s) => s.day === day)
       .map((s) => (

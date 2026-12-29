@@ -5,7 +5,9 @@ import "./write.css";
 import { Store } from "./data/store";
 import { supabaseWire } from "./data/supabaseWire";
 import { lookedAt } from "./data/look";
+import { keepOffline } from "./offline/keep";
 import { codeIn } from "./offer/address";
+import { crewIn } from "./shoot/address";
 import { App } from "./pages/App";
 
 const root = createRoot(document.getElementById("root")!);
@@ -34,7 +36,10 @@ function tryIt() {
 function trying(): boolean {
   const asked = new URLSearchParams(location.search).has("try") || sessionStorage.getItem(TRY);
   const link =
-    (location.pathname === "/next/open" || codeIn(location.pathname)) && localStorage.getItem(TRY);
+    (location.pathname === "/next/open" ||
+      codeIn(location.pathname) ||
+      crewIn(location.pathname)) &&
+    localStorage.getItem(TRY);
   if (link && !asked) sessionStorage.setItem(`${TRY}-who`, "");
   const look = lookedAt(location.pathname) && localStorage.getItem(TRY);
   if (asked || link || look) sessionStorage.setItem(TRY, "1");
@@ -56,3 +61,4 @@ if (__TRY_IT__ && trying()) {
     listenForFaults(store);
   });
 } else start();
+if (import.meta.env.PROD) keepOffline();

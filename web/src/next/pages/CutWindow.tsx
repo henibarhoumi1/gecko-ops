@@ -91,6 +91,23 @@ export function CutWindow({
                 onSent={onClose}
               />
             )}
+            {!!reel.set?.length && (
+              <section className="cut-notes" aria-labelledby="from-set">
+                <h3 className="mt" id="from-set">
+                  {w.shoots.fromSet}
+                </h3>
+                <ul>
+                  {reel.set.map((n) => (
+                    <li key={n.id} className="set-note">
+                      <div>
+                        <Said>{n.text}</Said>
+                        {n.about && <Said className="mt">{n.about}</Said>}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             {cut && (
               <p className="mt">
                 {c.version(cut.v)}

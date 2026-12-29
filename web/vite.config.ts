@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { env } from "node:process";
 import { fileURLToPath, URL } from "node:url";
 import react from "@vitejs/plugin-react";
@@ -37,8 +39,47 @@ const nextPage: Plugin = {
   },
 };
 
+/**
+ * The new app opens without signal. This writes /next-sw.js, with every file its page may ask for, so a phone has them all before
+ * the day it needs them. Left out: what reads a PDF, which nobody does on set, and the made-up studio.
+ */
+const offline: Plugin = {
+  name: "next-offline",
+  apply: "build",
+  generateBundle(_options, bundle) {
+    const files = new Set<string>();
+    const add = (name: string) => {
+      const chunk = bundle[name];
+      if (files.has(name) || chunk?.type !== "chunk") return;
+      if (chunk.moduleIds.some((id) => /pdfjs-dist|pglite|\/next\/lab\//.test(id))) return;
+      files.add(name);
+      chunk.viteMetadata?.importedCss.forEach((x) => files.add(x));
+      [...chunk.imports, ...chunk.dynamicImports].forEach(add);
+    };
+    for (const chunk of Object.values(bundle))
+      if (chunk.type === "chunk" && chunk.isEntry && chunk.facadeModuleId?.endsWith("/next.html"))
+        add(chunk.fileName);
+    if (!files.size)
+      this.error("The new app's page wasn't found, so it could not open without signal.");
+    const list = [
+      ...[...files].sort().map((f) => `/${f}`),
+      "/fonts/instrument-sans.woff2",
+      "/fonts/cairo-arabic.woff2",
+    ];
+    const source = readFileSync(new URL("./src/next/offline/sw.js", import.meta.url), "utf8");
+    const version = createHash("sha256").update(source).update(list.join()).digest("hex");
+    this.emitFile({
+      type: "asset",
+      fileName: "next-sw.js",
+      source: source
+        .replace("__FILES__", JSON.stringify(list))
+        .replace("__VERSION__", JSON.stringify(version.slice(0, 12))),
+    });
+  },
+};
+
 export default defineConfig({
-  plugins: [react(), nextPage],
+  plugins: [react(), nextPage, offline],
   define: { __TRY_IT__: JSON.stringify(tryIt) },
   // The new app's page sits beside the live app's. They share nothing but the build.
   build: {
