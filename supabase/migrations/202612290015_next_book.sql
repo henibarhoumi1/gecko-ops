@@ -22,7 +22,7 @@ revoke all on table g.things, g.thing_log from public, authenticated, anon;
 
 -- ---------- what may stand in a thing ----------
 -- t120: words, up to so many letters. n: a number. i: a whole one. b: yes or nothing. d: a day. h: an hour. u: an id. us: ids. ts: a list of
--- words. link: https. photo: a small picture. days: from, to, why. lines: what a paper lists. costs: a name and an amount. one:a|b: one of these. some:a|b: any of these. urls: links. A ! at the end: it has to be there.
+-- words. link: https. photo: a small picture. days: from, to, why. lines: what a paper lists. costs: a name and an amount. one:a|b: one of these. some:a|b: any of these. urls: links. script: the lines of a format. A ! at the end: it has to be there.
 create function g.thing_spec(p_kind text) returns jsonb language sql immutable set search_path = '' as $$
   select case p_kind
     when 'person' then '{"name": "t120!", "is": "some:model|actor|ugc|voice|host|extra|crew", "gender": "one:woman|man|other", "age": "one:kid|teen|18|25|35|45|60", "speaks": "some:tunisian|french|english|arabic|italian|german|spanish", "craft": "some:camera|direct|edit|light|sound|makeup|hair|style|photo|design|motion|drone|assist|write", "height": "i250", "sizes": "t60", "reach": "i100000000", "rights": "t300", "works": "urls", "stand": "one:new|talking|ready|no", "pic": "link", "old": "ts", "role": "t120", "phone": "t60", "email": "t160", "ig": "t160", "link": "link", "city": "t80", "price": "n", "per": "one:hour|half|day|shoot|week|item", "rating": "i5", "tags": "ts", "note": "t4000", "photo": "photo", "photos": "us", "busy": "days"}'
@@ -45,6 +45,8 @@ begin
       n := round(s::numeric, 3); if n not between 0 and 100000000 then raise exception 'bad_call'; end if; v := to_jsonb(n);
     elsif t ~ '^i\d+$' then
       n := s::int; if n not between 0 and substr(t, 2)::int then raise exception 'bad_call'; end if; if n = 0 then continue; end if; v := to_jsonb(n::int);
+    elsif t = 'script' then
+      if jsonb_typeof(v) <> 'array' or jsonb_array_length(v) not between 1 and 200 or length(v::text) > 60000 or exists (select 1 from jsonb_array_elements(v) z where jsonb_typeof(z) <> 'object' or coalesce(z->>'kind', '') not in ('idea', 'hook', 'see', 'say', 'sound', 'screen', 'slide', 'caption') or jsonb_typeof(coalesce(z->'about', '{}')) <> 'object') then raise exception 'bad_call'; end if;
     elsif t = 'b' then if not s::boolean then continue; end if; v := 'true';
     elsif t = 'd' then if s !~ '^\d{4}-\d\d-\d\d$' then raise exception 'bad_call'; end if; v := to_jsonb(s::date);
     elsif t = 'h' then v := to_jsonb(to_char(s::time, 'HH24:MI'));

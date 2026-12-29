@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Offline, Refused } from "../data/wire";
+import { Offline, Refused, type Door } from "../data/wire";
 import { useApp } from "../base/context";
 
 export type Stage =
-  "found" | "ready" | "waiting" | "answered" | "meeting" | "proposal" | "won" | "lost";
+  | "found"
+  | "ready"
+  | "waiting"
+  | "answered"
+  | "meeting"
+  | "proposal"
+  | "won"
+  | "lost";
 export const STAGES: Stage[] = [
   ...(["answered", "meeting", "proposal", "waiting", "ready", "found", "won", "lost"] as const),
 ];
@@ -76,8 +83,7 @@ export const instagram = (ig: string) =>
 
 /** Something asked from the server, and asked again when a lead moves, wherever it was moved. */
 export function useAsked<T>(
-  door:
-    null | "next_leads" | "next_lead" | "next_calendar" | "next_board" | "next_papers" | "next_web",
+  door: Door | null,
   args?: Record<string, unknown>,
 ) {
   const { store, state } = useApp();
