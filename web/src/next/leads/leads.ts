@@ -82,10 +82,7 @@ export const instagram = (ig: string) =>
   /^https?:/.test(ig) ? ig : `https://www.instagram.com/${ig.replace(/^@/, "").trim()}/`;
 
 /** Something asked from the server, and asked again when a lead moves, wherever it was moved. */
-export function useAsked<T>(
-  door: Door | null,
-  args?: Record<string, unknown>,
-) {
+export function useAsked<T>(door: Door | null, args?: Record<string, unknown>) {
   const { store, state } = useApp();
   const key = JSON.stringify(args ?? null);
   const [got, setGot] = useState<{ key: string; value?: T; trouble?: string }>();
