@@ -8,11 +8,17 @@ export async function put(path: string, file: Blob): Promise<void> {
   if (typeof caches === "undefined") return;
   await (await caches.open(SHELF)).put(at(path), new Response(file));
 }
+const blob = async (path: string) =>
+  here.get(path) ??
+  (typeof caches === "undefined"
+    ? undefined
+    : await (await (await caches.open(SHELF)).match(at(path)))?.blob());
+/** All the parts, as one file. */
+export async function join(path: string, parts: number): Promise<void> {
+  const all = await Promise.all(Array.from({ length: parts }, (_, i) => blob(`${path}.${i + 1}`)));
+  await put(path, new Blob(all as Blob[], { type: all[0]?.type }));
+}
 export async function read(path: string): Promise<string> {
-  const kept =
-    here.get(path) ??
-    (typeof caches === "undefined"
-      ? undefined
-      : await (await (await caches.open(SHELF)).match(at(path)))?.blob());
+  const kept = await blob(path);
   return kept && typeof URL.createObjectURL === "function" ? URL.createObjectURL(kept) : at(path);
 }

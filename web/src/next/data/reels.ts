@@ -1,4 +1,4 @@
-import type { About, Cut, FullReel, GivenLine, Item, Line, Side } from "./types";
+import type { About, Cut, Final, FullReel, GivenLine, Item, Line, Side } from "./types";
 import type { Op } from "./typist";
 import { changes } from "../write/page";
 
@@ -128,7 +128,7 @@ export function pressed(reels: FullReel[], press: Press, side: Side): FullReel[]
         case "deliver":
           return {
             ...after("ready", "sent", "client"),
-            final: d.content as { link: string },
+            final: d.content as Final,
           };
         case "posted":
           return after("live", "making", "nobody");

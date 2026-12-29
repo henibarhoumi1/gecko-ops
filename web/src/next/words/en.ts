@@ -4,6 +4,7 @@ import { claudeEn, leadsEn, teamEn } from "./leads";
 import { postEn } from "./post";
 import { calendarEn, faceEn, joinEn, todayEn } from "./today";
 import { leadEn, offerEn } from "./sell";
+import { filesEn } from "./files";
 import { formEn } from "./form";
 import { bringEn, cutEn, moneyEn } from "./film";
 import { readEn, writeEn } from "./write";
@@ -249,6 +250,7 @@ export const en = {
   },
 
   cut: cutEn,
+  files: filesEn,
   money: moneyEn,
   bring: bringEn,
   today: todayEn,
@@ -290,6 +292,10 @@ export const en = {
     month_exists: "That brand already has that month.",
     not_ready: "The database isn't ready for this version yet.",
     email_unknown: "There's no Gecko login for that email.",
+    too_big: "This file is too big. The limit is 5 GB, or 50 MB until the big storage is on.",
+    no_room: "There's no room left for files. Tell the founder.",
+    wrong_kind: "That kind of file can't go here.",
+    needs_files: "The file isn't all there. Choose it again.",
     slow_down: "Too many emails just now. Wait a minute.",
     offline: "No signal. Try again in a moment.",
     broken: "Something broke on our side. It has been reported.",

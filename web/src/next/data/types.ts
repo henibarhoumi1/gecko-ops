@@ -93,8 +93,23 @@ export interface FullReel extends Reel {
   /** The latest version of its video this side may watch. */
   cut?: Cut | null;
   /** The clean files. Locked: they are there, and wait for the balance. */
-  final?: { link?: string; locked?: boolean } | null;
+  final?: Final | null;
   notes?: CutNote[];
+}
+export interface Kept {
+  id: string;
+  name: string;
+  size: number;
+  type: string;
+}
+export interface Final {
+  locked?: boolean;
+  files?: Kept[];
+  link?: string;
+  caption?: string;
+  /** The words on the cover. */
+  title?: string;
+  cover?: Kept;
 }
 export interface Cut {
   v: number;

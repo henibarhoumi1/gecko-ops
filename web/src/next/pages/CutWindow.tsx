@@ -1,17 +1,18 @@
-import { useRef, useState, type DragEvent, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import type { CutNote, FullReel } from "../data/types";
+import { Stopped } from "../data/upload";
 import { useApp } from "../base/context";
+import { Drop } from "../base/Drop";
 import { Bad, Button, Field, Said, Window } from "../base/pieces";
 import { Film, clock, lengthOf, type FilmHandle } from "../base/film";
 import { useLang, useWords, when } from "../words";
 import { useNo } from "./no";
 import { mayRun } from "./Team";
 import { CutPlan } from "./CutPlan";
+import { HandOver } from "./HandOver";
 import { useAsked } from "../leads/leads";
 import type { Board } from "../day/board";
 import { Link } from "react-router-dom";
-
-const MOST = 50 * 1024 * 1024;
 
 /** The video of a reel, on Gecko's side: what the client sees, what they said on which second, the next version, the clean files. */
 export function CutWindow({
@@ -114,7 +115,12 @@ export function CutWindow({
               {w.write.takeBack}
             </Button>
           )}
-          {may && reel.step === "ready" && <HandOver reel={reel} />}
+          {may && reel.step === "ready" && (
+            <HandOver
+              reel={reel}
+              brand={store.home()?.brands.find((b) => b.id === card?.brand)?.name ?? ""}
+            />
+          )}
           {link && (
             <Link className="btn quiet" to={`/months/${card?.month ?? ""}`}>
               {w.post.script}
@@ -249,23 +255,14 @@ function NewCut({ reel, may, onShown }: { reel: FullReel; may: boolean; onShown:
   const w = useWords();
   const c = w.cut;
   const no = useNo();
-  const pick = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [changed, setChanged] = useState("");
   const [bad, setBad] = useState("");
   const [busy, setBusy] = useState(false);
-  const [over, setOver] = useState(false);
-  const take = (f?: File) => {
-    if (!f) return;
+  const take = (f: File) => {
     if (!/^video\/(mp4|quicktime|webm)$/.test(f.type)) return setBad(c.onlyVideo);
-    if (f.size > MOST) return setBad(c.tooBig(Math.ceil(f.size / 1048576)));
     setBad("");
     setFile(f);
-  };
-  const drop = (e: DragEvent) => {
-    e.preventDefault();
-    setOver(false);
-    take(e.dataTransfer.files[0]);
   };
   async function send(what: "send" | "cut_try", e?: FormEvent) {
     e?.preventDefault();
@@ -273,11 +270,9 @@ function NewCut({ reel, may, onShown }: { reel: FullReel; may: boolean; onShown:
     setBusy(true);
     setBad("");
     try {
-      const end = { "video/quicktime": "mov", "video/webm": "webm" }[file.type] ?? "mp4";
-      const path = `${reel.id}/${crypto.randomUUID()}.${end}`;
       const seconds = await lengthOf(file);
-      await store.wire.put("cuts", path, file);
-      const content = { file: `cuts/${path}`, seconds, changed: changed.trim() };
+      const id = await store.uploads.send("preview", reel.id, file);
+      const content = { file: `files/${id}`, seconds, changed: changed.trim() };
       await store.press(what, reel.id, { content }).answer;
       if (what === "cut_try") {
         store.say("cut_shown");
@@ -286,34 +281,20 @@ function NewCut({ reel, may, onShown }: { reel: FullReel; may: boolean; onShown:
       setFile(null);
       setChanged("");
     } catch (error) {
-      setBad(no(error));
+      setBad(error instanceof Stopped ? w.files.stopped : no(error));
     }
     setBusy(false);
   }
   return (
-    <form
-      className="cut-new"
-      onSubmit={(e) => void send(may ? "send" : "cut_try", e)}
-      onDragOver={(e) => (e.preventDefault(), setOver(true))}
-      onDragLeave={() => setOver(false)}
-      onDrop={drop}
-    >
-      <input
-        ref={pick}
-        type="file"
+    <form className="cut-new" onSubmit={(e) => void send(may ? "send" : "cut_try", e)}>
+      <Drop
+        label={file ? file.name : reel.cut ? c.dropNext : c.drop}
+        lead={file ? w.offer.another : c.dropLead}
+        input={c.choose}
         accept="video/mp4,video/quicktime,video/webm"
-        hidden
-        aria-label={c.choose}
-        onChange={(e) => take(e.target.files?.[0])}
+        full={!!file}
+        onFiles={([f]) => !busy && take(f!)}
       />
-      <button
-        type="button"
-        className={`dropper${over ? " over" : ""}${file ? " full" : ""}`}
-        onClick={() => pick.current?.click()}
-      >
-        <b>{file ? file.name : reel.cut ? c.dropNext : c.drop}</b>
-        <span className="mt">{file ? w.offer.another : c.dropLead}</span>
-      </button>
       {file && (
         <>
           {reel.cut && (
@@ -325,11 +306,7 @@ function NewCut({ reel, may, onShown }: { reel: FullReel; may: boolean; onShown:
             />
           )}
           <Button look="main" type="submit" disabled={busy}>
-            {busy
-              ? c.sending(Math.max(1, Math.round(file.size / 1048576)))
-              : may
-                ? c.send
-                : w.post.look}
+            {busy ? w.files.sending : may ? c.send : w.post.look}
           </Button>
           {may && reel.stand !== "sent" && (
             <Button disabled={busy} onClick={() => void send("cut_try")}>
@@ -339,49 +316,6 @@ function NewCut({ reel, may, onShown }: { reel: FullReel; may: boolean; onShown:
         </>
       )}
       {bad && <Bad>{bad}</Bad>}
-    </form>
-  );
-}
-
-/** They said yes. The clean files are a link, and the balance opens it for them. */
-function HandOver({ reel }: { reel: FullReel }) {
-  const { store } = useApp();
-  const w = useWords();
-  const c = w.cut;
-  const [link, setLink] = useState(reel.final?.link ?? "");
-  const [bad, setBad] = useState("");
-  if (reel.final?.link)
-    return (
-      <div className="cut-new">
-        <p className="mt">{c.handed}</p>
-        <a className="btn" href={reel.final.link} target="_blank" rel="noreferrer">
-          {c.openFiles}
-        </a>
-        <Button look="quiet" onClick={() => store.press("posted", reel.id)}>
-          {c.online}
-        </Button>
-      </div>
-    );
-  return (
-    <form
-      className="cut-new"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!/^https:\/\/\S+\.\S+/.test(link.trim())) return setBad(c.badLink);
-        store.press("deliver", reel.id, { content: { link: link.trim() } });
-      }}
-    >
-      <Field
-        label={c.files}
-        placeholder={c.filesHint}
-        value={link}
-        inputMode="url"
-        onChange={(e) => (setLink(e.target.value), setBad(""))}
-      />
-      {bad && <Bad>{bad}</Bad>}
-      <Button look="main" type="submit">
-        {c.handOver}
-      </Button>
     </form>
   );
 }

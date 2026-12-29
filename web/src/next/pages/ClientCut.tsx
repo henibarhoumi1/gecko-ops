@@ -5,6 +5,7 @@ import { Button, Said } from "../base/pieces";
 import { Film, clock, type FilmHandle } from "../base/film";
 import { useWords } from "../words";
 import { Notes, Spot } from "./CutWindow";
+import { Handed } from "./HandOver";
 
 interface Mine {
   id: string;
@@ -173,9 +174,7 @@ function Files({ reel }: { reel: FullReel }) {
   if (reel.final.locked) return <p className="mt">{c.balance}</p>;
   return (
     <div className="cr-f">
-      <a className="btn main tall" href={reel.final.link} target="_blank" rel="noreferrer">
-        {c.openFiles}
-      </a>
+      <Handed final={reel.final} />
       <Button tall onClick={() => store.press("posted", reel.id)}>
         {c.posted}
       </Button>

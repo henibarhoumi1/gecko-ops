@@ -2,6 +2,7 @@ import { claudeFr, leadsFr, teamFr } from "./leads";
 import { postFr } from "./post";
 import { calendarFr, faceFr, joinFr, todayFr } from "./today";
 import { leadFr, offerFr } from "./sell";
+import { filesFr } from "./files";
 import { formFr } from "./form";
 import { bringFr, cutFr, moneyFr } from "./film";
 import { readFr, writeFr } from "./write";
@@ -266,6 +267,7 @@ export const fr: Words = {
   },
 
   cut: cutFr,
+  files: filesFr,
   money: moneyFr,
   bring: bringFr,
   today: todayFr,
@@ -307,6 +309,11 @@ export const fr: Words = {
     month_exists: "Cette marque a déjà ce mois.",
     not_ready: "La base de données n’est pas encore prête pour cette version.",
     email_unknown: "Aucun accès Gecko pour cet e-mail.",
+    too_big:
+      "Ce fichier est trop lourd. La limite est de 5 Go, ou 50 Mo tant que le grand stockage n’est pas activé.",
+    no_room: "Il n’y a plus de place pour les fichiers. Prévenez le fondateur.",
+    wrong_kind: "Ce genre de fichier ne va pas ici.",
+    needs_files: "Le fichier n’est pas arrivé en entier. Choisissez-le à nouveau.",
     slow_down: "Trop d’e-mails d’un coup. Attendez une minute.",
     offline: "Pas de réseau. Réessayez dans un instant.",
     broken: "Quelque chose a cassé de notre côté. C’est signalé.",

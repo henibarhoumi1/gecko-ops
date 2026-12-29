@@ -21,7 +21,40 @@ export type Door =
   | "lead_seen"
   | "lead_yes"
   | "form_read"
-  | "form_save";
+  | "form_save"
+  | "next_file_start"
+  | "next_file_part"
+  | "next_file_done"
+  | "next_file_open"
+  | "next_space";
+
+export type FileKind = "preview" | "final" | "cover" | "receipt" | "photo" | "still";
+/** A file that wants to go up. `on` is what it belongs to: a reel, a person, a payment. */
+export interface FileAsk {
+  id: string;
+  kind: FileKind;
+  on: string;
+  name: string;
+  type: string;
+  size: number;
+  /** Tells this file from another one with the same name, so the same one carries on where it stopped. */
+  mark: string;
+}
+/** A file on its way: how long a part is, and which ones have landed. */
+export interface Going {
+  id: string;
+  store: "r2" | "shelf";
+  key: string;
+  part: number;
+  parts: number[];
+  done: boolean;
+}
+export interface Space {
+  used: number;
+  all: number;
+  store: "r2" | "shelf";
+  months: { month: string | null; name: string | null; brand: string | null; size: number }[];
+}
 
 export interface Wire {
   /** Asks the database. Throws Refused when the answer is no, Offline when there is no answer. */
@@ -34,10 +67,17 @@ export interface Wire {
   /** A client presses "Open my month": turns the secret of the link into a login on this device. */
   openLink(secret: string): Promise<void>;
   leave(): Promise<void>;
-  /** Puts a file on a shelf: a proposal's pages, or a video. */
-  put(shelf: "offers" | "cuts", path: string, file: Blob): Promise<void>;
-  /** An address for a video ("cuts/..."), good for an hour, if this person may watch it. */
+  /** Puts a proposal's pages on their shelf. */
+  put(shelf: "offers", path: string, file: Blob): Promise<void>;
+  /** A file goes up in parts (upload.ts). Every step can be asked again. */
+  start(file: FileAsk): Promise<Going>;
+  part(going: Going, n: number, piece: Blob, sent: (bytes: number) => void): Promise<void>;
+  done(going: Going): Promise<void>;
+  /** An address for something in a version ("files/<id>", or an older "cuts/..."), good for a while, if this person may see it. */
   watch(file: string): Promise<string>;
+  /** An address that keeps the file on this device, under its own name. */
+  keep(id: string): Promise<string>;
+  space(): Promise<Space>;
   /** Where a proposal's file can be read. With a name, it is kept under that name instead of shown. */
   file(path: string, name?: string): Promise<string>;
   /** The live line of one side of a brand. `news` gets a number, `joined` runs each time the line is up again. */
@@ -83,6 +123,10 @@ const KNOWN = new Set([
   "not_ready",
   "email_unknown",
   "slow_down",
+  "too_big",
+  "no_room",
+  "wrong_kind",
+  "needs_files",
 ]);
 
 export const isKnown = (code: string) => KNOWN.has(code);

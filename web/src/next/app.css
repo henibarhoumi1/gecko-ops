@@ -1001,8 +1001,89 @@ textarea.input {
   background: var(--w2);
   box-shadow: inset 0 0 0 1.5px var(--ink);
 }
-.dropper.full {
+.dropper.has {
   padding: 14px 18px;
+}
+.drop-in,
+.drop-in .dropper {
+  width: 100%;
+}
+.clean {
+  width: 100%;
+}
+.clean li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--ln);
+}
+.clean li > span:first-child {
+  overflow-wrap: anywhere;
+}
+.handed {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  width: 100%;
+}
+.caption {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.caption p {
+  white-space: pre-line;
+}
+/* Files on their way up. */
+.going {
+  position: fixed;
+  z-index: 70;
+  right: 20px;
+  bottom: 20px;
+  width: min(320px, calc(100vw - 28px));
+  display: grid;
+  gap: 14px;
+  padding: 12px 16px 14px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 12px 30px -14px rgb(11 11 12 / 0.35);
+}
+.going > div > p:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.going bdi {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.going progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  margin: 4px 0 6px;
+  appearance: none;
+  border: 0;
+  border-radius: 2px;
+  background: var(--w2);
+  overflow: hidden;
+}
+.going progress::-webkit-progress-bar {
+  background: var(--w2);
+}
+.going progress::-webkit-progress-value {
+  background: var(--ink);
+  transition: width 300ms linear;
+}
+.going progress::-moz-progress-bar {
+  background: var(--ink);
 }
 .offer-link {
   display: flex;
@@ -1455,6 +1536,7 @@ textarea.input {
 }
 .cut .film {
   width: min(405px, calc(min(72dvh, 760px) * 9 / 16));
+  max-width: 100%;
 }
 .cut.bare {
   grid-template-columns: 1fr;
@@ -1556,7 +1638,7 @@ textarea.input {
 }
 @media (max-width: 760px) {
   .cut {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .cut .film {
     margin-inline: auto;

@@ -4,6 +4,7 @@ import type { Store } from "../data/store";
 import { StoreContext, useApp } from "../base/context";
 import { Button, Languages, Logo, Stateful, Waiting } from "../base/pieces";
 import { NoCopy } from "../base/Trouble";
+import { Going } from "../base/Going";
 import { Notes } from "../base/Notes";
 import { Safe } from "../base/Safe";
 import { useWords } from "../words";
@@ -49,6 +50,7 @@ export function App({ store, tryIt }: { store: Store; tryIt?: () => void }) {
           </Routes>
         </Safe>
         <Notes />
+        <Going />
       </BrowserRouter>
     </StoreContext.Provider>
   );

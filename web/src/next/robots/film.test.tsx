@@ -39,7 +39,7 @@ describe.each(LANGS)("a video, in %s", (lang) => {
       let win = await mine(g);
       await g.sees(c.none);
       const drop = (at: HTMLElement, f: File) =>
-        fireEvent.drop(at.querySelector("form")!, { dataTransfer: { files: [f] } });
+        fireEvent.drop(at.querySelector(".cut-new .drop-in")!, { dataTransfer: { files: [f] } });
       drop(win, new File(["x"], "a.png", { type: "image/png" }));
       await g.sees(c.onlyVideo);
       drop(win, mp4());
@@ -98,11 +98,11 @@ describe.each(LANGS)("a video, in %s", (lang) => {
 
       g = visit(s.server, { lang, as: PEOPLE.founder, path: month(s) });
       win = await mine(g);
-      await g.hand.type(within(win).getByLabelText(c.files), "drive");
+      await g.hand.type(within(win).getByLabelText(w.files.link), "drive");
       await g.press(c.handOver, win);
       await g.sees(c.badLink);
-      await g.hand.clear(within(win).getByLabelText(c.files));
-      await g.hand.type(within(win).getByLabelText(c.files), "https://drive.test/a");
+      await g.hand.clear(within(win).getByLabelText(w.files.link));
+      await g.hand.type(within(win).getByLabelText(w.files.link), "https://drive.test/a");
       await g.press(c.handOver, win);
       await g.sees(c.handed);
       await g.settled();

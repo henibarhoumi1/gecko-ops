@@ -4,10 +4,11 @@
 // A client's link in the new app needs one more secret, SUPABASE_SERVICE_KEY: the database's admin key.
 // Security headers for the app live in public/_headers.
 //
-// Videos are off until Stream and R2 are paid for. To switch them on (DEPLOY.md, "Videos"): create the
-// R2 bucket "gecko-finals", add the line below inside the braces, set the build variable VITE_VIDEOS=on,
-// and add the secrets STREAM_TOKEN and LINK_SECRET:
+// The new app keeps its files (previews, clean files, receipts, photos) in the R2 bucket "gecko-finals", under next/. Until the
+// bucket exists they go on Supabase's private shelf, 50 MB each. A deploy fails if the bucket named here doesn't exist, so the
+// line below is added only after it was made (dashboard, R2, Create bucket, name it gecko-finals):
 //   "r2_buckets": [{ "binding": "FINALS", "bucket_name": "gecko-finals" }],
+// The live app's own videos (Cloudflare Stream) stay off: DEPLOY.md, "Videos".
 {
   "name": "gecko-app",
   "main": "worker/index.ts",

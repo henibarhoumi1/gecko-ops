@@ -15,6 +15,7 @@ import {
   type VideoAction,
 } from "./lib";
 import { claude, isClaude } from "./claude";
+import { files, isFiles } from "./files";
 import { isNextPage, nextPage, openLink } from "./next";
 import type { Access, Env, R2Bucket, R2UploadedPart } from "./types";
 
@@ -50,6 +51,7 @@ export default {
 async function api(request: Request, env: Env, url: URL): Promise<Response> {
   if (url.pathname === "/api/download" && request.method === "GET") return download(env, url);
   if (url.pathname === "/api/next/open") return openLink(request, env);
+  if (isFiles(url.pathname)) return files(request, env);
   if (isClaude(url.pathname)) return claude(request, env);
   const route = matchVideoRoute(url.pathname);
   if (!route) throw new HttpError(404, "not_found");

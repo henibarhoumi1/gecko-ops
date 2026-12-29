@@ -10,6 +10,7 @@ import { useAsked } from "../leads/leads";
 import { dayName, useLang, useWords } from "../words";
 import { CutWindow } from "./CutWindow";
 import { mayRun } from "./Team";
+import { SpaceLeft } from "./SpaceLeft";
 import { useTitle } from "./title";
 
 /** Every video from the shoot to online, in the column of what happened to it last. */
@@ -72,6 +73,7 @@ export function Post() {
         </span>
         <Saved />
         <span className="sp" />
+        {mayRun(home?.me) && <SpaceLeft />}
         {all.length > 0 && (
           <>
             {brands.length > 1 && (

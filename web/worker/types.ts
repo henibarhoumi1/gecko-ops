@@ -25,7 +25,11 @@ export interface R2MultipartUpload {
 }
 
 export interface R2Bucket {
-  get(key: string): Promise<R2ObjectBody | null>;
+  get(
+    key: string,
+    options?: { range?: { offset: number; length: number } },
+  ): Promise<R2ObjectBody | null>;
+  head(key: string): Promise<R2Object | null>;
   delete(keys: string | string[]): Promise<void>;
   createMultipartUpload(
     key: string,
@@ -41,7 +45,7 @@ export interface Env {
   /** The database's admin key, a secret of this worker. Only a client's link in the new app needs it (next.ts). */
   SUPABASE_SERVICE_KEY?: string;
   ASSETS: { fetch(request: Request): Promise<Response> };
-  /** The private bucket for finals. Missing until R2 is switched on (DEPLOY.md, "Videos"). */
+  /** The private bucket: finals of the live app, and every file of the new one (files.ts, under next/). Missing until R2 is switched on (DEPLOY.md, "Videos"). */
   FINALS?: R2Bucket;
   SUPABASE_URL: string;
   /** The public anon key (the same one the app ships to every browser). Used by the daily keep-alive. */

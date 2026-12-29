@@ -4,6 +4,7 @@ import { Outbox, type Outcome } from "./outbox";
 import { openShelf, type Parcel, type Shelf } from "./shelf";
 import { overHome, overMonth } from "./overlay";
 import { Typist, type Op } from "./typist";
+import { Uploads } from "./upload";
 import type { Home, Month } from "./types";
 
 /** What the last asking gave: the thing itself, how old it is, and what went wrong since. */
@@ -65,10 +66,14 @@ export class Store {
     () => this.#set({}), // "Saved" stops being true with the first letter
   );
 
+  readonly uploads: Uploads;
+
   constructor(
     readonly wire: Wire,
     private o: Options = {},
-  ) {}
+  ) {
+    this.uploads = new Uploads(wire, o.pause);
+  }
 
   // ---------- for the screens ----------
   subscribe = (tell: () => void) => {

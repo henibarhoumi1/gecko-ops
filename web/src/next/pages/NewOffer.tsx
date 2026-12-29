@@ -146,7 +146,7 @@ export function NewOffer({
         />
         <button
           type="button"
-          className={`dropper${over ? " over" : ""}${file ? " full" : ""}`}
+          className={`dropper${over ? " over" : ""}${file ? " has" : ""}`}
           data-first
           onClick={() => pick.current?.click()}
         >
