@@ -16,6 +16,7 @@ import { Calendar } from "./Calendar";
 import { Leads } from "./Leads";
 import { Today } from "./Today";
 import { Post } from "./Post";
+import { Docs, DocPage } from "./Docs";
 import { Sell } from "./Sell";
 import { Team } from "./Team";
 import { codeIn } from "../offer/address";
@@ -127,6 +128,8 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
             }
           />
           <Route path="/leads" element={<Leads />} />
+          <Route path="/docs" element={<Docs />} />
+          <Route path="/docs/:id" element={<DocPage />} />
           <Route path="/sell" element={<Sell />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

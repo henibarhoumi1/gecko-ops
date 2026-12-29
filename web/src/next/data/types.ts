@@ -152,6 +152,8 @@ export interface Home {
   offers?: Offer[];
   /** The months whose client is asked about the brand. Gecko's founder and producer, and the client. */
   forms?: MonthForm[];
+  /** Months where a client added ideas nobody at Gecko has read. */
+  ideas?: { month: string; n: number }[];
 }
 /** The questions inside a month, and how far the client is. */
 export interface MonthForm {
@@ -231,6 +233,48 @@ export interface Month {
   money?: Payment[] | null;
   people: Person[] | null;
   log: LogLine[] | null;
+  /** What to look at, and ideas, from both sides. */
+  refs?: Ref[];
+  /** What is kept about this brand, as far as this person may open it. */
+  papers?: Paper[];
+  /** An invitation to help with the day of a collaboration. A wish, never a payment. */
+  help?: Help | null;
+}
+export interface Help {
+  amount: number;
+  fr: string;
+  en: string;
+}
+/** A reference or an idea: a link, some words, or both. */
+export interface Ref {
+  id: string;
+  reel: string | null;
+  side: Side;
+  who: string;
+  url: string;
+  text: string;
+  shown: boolean;
+  at: string;
+  /** The client's, and Gecko hasn't read it. */
+  fresh: boolean;
+}
+export interface Paper {
+  id: string;
+  brand: string | null;
+  kind: "strategy" | "text" | "link" | "file";
+  title: string;
+  url: string;
+  /** Where the file is on its shelf, its own name, and how big it is. */
+  file: string;
+  name: string;
+  size: number;
+  changed_at: string;
+  /** Only Gecko is told. */
+  who?: "me" | "gecko" | "client";
+  mine?: boolean;
+  by?: string;
+  /** Only when the paper itself is asked for. */
+  body?: string;
 }
 export interface Problem {
   id: string;

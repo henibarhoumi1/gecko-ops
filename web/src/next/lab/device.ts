@@ -66,8 +66,11 @@ export function labDevice(host: Host, start: Start = {}): Device {
       through(() => files.put(shelf === "offers" ? path : `${shelf}/${path}`, file)),
     watch: (file) =>
       through(async () => {
-        if (!(await host.call(user, "next_may_watch", { p_file: file })))
-          throw new Refused("not_found");
+        const paper = /^papers\/(.+)$/.exec(file)?.[1];
+        const may = paper
+          ? host.call(user, "next_may_paper", { p_name: paper })
+          : host.call(user, "next_may_watch", { p_file: file });
+        if (!(await may)) throw new Refused("not_found");
         return files.read(file);
       }),
     file: (path) => files.read(path),

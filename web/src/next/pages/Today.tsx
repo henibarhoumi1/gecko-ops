@@ -84,6 +84,14 @@ export function Today() {
         to: `/months/${m.id}?answers`,
       });
   }
+  for (const x of home.ideas ?? []) {
+    const m = home.months.find((y) => y.id === x.month);
+    if (m)
+      moves.push({
+        ...{ key: `ideas ${m.id}`, text: t.ideas(x.n), under: named(m) },
+        to: `/months/${m.id}?ideas`,
+      });
+  }
   const back = per("back", t.answered, (r) => r.stand === "change");
   for (const s of value?.shoots ?? []) {
     const n = between(today, s.day);

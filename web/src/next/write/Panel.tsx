@@ -8,7 +8,7 @@ import { cursorLine, cursorReel, setAbout, setReel, setWords, useDesk } from "./
 import { lasts, mmss, timeline, type PageLine } from "./page";
 import { findLine, findReel, lineAttrs, pageOf, plain, reelAttrs } from "./schema";
 
-export type Tab = "design" | "day" | "month";
+export type Tab = "design" | "refs" | "day" | "month";
 
 function Part({ label, children }: { label: string; children: ReactNode }) {
   return (
