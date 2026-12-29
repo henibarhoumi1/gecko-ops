@@ -4,6 +4,7 @@
 /** The doors a browser can reach in the database: next_* with a login, lead_* with the code of a proposal, form_* with the key of its yes too. */
 export type Door =
   | "next_home"
+  | "next_as"
   | "next_month"
   | "next_press"
   | "next_type"
@@ -17,6 +18,15 @@ export type Door =
   | "next_lead"
   | "next_calendar"
   | "next_board"
+  | "next_form"
+  | "next_form_ask"
+  | "next_form_save"
+  | "next_ref_save"
+  | "next_refs_seen"
+  | "next_help_save"
+  | "next_papers"
+  | "next_paper"
+  | "next_paper_save"
   | "next_day"
   | "crew_day"
   | "lead_offer"
@@ -69,13 +79,13 @@ export interface Wire {
   /** A client presses "Open my month": turns the secret of the link into a login on this device. */
   openLink(secret: string): Promise<void>;
   leave(): Promise<void>;
-  /** Puts a proposal's pages on their shelf. */
-  put(shelf: "offers", path: string, file: Blob): Promise<void>;
+  /** Puts a proposal's pages, or a document, on its shelf. */
+  put(shelf: "offers" | "papers", path: string, file: Blob): Promise<void>;
   /** A file goes up in parts (upload.ts). Every step can be asked again. */
   start(file: FileAsk): Promise<Going>;
   part(going: Going, n: number, piece: Blob, sent: (bytes: number) => void): Promise<void>;
   done(going: Going): Promise<void>;
-  /** An address for something in a version ("files/<id>", or an older "cuts/..."), good for a while, if this person may see it. */
+  /** An address for something in a version ("files/<id>", or an older "cuts/..."), or for a document ("papers/..."), good for a while, if this person may see it. */
   watch(file: string): Promise<string>;
   /** An address that keeps the file on this device, under its own name. */
   keep(id: string): Promise<string>;
@@ -107,6 +117,7 @@ const KNOWN = new Set([
   "sign_in",
   "not_found",
   "not_you",
+  "only_looking",
   "not_now",
   "needs_words",
   "needs_content",

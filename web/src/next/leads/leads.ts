@@ -72,7 +72,7 @@ export const instagram = (ig: string) =>
 
 /** Something asked from the server, and asked again when a lead moves, wherever it was moved. */
 export function useAsked<T>(
-  door: "next_leads" | "next_lead" | "next_calendar" | "next_board",
+  door: "next_leads" | "next_lead" | "next_calendar" | "next_board" | "next_papers",
   args?: Record<string, unknown>,
 ) {
   const { store, state } = useApp();
@@ -108,7 +108,7 @@ export function useAsked<T>(
   useEffect(() => {
     if (heard.current === beat) return;
     heard.current = beat;
-    if (door === "next_calendar" || door === "next_board") void again();
+    if (door === "next_calendar" || door === "next_board" || door === "next_papers") void again();
   }, [beat, door, again]);
   const now = got?.key === key ? got : undefined;
   return { value: now?.value, trouble: now?.trouble, again };

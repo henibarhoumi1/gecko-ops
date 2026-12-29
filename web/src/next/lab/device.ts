@@ -62,7 +62,8 @@ export function labDevice(host: Host, start: Start = {}): Device {
       }),
     openLink: async (secret) => be(await through(() => host.openLink(secret, "this device"))),
     leave: async () => be(null),
-    put: (_shelf, path, file) => through(() => files.put(path, file)),
+    put: (shelf, path, file) =>
+      through(() => files.put(shelf === "offers" ? path : `${shelf}/${path}`, file)),
     // What the worker does with R2, with the browser's own cache as the bucket.
     start: ({ id, kind, on, ...file }) =>
       through(async () => {
@@ -107,8 +108,11 @@ export function labDevice(host: Host, start: Start = {}): Device {
           const row = (await host.call(user, "next_file_open", args)) as { key: string };
           return files.read(row.key);
         }
-        if (!(await host.call(user, "next_may_watch", { p_file: file })))
-          throw new Refused("not_found");
+        const paper = /^papers\/(.+)$/.exec(file)?.[1];
+        const may = paper
+          ? host.call(user, "next_may_paper", { p_name: paper })
+          : host.call(user, "next_may_watch", { p_file: file });
+        if (!(await may)) throw new Refused("not_found");
         return files.read(file);
       }),
     file: (path) => files.read(path),

@@ -8,7 +8,7 @@ import { mayRun } from "./Team";
 import { CutPlan } from "./CutPlan";
 import { HandOver } from "./HandOver";
 import { Beside } from "./Beside";
-import { Look, noteName, type LookHandle } from "./Look";
+import { Look, noteName, type LookHandle } from "./LookAt";
 import { NewCut } from "./NewCut";
 import { useAsked } from "../leads/leads";
 import type { Board } from "../day/board";

@@ -48,6 +48,8 @@ export function Notes() {
     if (n.what === "already") return w.review.alreadyDone;
     if (n.what === "filmed") return w.cut.filmed;
     if (n.what.startsWith("shoots.")) return w.shoots[n.what.slice(7) as "saved"];
+    if (n.what === "removed") return w.shelf.removed;
+    if (n.what === "ideaSent") return w.shelf.sent;
     if (n.what === "answered") return w.read.thanks;
     return w.done.undone;
   };

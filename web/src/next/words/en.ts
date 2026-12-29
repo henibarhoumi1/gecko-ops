@@ -8,6 +8,7 @@ import { filesEn } from "./files";
 import { reviewEn } from "./review";
 import { shootsEn } from "./shoots";
 import { formEn } from "./form";
+import { shelfEn } from "./shelf";
 import { bringEn, cutEn, moneyEn } from "./film";
 import { readEn, writeEn } from "./write";
 
@@ -132,6 +133,16 @@ export const en = {
     logEmpty: "Nothing yet.",
     details: "Details",
   },
+  look: {
+    open: "See what they see",
+    openFor: (name: string) => `See what ${name} sees`,
+    label: "Looking as a client",
+    title: (name: string) => `This is what ${name} sees.`,
+    lead: "Look around freely: nothing you press is sent.",
+    back: "Back to Gecko",
+    noTitle: "This page is for Gecko",
+    no: "Sign in to Gecko on this device first. If you are signed in, this person may have been removed.",
+  },
   person: {
     in: "Has opened it",
     link: (day: string) => `Link ready, works until ${day}`,
@@ -235,6 +246,8 @@ export const en = {
     unpaid: (who: string) => `${who} marked a payment as not arrived`,
     deliver: (who: string) => `${who} handed over the files`,
     posted: (who: string) => `${who} put a reel online`,
+    brand_form: (who: string) => `${who} answered your questions`,
+    client_idea: (who: string) => `${who} added an idea`,
     offer_paid: (who: string) => `${who} opened this month`,
     you: "You",
     undone: "taken back",
@@ -269,6 +282,7 @@ export const en = {
   offer: offerEn,
   lead: leadEn,
   form: formEn,
+  shelf: shelfEn,
   write: writeEn,
   read: readEn,
 
@@ -284,6 +298,7 @@ export const en = {
       "You were signed out. What you did is kept on this device, and goes once you're back in.",
     not_found: "It isn't there any more.",
     not_you: "That one isn't yours to press.",
+    only_looking: "You're only looking. Nothing was sent.",
     not_now: "It can't be done now. Somebody may have been faster.",
     needs_words: "A word is missing.",
     needs_content: "There's nothing to send yet.",

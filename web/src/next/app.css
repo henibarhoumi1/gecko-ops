@@ -762,6 +762,45 @@ textarea.input {
   height: 28px;
   font-size: 13px;
 }
+.pe-see {
+  grid-column: 1 / -1;
+  justify-self: start;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* ---------- looking at a client's screens ---------- */
+.look {
+  position: sticky;
+  z-index: 30;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 16px;
+  background: var(--lil);
+  font-size: 13px;
+  line-height: 18px;
+}
+.look .btn {
+  flex: none;
+  height: 28px;
+  font-size: 13px;
+}
+.look ~ .cl .cl-top {
+  position: static;
+}
+.fm-all {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.fm-all:disabled :disabled,
+.fm-all:disabled .btn {
+  opacity: 1;
+}
 .ev {
   padding: 6px 0;
   overflow-wrap: anywhere;
@@ -2238,8 +2277,366 @@ fieldset.bare {
 .cl-wa .btn {
   text-decoration: none;
 }
+/* Gecko's questions, on the client's month: the one thing to do before the rest. */
+.cl-tell {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  margin-top: 28px;
+  padding: 22px 24px 24px;
+  border-radius: 14px;
+  background: var(--w1);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.cl-page .cl-tell .h1 {
+  font-size: 20px;
+  line-height: 26px;
+}
+.cl-tell .btn {
+  margin-top: 12px;
+}
+.cl-back {
+  margin: 0 0 18px -8px;
+}
+/* ---------- a reference that plays ---------- */
+.pl {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.pl-f {
+  display: block;
+  width: 100%;
+  max-width: 340px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--w1);
+  box-shadow: 0 0 0 1px var(--ln);
+  aspect-ratio: 9 / 16;
+}
+.pl-f iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+/* Instagram: a line with the name (54px), then the picture, 4 by 5. What it puts under it is cut. */
+.pl-instagram {
+  position: relative;
+  aspect-ratio: auto;
+}
+.pl-instagram::before {
+  content: "";
+  display: block;
+  padding-top: calc(125% + 54px);
+}
+.pl-instagram iframe {
+  position: absolute;
+  inset: 0;
+  height: calc(100% + 200px);
+}
+.pl-f.wide {
+  aspect-ratio: 16 / 9;
+  max-width: 560px;
+}
+video.pl-f {
+  object-fit: contain;
+  background: #0b0b0c;
+}
+.pl-go {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 340px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: var(--w1);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  font-weight: 500;
+}
+.pl-go .mt {
+  margin-inline-start: auto;
+}
+.pl-a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  font-size: 13px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.pl-a .ic {
+  width: 12px;
+  height: 12px;
+}
+.rfs {
+  display: grid;
+  gap: 22px;
+  margin-top: 12px;
+}
+.rf {
+  display: grid;
+  gap: 6px;
+}
+.rf-t {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.rf-n {
+  margin-inline-end: 6px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--lil);
+  color: var(--ink);
+  font-weight: 600;
+}
+.rf-a {
+  display: flex;
+  flex-wrap: wrap;
+  margin-inline-start: -10px;
+}
+.rf-f {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  margin-top: 20px;
+}
+.rf-f .field {
+  width: 100%;
+}
+.cl-refs .rf-f {
+  max-width: 520px;
+}
+.cl-refs.card {
+  margin-top: 36px;
+  padding: 22px 24px 24px;
+  border-radius: 14px;
+  background: var(--w1);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.cl-page .cl-refs.card .h2 {
+  margin-top: 0;
+  font-size: 18px;
+  line-height: 24px;
+}
+/* ---------- documents ---------- */
+.pa-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 12px;
+}
+.pa {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 92px 128px auto;
+  gap: 4px 16px;
+  align-items: center;
+  padding: 11px 0;
+}
+.pa > div {
+  display: grid;
+  justify-items: start;
+}
+.pa-n {
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 500;
+  text-align: start;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.pa-k,
+.pa-w {
+  font-size: 13px;
+  color: var(--t2);
+  overflow-wrap: anywhere;
+}
+.pa-w.now {
+  color: var(--ink);
+  font-weight: 600;
+}
+.pa-s {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  align-items: baseline;
+  padding: 8px 0;
+}
+.pa-s .pa-n {
+  font-size: 14px;
+  line-height: 20px;
+}
+.side-h a.btn {
+  text-decoration: none;
+}
+.page-in.doc {
+  max-width: 720px;
+}
+.doc-w {
+  min-height: 62dvh;
+  margin-top: 12px;
+  padding: 16px 18px;
+  font-size: 15px;
+  line-height: 24px;
+}
+/* A document, drawn. */
+.tx {
+  margin-top: 18px;
+  font-size: 15px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+.tx > * + * {
+  margin-top: 12px;
+}
+.tx :is(h1, h2, h3) {
+  font-weight: 600;
+  letter-spacing: -0.014em;
+}
+.tx h1 {
+  font-size: 24px;
+  line-height: 31px;
+}
+.tx h2 {
+  font-size: 19px;
+  line-height: 26px;
+  margin-top: 30px;
+}
+.tx h3 {
+  font-size: 16px;
+  line-height: 23px;
+  margin-top: 22px;
+}
+.tx .ar {
+  line-height: 1.9;
+}
+.tx :is(ul, ol) {
+  display: grid;
+  gap: 5px;
+  padding: 0;
+  list-style: none;
+}
+.tx li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+}
+.tx-m {
+  color: var(--t2);
+}
+.tx [data-tick="yes"] > span:last-child {
+  color: var(--t2);
+}
+.tx-t {
+  overflow-x: auto;
+}
+.tx table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 21px;
+}
+.tx :is(th, td) {
+  padding: 8px 14px 8px 0;
+  border-bottom: 1px solid var(--ln);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: normal;
+}
+.tx th {
+  color: var(--t2);
+  font-weight: 500;
+}
+.tx code,
+.tx pre {
+  background: var(--w1);
+  border-radius: 6px;
+  font:
+    13px/20px ui-monospace,
+    monospace;
+}
+.tx code {
+  padding: 2px 5px;
+}
+.tx pre {
+  padding: 12px 14px;
+  overflow-x: auto;
+}
+.tx blockquote {
+  margin-inline: 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--w1);
+}
+.tx hr {
+  border: 0;
+  border-top: 1px solid var(--ln);
+}
+@media (max-width: 720px) {
+  .pa-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pa {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .pa > div {
+    grid-column: 1 / -1;
+  }
+  .pa > .btn {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .pa > .pa-w {
+    grid-column: 1;
+  }
+  .pa > .pa-k {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .pl-f,
+  .pl-go {
+    max-width: 420px;
+  }
+}
+/* Helping with the day: an invitation, so it is quiet, and its number is easy to find. */
+.cl-help {
+  display: grid;
+  gap: 8px;
+  margin-top: 28px;
+  padding: 22px 24px;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px var(--ln2);
+}
+.cl-page .cl-help .h1 {
+  font-size: 18px;
+  line-height: 24px;
+}
+.cl-help-t {
+  white-space: pre-line;
+  font-size: 15px;
+  line-height: 23px;
+}
+.cl-help-n {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 16px;
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ln);
+}
+.cl-help-n b {
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 600;
+  letter-spacing: -0.014em;
+}
 /* ---------- a version: two hooks, pictures, two side by side ---------- */
-.look,
+.look-at,
 .pics {
   display: grid;
   gap: 10px;

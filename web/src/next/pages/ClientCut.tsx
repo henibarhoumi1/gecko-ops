@@ -5,7 +5,7 @@ import { Button, Said } from "../base/pieces";
 import { useWords } from "../words";
 import { Beside } from "./Beside";
 import { Notes, Spot } from "./CutWindow";
-import { Look, placeName, type LookHandle, type Place } from "./Look";
+import { Look, placeName, type LookHandle, type Place } from "./LookAt";
 import { Handed } from "./HandOver";
 
 interface Mine extends Place {

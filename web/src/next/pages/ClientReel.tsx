@@ -6,6 +6,7 @@ import { useWords } from "../words";
 import { Diff } from "../write/Diff";
 import { timeline } from "../write/page";
 import { ClientCut } from "./ClientCut";
+import { GeckoRefs, YourRefs } from "./Refs";
 
 /** One reel, as it was given to the client. They read it, change words on the line itself, and say yes. */
 export function ClientReel({
@@ -191,6 +192,7 @@ export function ClientReel({
         </h2>
       )}
       {rest.map((l) => line(l, l.kind === "slide" ? ++slide : undefined))}
+      <GeckoRefs month={month} reel={reel.id} />
       {may && open?.how ? null : may ? (
         <div className="cr-f">
           {n ? (
@@ -238,6 +240,7 @@ export function ClientReel({
           {w.next}
         </Button>
       )}
+      <YourRefs month={month} reel={reel.id} />
     </article>
   );
 }

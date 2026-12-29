@@ -17,12 +17,15 @@ import { Calendar } from "./Calendar";
 import { Leads } from "./Leads";
 import { Today } from "./Today";
 import { Post } from "./Post";
+import { Docs, DocPage } from "./Docs";
 import { Sell } from "./Sell";
 import { Shoots } from "./Shoots";
 import { DayPage } from "./DayPage";
 import { Team } from "./Team";
 import { codeIn } from "../offer/address";
 import { crewIn } from "../shoot/address";
+import { lookedAt } from "../data/look";
+import { Look } from "./Look";
 
 // The page to write on is heavy, and a client never needs it. Gecko gets it as soon as the first screen is there.
 const write = () => import("./MonthPage");
@@ -32,9 +35,11 @@ const OfferPage = lazy(() => import("./OfferPage").then((m) => ({ default: m.Off
 const CrewPage = lazy(() => import("./CrewPage").then((m) => ({ default: m.CrewPage })));
 
 export function App({ store, tryIt }: { store: Store; tryIt?: () => void }) {
-  useEffect(() => store.start(), [store]);
+  const person = lookedAt(location.pathname);
+  useEffect(() => (person ? undefined : store.start()), [store, person]);
   const code = codeIn(location.pathname);
   const crew = crewIn(location.pathname);
+  if (person) return <Look store={store} person={person} />;
   if (code || crew)
     return (
       <StoreContext.Provider value={store}>
@@ -136,6 +141,8 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
           <Route path="/shoots" element={<Shoots />} />
           <Route path="/shoots/:id" element={<DayPage />} />
           <Route path="/leads" element={<Leads />} />
+          <Route path="/docs" element={<Docs />} />
+          <Route path="/docs/:id" element={<DocPage />} />
           <Route path="/sell" element={<Sell />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

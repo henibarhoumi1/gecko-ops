@@ -12,6 +12,9 @@ import leads from "../../../../supabase/migrations/202612260008_next_leads.sql?r
 import today from "../../../../supabase/migrations/202612260009_next_today.sql?raw";
 import post from "../../../../supabase/migrations/202612260010_next_post.sql?raw";
 import form from "../../../../supabase/migrations/202612260011_next_form.sql?raw";
+import brandForm from "../../../../supabase/migrations/202612260012_next_brand_form.sql?raw";
+import shelf from "../../../../supabase/migrations/202612260013_next_shelf.sql?raw";
+import look from "../../../../supabase/migrations/202612260014_next_look.sql?raw";
 import filesSql from "../../../../supabase/migrations/202612290012_next_files.sql?raw";
 import reviewSql from "../../../../supabase/migrations/202612290013_next_review.sql?raw";
 import daysSql from "../../../../supabase/migrations/202612290014_next_days.sql?raw";
@@ -29,6 +32,7 @@ const CAST: Record<string, string> = {
   p_from: "date",
   p_to: "date",
   p_user: "uuid",
+  p_person: "uuid",
   p_data: "jsonb",
   p_args: "jsonb",
   p_ops: "jsonb",
@@ -65,6 +69,9 @@ export class LabServer {
           today,
           post,
           form,
+          brandForm,
+          shelf,
+          look,
           filesSql,
           reviewSql,
           daysSql,

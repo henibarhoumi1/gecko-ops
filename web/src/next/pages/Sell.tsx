@@ -6,7 +6,7 @@ import { Bad, Button, Choice, Icon, Said, Stateful, Window } from "../base/piece
 import { OldCopy, Saved } from "../base/Trouble";
 import { dinars } from "../offer/address";
 import { monthName, nextMonths, useLang, useWords, when, type Lang, type Words } from "../words";
-import { ASKED, answered } from "../offer/questions";
+import { answered, asked } from "../offer/questions";
 import { Answers } from "./Answers";
 import { NewOffer } from "./NewOffer";
 import { SendOffer } from "./SendOffer";
@@ -89,7 +89,7 @@ export function Sell() {
                       <span className="say">{stands(o, w, lang)}</span>
                       {o.yes_at && answered(o.form ?? {}) > 0 && (
                         <span className="mt">
-                          {w.form.so(answered(o.form ?? {}), ASKED.length)}
+                          {w.form.so(answered(o.form ?? {}), asked().length)}
                           {", "}
                           {(o.form_done
                             ? w.form.came(when(o.form_done, lang))
@@ -157,7 +157,7 @@ export function Sell() {
       {win?.what === "new" && <NewOffer still={win.still} dropped={win.file} onClose={close} />}
       {win?.what === "send" && <SendOffer offer={win.offer} onClose={close} />}
       {win?.what === "form" && (
-        <Answers offer={offers.find((o) => o.id === win.offer.id) ?? win.offer} onClose={close} />
+        <Answers of={offers.find((o) => o.id === win.offer.id) ?? win.offer} onClose={close} />
       )}
       {win?.what === "paid" && <Paid offer={win.offer} onClose={close} />}
     </div>

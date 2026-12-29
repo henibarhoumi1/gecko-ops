@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import type { FullReel, Shown } from "../data/types";
 import { Button, Said } from "../base/pieces";
 import { useWords } from "../words";
-import { Look, noteName, samePlace, type LookHandle } from "./Look";
+import { Look, noteName, samePlace, type LookHandle } from "./LookAt";
 
 /** Two versions next to each other, with what was asked on each. */
 export function Beside({ reel, tried }: { reel: FullReel; tried?: { n: number; shown: Shown } }) {
