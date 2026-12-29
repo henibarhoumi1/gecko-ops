@@ -93,7 +93,12 @@ describe.each(LANGS)("the client's month, in %s", (lang) => {
     await v.press(`${w.client.yes}, نصف وجه، ١٤ يوم`);
     await v.sees(w.read.agreed);
     expect(screen.queryByRole("button", { name: w.read.reopen })).toBeNull();
-    await v.press(w.read.back);
+    // The phone's own way back closes the reel, and stays in the app.
+    expect(location.search).toContain("open=reel.");
+    history.back();
+    await waitFor(() => expect(location.search).toBe(""));
+    await v.title(w.client.waitingTitle(2));
+    expect(screen.queryByRole("button", { name: w.read.back })).toBeNull();
 
     await v.press(`${w.client.yes}, Three minutes`);
     await v.press(w.read.reopen);

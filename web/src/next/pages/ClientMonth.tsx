@@ -3,6 +3,7 @@ import { Link, Navigate, useParams } from "react-router-dom";
 import type { FullReel, Month, Shoot } from "../data/types";
 import { Face } from "../base/Face";
 import { useApp } from "../base/context";
+import { useOpen } from "../base/open";
 import { Button, Icon, Languages, Logo, Menu, Said, Window, isArabic } from "../base/pieces";
 import { writeTo } from "../base/studio";
 import { NoCopy, OldCopy } from "../base/Trouble";
@@ -123,19 +124,15 @@ function Inside({ month, name }: { month: Month; name: string }) {
   const w = useWords();
   const lang = useLang();
   const title = monthName(month.name, lang);
-  const [reading, setReading] = useState<string | null>(null);
-  const [telling, setTelling] = useState(false);
-  const [paper, setPaper] = useState<string | null>(null);
+  const [reading, go] = useOpen("reel");
+  const [telling, tell] = useOpen("form");
+  const [paper, show] = useOpen("paper");
   const asks = month.may ? store.home()?.forms?.find((f) => f.month === month.id) : undefined;
   const ready = (r: FullReel) =>
     r.turn === "client" &&
     r.stand === "sent" &&
     (r.step === "idea" || r.step === "script" || (r.step === "edit" && !!r.cut));
   const readable = (r: FullReel) => ready(r) || !!r.cut || !!r.agreed;
-  const go = (id: string | null) => {
-    setReading(id);
-    document.scrollingElement?.scrollTo?.(0, 0);
-  };
   const waiting = month.reels.filter((r) => r.turn === "client").length;
   const reel = month.reels.find((r) => r.id === reading && readable(r));
   if (reel) {
@@ -148,22 +145,16 @@ function Inside({ month, name }: { month: Month; name: string }) {
         reel={reel}
         next={!!next}
         onBack={() => go(null)}
-        onNext={() => go(next?.id ?? null)}
+        onNext={() => go(next?.id ?? null, true)}
       />
     );
   }
-  const tell = (on: boolean) => {
-    setTelling(on);
-    document.scrollingElement?.scrollTo?.(0, 0);
-  };
-  if (telling && asks) return <TellUs month={month} kind={asks.kind} onBack={() => tell(false)} />;
-  const show = (id: string | null) => {
-    setPaper(id);
-    document.scrollingElement?.scrollTo?.(0, 0);
-  };
+  if (telling && asks) return <TellUs month={month} kind={asks.kind} onBack={() => tell(null)} />;
   if (paper && month.docs?.some((d) => d.id === paper))
     return <PaperRead month={month} id={paper} onBack={() => show(null)} />;
-  const card = asks && <TellCard asks={asks} brand={month.brand.name} onOpen={() => tell(true)} />;
+  const card = asks && (
+    <TellCard asks={asks} brand={month.brand.name} onOpen={() => tell(month.id)} />
+  );
   // Who and where: with the rest when it was answered, before it while it waits.
   const asking = month.asks?.some((a) => !a.state);
   const around = (

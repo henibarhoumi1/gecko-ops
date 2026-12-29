@@ -148,7 +148,7 @@ export function MonthPage() {
 
   return (
     <div className="mid">
-      <header className="top">
+      <header className="top wr-top">
         <span className="crumb">
           {title ? (
             <>

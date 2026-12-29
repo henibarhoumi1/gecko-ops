@@ -1,8 +1,8 @@
-import { useState } from "react";
 import { NavLink } from "react-router-dom";
 import type { FullReel, Month } from "../data/types";
 import { useApp } from "../base/context";
 import { Face } from "../base/Face";
+import { useOpen } from "../base/open";
 import { Button, Said } from "../base/pieces";
 import { here } from "../day/day";
 import { printAs } from "../studio/PaperSheet";
@@ -159,7 +159,7 @@ function Files({ month }: { month: Month }) {
 
 function Payments({ month }: { month: Month }) {
   const all = useWords();
-  const [reading, setReading] = useState<string | null>(null);
+  const [reading, setReading] = useOpen("paper");
   if (reading && month.docs?.some((d) => d.id === reading))
     return <PaperRead month={month} id={reading} onBack={() => setReading(null)} />;
   return (
@@ -198,12 +198,11 @@ function Brand({ month }: { month: Month }) {
   const { store } = useApp();
   const all = useWords();
   const w = all.yours;
-  const [telling, setTelling] = useState(false);
-  const [paper, setPaper] = useState<string | null>(null);
+  const [telling, tell] = useOpen("form");
+  const [paper, setPaper] = useOpen("doc");
   const { brand } = month;
   const asks = month.may ? store.home()?.forms?.find((f) => f.month === month.id) : undefined;
-  if (telling && asks)
-    return <TellUs month={month} kind={asks.kind} onBack={() => setTelling(false)} />;
+  if (telling && asks) return <TellUs month={month} kind={asks.kind} onBack={() => tell(null)} />;
   if (paper && month.papers?.some((p) => p.id === paper))
     return <PaperPage id={paper} onBack={() => setPaper(null)} />;
   const say = (["voice", "dos", "donts"] as const).filter((k) => brand[k]);
@@ -230,7 +229,7 @@ function Brand({ month }: { month: Month }) {
           </dl>
         </section>
       )}
-      {asks && <TellCard asks={asks} brand={brand.name} onOpen={() => setTelling(true)} />}
+      {asks && <TellCard asks={asks} brand={brand.name} onOpen={() => tell(month.id)} />}
       <YourRefs month={month} reel={null} />
       <YourPapers papers={month.papers ?? []} onRead={setPaper} />
       {!!month.with?.length && (

@@ -1,5 +1,3 @@
-import { lazy, type ComponentType } from "react";
-
 const KEY = "gecko-next-again";
 
 /**
@@ -15,7 +13,3 @@ export function got<T>(load: () => Promise<T>, open = () => location.reload()): 
     return new Promise<T>(() => {});
   });
 }
-export const part = <K extends string, P>(
-  name: K,
-  load: () => Promise<Record<K, ComponentType<P>>>,
-) => lazy(() => got(load).then((m) => ({ default: m[name] })));

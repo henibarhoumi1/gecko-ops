@@ -823,8 +823,38 @@ dl + .lib-t {
   }
 }
 @media (max-width: 720px) {
-  .write {
-    --g: 76px;
+  .write,
+  :lang(fr) .write {
+    --g: 72px;
+  }
+  /* The second it starts stands over its name, not before it. */
+  .w-kind {
+    flex-direction: column;
+    gap: 0;
+  }
+  .w-at {
+    width: auto;
+  }
+  .w-at:empty {
+    display: none;
+  }
+  /* Two lines: where you are, and what you can do. A picture beside a voice needs a wider page. */
+  .mid:has(> .wr-top) {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .wr-top {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-block: 8px;
+  }
+  .wr-top > .sp {
+    flex: 1 1 100%;
+  }
+  .wr-top > .w-two {
+    display: none;
+  }
+  .wr-top > .btn:not(.quiet) {
+    margin-inline-start: auto;
   }
   /* Under 16px an iPhone zooms in on what is being written. */
   .write .ProseMirror {
