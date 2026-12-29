@@ -42,7 +42,7 @@ export async function tryIt(root: Root, leave: () => void): Promise<Store> {
   root.render(
     <>
       <App store={store} />
-      {!codeIn(location.pathname) && !crewIn(location.pathname) && window.top === window && (
+      {!codeIn(location.pathname) && !crewIn(location.pathname) && (
         <Bar device={device} leave={leave} />
       )}
     </>,
@@ -54,6 +54,11 @@ function Bar({ device, leave }: { device: Device; leave: () => void }) {
   const [who, setWho] = useState(sessionStorage.getItem(WHO) ?? PEOPLE.founder);
   const [signal, setSignal] = useState(true);
   const [small, setSmall] = useState(false);
+  // A narrow window, drawn as if it were 390 wide. No window of a computer goes that small by itself.
+  const phone = (on: boolean) => {
+    setSmall(on);
+    document.documentElement.style.zoom = on ? String(innerWidth / 390) : "";
+  };
   device.wire.onWho((id) => setWho(id ?? ""));
   const again = async (way: "full" | "first") => {
     localStorage.setItem(WAY, way);
@@ -93,10 +98,9 @@ function Bar({ device, leave }: { device: Device; leave: () => void }) {
         Signal
       </label>
       <label>
-        <input type="checkbox" checked={small} onChange={(e) => setSmall(e.target.checked)} />
+        <input type="checkbox" checked={small} onChange={(e) => phone(e.target.checked)} />
         On a phone
       </label>
-      {small && <iframe className="try-phone" title="On a phone" src={location.pathname} />}
       <a href="/next/" target="_blank" rel="opener">
         Second window
       </a>

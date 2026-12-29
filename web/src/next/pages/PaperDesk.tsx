@@ -97,8 +97,9 @@ function Desk({ money, paper }: { money: Money; paper: Paper }) {
     typing.current = true;
     setX((now.current = { ...now.current, ...part }));
   };
-  const save = () => {
-    if (!typing.current) return;
+  /** Says whether everything on the page is saved. */
+  const save = (): boolean => {
+    if (!typing.current) return true;
     typing.current = false;
     if (saved.current.number) {
       const costs = now.current.costs?.filter((l) => l.label.trim());
@@ -106,12 +107,12 @@ function Desk({ money, paper }: { money: Money; paper: Paper }) {
         ...{ id: paper.id, kind: "doc", was: saved.current },
         data: { costs: costs?.length ? costs : null },
       });
-      return;
+      return true;
     }
     const p = now.current;
     const lines = p.lines?.filter((l) => l.label.trim() || l.unit);
     // A price nobody has named yet waits for its name.
-    if (lines?.some((l) => !l.label.trim())) return void (typing.current = true);
+    if (lines?.some((l) => !l.label.trim())) return !(typing.current = true);
     const named = (all?: Cost[]) => {
       const kept = all?.filter((l) => l.label.trim());
       return kept?.length ? kept : null;
@@ -125,6 +126,7 @@ function Desk({ money, paper }: { money: Money; paper: Paper }) {
         ...{ lines, more: named(p.more), costs: named(p.costs) },
       },
     });
+    return true;
   };
   const flush = useRef(save);
   useEffect(() => {
@@ -164,7 +166,7 @@ function Draft({
   money: Money;
   x: Paper;
   set: (part: Partial<Paper>) => void;
-  save: () => void;
+  save: () => boolean;
   paper: Paper;
 }) {
   const { store } = useApp();
@@ -197,7 +199,7 @@ function Draft({
   const line = (i: number, part: Partial<PaperLine>) =>
     set({ lines: lines.map((l, k) => (k === i ? { ...l, ...part } : l)) });
   const number = async () => {
-    save();
+    if (!save()) return setBad(w.nameLines);
     setBad("");
     setBusy(true);
     const { id, answer } = store.press("doc_number", paper.id);

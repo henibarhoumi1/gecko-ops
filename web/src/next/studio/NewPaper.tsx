@@ -60,19 +60,19 @@ export function NewPaper({
   const [title, setTitle] = useState("");
   const [bad, setBad] = useState("");
   const plans = plansOf(money);
+  const picked = plans.find((p) => p.id === plan);
   const names = home.brands.map((b) => b.name);
   const make = (e: FormEvent) => {
     e.preventDefault();
     if (!who.trim()) return setBad(all.studio.bad.needs);
-    const p = plans.find((x) => x.id === plan);
     const same = home.brands.find((b) => b.name.toLowerCase() === who.trim().toLowerCase());
     const id = putThing(store, {
       kind: "doc",
       data: {
         ...freshPaper(money, { type, lang }),
         ...{ to: who.trim(), brand: brand ?? same?.id ?? null },
-        title: title.trim() || (p ? planName(p, lang) : WORDS[lang].paper[type]),
-        ...(p && { lines: [planLine(p, lang)] }),
+        title: title.trim() || (picked ? planName(picked, lang) : WORDS[lang].paper[type]),
+        ...(picked && { lines: [planLine(picked, lang)] }),
       },
     });
     onClose();
@@ -114,14 +114,7 @@ export function NewPaper({
           label={w.paperTitle}
           value={title}
           maxLength={160}
-          placeholder={
-            plan
-              ? planName(
-                  plans.find((p) => p.id === plan)!,
-                  lang,
-                )
-              : ""
-          }
+          placeholder={picked ? planName(picked, lang) : ""}
           onChange={(e) => setTitle(e.target.value)}
         />
         <div className="win-end">

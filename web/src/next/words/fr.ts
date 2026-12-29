@@ -71,7 +71,14 @@ export const fr: Words = {
     },
   },
 
-  nav: { pages: "Pages", months: "Mois", running: "Mois en cours", you: "Vous et vos réglages" },
+  nav: {
+    pages: "Pages",
+    months: "Mois",
+    running: "Mois en cours",
+    you: "Vous et vos réglages",
+    quick: "Tous les jours",
+    menu: "Plus",
+  },
   me: {
     role: { founder: "Fondateur", producer: "Production", editor: "Montage" },
     out: "Se déconnecter",

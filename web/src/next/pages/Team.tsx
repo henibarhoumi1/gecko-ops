@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import type { Home, Me } from "../data/types";
 import { useApp } from "../base/context";
 import { Face } from "../base/Face";
+import { useNarrow } from "../base/narrow";
 import { Icon, Languages, Logo, Menu } from "../base/pieces";
 import { monthName, useLang, useWords } from "../words";
 import { NewMonth } from "./NewMonth";
@@ -22,13 +23,18 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
     what: "month" | "broke" | "team" | "photo";
     still: boolean;
   } | null>(null);
+  const narrow = useNarrow();
+  const [open, setOpen] = useState(false);
+  const { key } = useLocation();
+  // On a phone the menu covers the page, so choosing one closes it.
+  useEffect(() => setOpen(false), [key]);
   const brand = (id: string) => home.brands.find((b) => b.id === id)?.name ?? "";
   const yeses = home.offers?.filter((o) => o.yes_at && !o.paid_at).length ?? 0;
   const role = me.role ? w.me.role[me.role] : "";
 
   return (
     <div className="team">
-      <aside className="nav">
+      <aside className="nav" hidden={narrow && !open}>
         <div className="nav-in">
           <div className="nav-top">
             <Link to="/" aria-label={w.app}>
@@ -181,10 +187,56 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
         </div>
       </aside>
       {children}
+      {narrow && (
+        <Tabs boss={mayRun(me)} due={home.due} open={open} onMenu={() => setOpen(!open)} />
+      )}
       {win?.what === "month" && <NewMonth still={win.still} onClose={() => setWin(null)} />}
       {win?.what === "photo" && <Photo still={win.still} onClose={() => setWin(null)} />}
       {win?.what === "team" && <People still={win.still} onClose={() => setWin(null)} />}
       {win?.what === "broke" && <Problems still={win.still} onClose={() => setWin(null)} />}
     </div>
+  );
+}
+
+/** A phone: the pages of every day under the thumb, and the rest behind one press. */
+function Tabs({
+  boss,
+  due,
+  open,
+  onMenu,
+}: {
+  boss: boolean;
+  due?: number;
+  open: boolean;
+  onMenu: () => void;
+}) {
+  const w = useWords();
+  const pages = [
+    { to: "/", icon: "sun", name: w.today.title },
+    { to: "/calendar", icon: "months", name: w.calendar.title },
+    ...(boss
+      ? ([
+          { to: "/leads", icon: "lead", name: w.leads.title },
+          { to: "/shoots", icon: "camera", name: w.shoots.title },
+        ] as const)
+      : ([
+          { to: "/months", icon: "reels", name: w.nav.months },
+          { to: "/post", icon: "film", name: w.post.menu },
+        ] as const)),
+  ] as const;
+  return (
+    <nav className="tabs" aria-label={w.nav.quick}>
+      {pages.map((p) => (
+        <NavLink key={p.to} to={p.to} end={p.to === "/"}>
+          <Icon name={p.icon} />
+          <span>{p.name}</span>
+          {p.to === "/leads" && !!due && <i>{due}</i>}
+        </NavLink>
+      ))}
+      <button type="button" aria-expanded={open} onClick={onMenu}>
+        <Icon name={open ? "x" : "page"} />
+        <span>{w.nav.menu}</span>
+      </button>
+    </nav>
   );
 }

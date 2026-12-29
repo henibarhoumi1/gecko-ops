@@ -73,6 +73,8 @@ export const en = {
     months: "Months",
     running: "Running months",
     you: "You and your settings",
+    quick: "Every day",
+    menu: "More",
   },
   me: {
     role: { founder: "Founder", producer: "Producer", editor: "Editor" },

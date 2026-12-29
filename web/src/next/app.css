@@ -31,6 +31,9 @@
   color-scheme: light;
 }
 
+[hidden] {
+  display: none !important;
+}
 *,
 *::before,
 *::after {
@@ -977,12 +980,60 @@ textarea.input {
 @media (max-width: 720px) {
   .team {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
   }
   .nav {
-    border-inline-end: 0;
-    border-bottom: 1px solid var(--ln);
-    max-height: 40dvh;
+    position: fixed;
+    z-index: 30;
+    inset: 0 0 calc(57px + env(safe-area-inset-bottom));
+    border: 0;
+    background: #fff;
+  }
+  .nav .row {
+    height: 44px;
+    font-size: 16px;
+  }
+  .tabs {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    height: calc(57px + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--ln);
+    background: #fff;
+  }
+  .tabs > * {
+    position: relative;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 3px;
+    font-size: 11.5px;
+    line-height: 15px;
+    font-weight: 500;
+    color: var(--t2);
+    text-decoration: none;
+  }
+  .tabs .ic {
+    width: 21px;
+    height: 21px;
+  }
+  .tabs > [aria-current="page"],
+  .tabs > [aria-expanded="true"] {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .tabs i {
+    position: absolute;
+    top: 6px;
+    inset-inline-start: calc(50% + 7px);
+    min-width: 16px;
+    padding: 0 4px;
+    border-radius: 99px;
+    background: var(--ink);
+    color: #fff;
+    font: 600 10.5px/16px var(--sf);
+    text-align: center;
   }
   .page {
     padding: 22px 18px 60px;
@@ -2855,6 +2906,7 @@ video.pl-f {
 .sd-things li > button {
   flex: 1;
   display: grid;
+  justify-items: start;
   padding: 2px 0;
   border-radius: 6px;
   overflow-wrap: anywhere;
@@ -3234,6 +3286,7 @@ video.pl-f {
   .sd-top .seg button {
     flex: 1;
     height: 36px;
+    text-align: center;
   }
   .mid:has(.sd-top) {
     grid-template-rows: auto minmax(0, 1fr);
@@ -3257,6 +3310,7 @@ video.pl-f {
     height: auto;
   }
   .nav,
+  .tabs,
   .top,
   .alone-top,
   .alone-end,

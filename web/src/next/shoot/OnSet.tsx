@@ -38,7 +38,9 @@ export function OnSet({ day }: { day: Day }) {
     }))
     .filter((g) => g.sets.length);
   const shots = groups.flatMap((g) => g.sets.flatMap((s) => s.shots));
-  const end = wrapAt(day, shots);
+  // Before the day, it is counted from when it starts.
+  const starts = +new Date(`${day.day}T${day.at || "09:00"}:00`);
+  const end = wrapAt(day, shots, day.began ? undefined : Math.max(starts, Date.now()));
   const now = shots.find((s) => !is(s, "got"));
   const over = (() => {
     if (!day.until || !end.left || day.state === "wrapped") return 0;
