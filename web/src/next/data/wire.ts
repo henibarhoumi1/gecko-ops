@@ -118,6 +118,7 @@ const KNOWN = new Set([
   "sign_in",
   "not_found",
   "not_you",
+  "paid_already",
   "only_looking",
   "not_now",
   "needs_words",

@@ -17389,7 +17389,7 @@ create or replace function g.thing_may(me g.people, i g.things, p_what text, d j
 begin
   if not g.boss(me) then return false; end if;
   if i.kind = 'doc' then
-    if i.data ? 'number' and (p_what = 'item_drop' or exists (select 1 from jsonb_object_keys(d) k where k not in ('kind', 'state', 'paid', 'note'))) then raise exception 'not_now'; end if;
+    if i.data ? 'number' and (p_what = 'item_drop' or exists (select 1 from jsonb_object_keys(d) k where k not in ('kind', 'state', 'paid', 'note', 'costs'))) then raise exception 'not_now'; end if;
     if not i.data ? 'number' and (d ? 'number' or d ? 'state' or d ? 'paid') then raise exception 'bad_call'; end if;
   end if;
   return true;

@@ -10,6 +10,7 @@ export const studioEn = {
   back: (name: string) => (name ? `${name} is back.` : "Back."),
   asked: (name: string) => `The question about ${name} is on the client's page.`,
   unasked: (name: string) => `The question about ${name} is taken back.`,
+  numbered: (name: string) => `It has its number, ${name}.`,
   bad: {
     needs: "This one has to be filled in.",
     amount: "Write a number, like 350.",
@@ -137,6 +138,7 @@ export const studioFr: StudioWords = {
   back: (name) => (name ? `${name} est de retour.` : "De retour."),
   asked: (name) => `La question sur ${name} est sur la page du client.`,
   unasked: (name) => `La question sur ${name} est retirée.`,
+  numbered: (name) => `Le numéro est posé : ${name}.`,
   bad: {
     needs: "Ce champ est nécessaire.",
     amount: "Écrivez un nombre, comme 350.",

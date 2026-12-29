@@ -1,4 +1,5 @@
 import type { DayRow } from "../shoot/day";
+import type { Paper as Invoice } from "../studio/money";
 
 export type Side = "gecko" | "client";
 export type Role = "founder" | "producer" | "editor";
@@ -277,6 +278,8 @@ export interface Month {
   log: LogLine[] | null;
   /** Who and where, for the client to say yes to. */
   asks?: Ask[];
+  /** Quotes and invoices that have their number. Only for whoever may see money. */
+  docs?: (Invoice & { total: number })[] | null;
   /** What to look at, and ideas, from both sides. */
   refs?: Ref[];
   /** What is kept about this brand, as far as this person may open it. */

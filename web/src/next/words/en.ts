@@ -7,6 +7,7 @@ import { leadEn, offerEn } from "./sell";
 import { filesEn } from "./files";
 import { reviewEn } from "./review";
 import { shootsEn } from "./shoots";
+import { financeEn, paperEn } from "./finance";
 import { bookEn, studioEn } from "./studio";
 import { formEn } from "./form";
 import { shelfEn } from "./shelf";
@@ -272,6 +273,8 @@ export const en = {
   shoots: shootsEn,
   studio: studioEn,
   book: bookEn,
+  finance: financeEn,
+  paper: paperEn,
   money: moneyEn,
   bring: bringEn,
   today: todayEn,
@@ -301,6 +304,7 @@ export const en = {
       "You were signed out. What you did is kept on this device, and goes once you're back in.",
     not_found: "It isn't there any more.",
     not_you: "That one isn't yours to press.",
+    paid_already: "Part of it has arrived already. What was paid can't change: change the rest.",
     only_looking: "You're only looking. Nothing was sent.",
     not_now: "It can't be done now. Somebody may have been faster.",
     needs_words: "A word is missing.",

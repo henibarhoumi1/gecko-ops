@@ -27,7 +27,7 @@ import { MonthRefs, RefsTab } from "./Refs";
 import { Invite } from "./Invite";
 import { mayRun } from "./Team";
 import { CutWindow } from "./CutWindow";
-import { MoneyPart } from "./MoneyPart";
+import { MoneyDesk } from "./MoneyPart";
 import { ShootPart } from "./ShootPart";
 import { useTitle } from "./title";
 import { linksIn } from "../base/plays";
@@ -282,7 +282,7 @@ function About({ month }: { month: Month }) {
     <>
       {mayRun(store.home()?.me) && <MonthPapers month={month} />}
       <ShootPart month={month} may={mayRun(store.home()?.me)} />
-      <MoneyPart month={month} may={mayRun(store.home()?.me)} />
+      {mayRun(store.home()?.me) && <MoneyDesk month={month} />}
       {mayRun(store.home()?.me) && month.people && <People month={month} people={month.people} />}
       {mayRun(store.home()?.me) && <AskPart month={month} />}
       {mayRun(store.home()?.me) && <AskForm month={month} />}

@@ -8,7 +8,7 @@ import { writeTo } from "../base/studio";
 import { NoCopy, OldCopy } from "../base/Trouble";
 import { calendarDay, dayName, monthName, useLang, useWords, type Words } from "../words";
 import { HelpCard } from "./Help";
-import { MoneyPart } from "./MoneyPart";
+import { MoneyPart, PaperRead } from "./MoneyPart";
 import { ClientReel } from "./ClientReel";
 import { PaperPage, YourPapers } from "./Papers";
 import { AskCards } from "../studio/Asks";
@@ -156,6 +156,8 @@ function Inside({ month, name }: { month: Month; name: string }) {
   };
   if (paper && month.papers?.some((p) => p.id === paper))
     return <PaperPage id={paper} onBack={() => show(null)} />;
+  if (paper && month.docs?.some((d) => d.id === paper))
+    return <PaperRead month={month} id={paper} onBack={() => show(null)} />;
   const card = asks && <TellCard asks={asks} brand={month.brand.name} onOpen={() => tell(true)} />;
   // Who and where: with the rest when it was answered, before it while it waits.
   const asking = month.asks?.some((a) => !a.state);
@@ -166,7 +168,7 @@ function Inside({ month, name }: { month: Month; name: string }) {
       <YourRefs month={month} reel={null} />
       <YourPapers papers={month.papers ?? []} onRead={show} />
       {month.shoot && <TheShoot shoot={month.shoot} />}
-      <MoneyPart month={month} />
+      <MoneyPart month={month} onRead={show} />
       <p className="cl-wa">
         <a
           className="btn"

@@ -15,6 +15,7 @@ import { OpenLink } from "./OpenLink";
 import { SignIn } from "./SignIn";
 import { Book } from "./Book";
 import { Calendar } from "./Calendar";
+import { Finance } from "./Finance";
 import { Leads } from "./Leads";
 import { Today } from "./Today";
 import { Post } from "./Post";
@@ -22,6 +23,7 @@ import { Docs, DocPage } from "./Docs";
 import { Sell } from "./Sell";
 import { Shoots } from "./Shoots";
 import { DayPage } from "./DayPage";
+import { PaperDesk } from "./PaperDesk";
 import { Team } from "./Team";
 import { codeIn } from "../offer/address";
 import { crewIn } from "../shoot/address";
@@ -142,6 +144,8 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
           <Route path="/shoots" element={<Shoots />} />
           <Route path="/shoots/:id" element={<DayPage />} />
           <Route path="/book" element={<Book />} />
+          <Route path="/finance" element={<Finance />} />
+          <Route path="/finance/:id" element={<PaperDesk />} />
           <Route path="/leads" element={<Leads />} />
           <Route path="/docs" element={<Docs />} />
           <Route path="/docs/:id" element={<DocPage />} />

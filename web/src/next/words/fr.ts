@@ -5,6 +5,7 @@ import { leadFr, offerFr } from "./sell";
 import { filesFr } from "./files";
 import { reviewFr } from "./review";
 import { shootsFr } from "./shoots";
+import { financeFr, paperFr } from "./finance";
 import { bookFr, studioFr } from "./studio";
 import { formFr } from "./form";
 import { shelfFr } from "./shelf";
@@ -292,6 +293,8 @@ export const fr: Words = {
   shoots: shootsFr,
   studio: studioFr,
   book: bookFr,
+  finance: financeFr,
+  paper: paperFr,
   money: moneyFr,
   bring: bringFr,
   today: todayFr,
@@ -321,6 +324,8 @@ export const fr: Words = {
       "Vous avez été déconnecté. Ce que vous avez fait est gardé ici, et partira à votre retour.",
     not_found: "Ce n’est plus là.",
     not_you: "Ce n’est pas à vous de le faire.",
+    paid_already:
+      "Une partie est déjà arrivée. Ce qui est payé ne change plus, seulement le reste.",
     only_looking: "Vous regardez seulement. Rien n’a été envoyé.",
     not_now: "Impossible maintenant. Quelqu’un a peut-être été plus rapide.",
     needs_words: "Il manque un mot.",

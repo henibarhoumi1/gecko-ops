@@ -42,6 +42,7 @@ const SAME = [
   "shelf.kind.text",
   "shelf.kind.claude",
   "shelf.may.gecko",
+  "paper.all",
 ];
 
 describe("days and months", () => {

@@ -121,5 +121,33 @@ export async function studioLife(s: LabServer, at: { brand: string; month: strin
   ].map((t, pos) => ({ ...t, pos })))
     await d.press(F, "day_thing", day, { id: id(), ...t });
   await d.press(F, "day_link", day, { code: "tryitcrewlink23456789abc" });
+
+  // The money: a month in two halves, one paid at once, and what goes out.
+  await d.press(F, "month_price", at.month, { price: 2999, deposit: 1499.5 });
+  await d.press(F, "month_price", sable.month, { price: 1290 });
+  await d.press(F, "month_price", zitoun.month, { price: 490 });
+  const line = (label: string, amount: number, more: object) =>
+    item("line", { dir: "out", label, amount, day: here(), ...more });
+  await line("Taxi, with all the lights", 18.5, { cat: "travel", paid: here(), how: "cash" });
+  await line("سامي، مونتاج ثلاثة ريلز", 180, {
+    cat: "edit",
+    month: at.month,
+    day: plus(here(), -3),
+  });
+  await line("Subtitles, one month", 65, { cat: "app", paid: here(), how: "card" });
+  await item("doc", {
+    ...{ type: "quote", lang: "fr", title: "Un mois de reels", to: "Atelier Sable" },
+    ...{ day: here(), until: plus(here(), 14), brand: sable.brand, seller: "GECKO, Tunis" },
+    ...{ intro: "Dix reels pour montrer la main, la terre et le feu.", terms: "Moitié, moitié." },
+    ...{ inside: "L’écriture, un tournage, le montage.", outside: "Les comédiens." },
+    lines: [{ label: "Présence", detail: "10 reels, deux accroches chacun", qty: 1, unit: 2999 }],
+    costs: [{ label: "Assistant", amount: 120 }],
+  });
+  const bill = await item("doc", {
+    ...{ type: "invoice", lang: "fr", title: "Le Test", to: "Atelier Sable, céramique" },
+    ...{ address: "12, rue du Four\nLa Marsa", day: plus(here(), -20), until: plus(here(), -6) },
+    ...{ seller: "GECKO, Tunis", lines: [{ label: "Le Test", detail: "3 reels", unit: 1290 }] },
+  });
+  await d.press(F, "doc_number", bill);
   return { sable, zitoun, day, lina };
 }

@@ -12,6 +12,8 @@ export interface Thing {
   reel: string | null;
   day: string | null;
   made?: string;
+  /** What the studio starts with. It is written down the first time somebody changes it. */
+  usual?: boolean;
 }
 export interface List {
   what: string;
@@ -83,7 +85,10 @@ const merged = (had: Thing | undefined, id: string, d: Fields): Thing =>
   ) as unknown as Thing;
 
 /** Which kinds stand in which list, so a new thing shows in its own. */
-const KINDS: Record<string, string[]> = { book: ["person", "place", "gear"] };
+const KINDS: Record<string, string[]> = {
+  book: ["person", "place", "gear"],
+  money: ["line", "doc", "plan", "rate", "studio"],
+};
 
 export function overList<T extends List>(list: T, waiting: readonly Parcel[]): T {
   let { items } = list;
@@ -96,7 +101,19 @@ export function overList<T extends List>(list: T, waiting: readonly Parcel[]): T
     else if (p_what === "item" && KINDS[list.what]?.includes(String(p_data.kind)))
       items = [...items, merged(undefined, p_on, p_data)];
   }
-  return items === list.items ? list : { ...list, items };
+  const now = items === list.items ? list : { ...list, items };
+  return "payments" in now ? overPayments(now, waiting) : now;
+}
+/** A client's payment that just arrived, or didn't. */
+function overPayments<T extends List>(list: T, waiting: readonly Parcel[]): T {
+  let { payments } = list as unknown as { payments: { id: string; paid: string | null }[] };
+  for (const p of waiting) {
+    const { p_what, p_on } = p.args as unknown as Press;
+    if (p.door !== "next_press" || (p_what !== "paid" && p_what !== "unpaid")) continue;
+    const paid = p_what === "paid" ? list.today : null;
+    payments = payments.map((x) => (x.id === p_on ? { ...x, paid } : x));
+  }
+  return { ...list, payments };
 }
 type Name = { id: string; kind: BookThing["kind"]; name: string; role?: string };
 export function overBook(book: Name[], waiting: readonly Parcel[]): Name[] {
@@ -163,6 +180,13 @@ export function putThing(
       .map(([k, v]) => [k, v === "" || v === undefined ? null : v]),
   );
   if (was && !Object.keys(patch).length) return id;
+  if (old.usual) {
+    // Nobody wrote it down before: all of it goes, and taking it back writes the old one.
+    const whole = { ...old, kind, usual: null };
+    store.press("item", id, { ...whole, ...patch });
+    if (toast) store.say(`studio.${toast}`, name, () => void store.press("item", id, whole));
+    return id;
+  }
   const { id: press } = store.press("item", id, was ? patch : { ...patch, kind });
   const back = was
     ? Object.fromEntries(Object.keys(patch).map((k) => [k, old[k] ?? null]))
@@ -172,6 +196,7 @@ export function putThing(
   return id;
 }
 export function dropThing(store: Store, t: Thing, name: string, toast = "aside") {
+  if (t.usual) store.press("item", t.id, { ...t, usual: null });
   const { id: press } = store.press("item_drop", t.id);
   store.say(
     `studio.${toast}`,

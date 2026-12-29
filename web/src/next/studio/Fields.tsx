@@ -5,15 +5,13 @@ import { linkFrom } from "../base/plays";
 import { useWords } from "../words";
 import { dropThing, putThing, type Stay, type Thing } from "./things";
 
-const TYPES = [
-  ...(["text", "area", "num", "int", "date", "time", "tel", "email", "link"] as const),
-  ...(["pick", "choice", "tick", "tags", "rate", "days"] as const),
-];
+type Plain = "text" | "area" | "num" | "int" | "date" | "time" | "tel" | "email" | "link";
+type Kind = Plain | "pick" | "choice" | "tick" | "tags" | "rate" | "days";
 /** One field of a thing the studio keeps. */
 export interface F {
   k: string;
   label: string;
-  type?: (typeof TYPES)[number];
+  type?: Kind;
   of?: { value: string; label: string }[];
   /** What an empty list reads. Without it, one of them is always chosen. */
   none?: string;
@@ -302,6 +300,7 @@ export function ThingWindow({
   name = "name",
   fixed,
   toast = "saved",
+  only,
   children,
   onClose,
   onSaved,
@@ -318,6 +317,8 @@ export function ThingWindow({
   /** What goes with it and isn't asked. */
   fixed?: (x: Values) => Values;
   toast?: string;
+  /** There is one of them, so it can't be set aside. */
+  only?: boolean;
   children?: ReactNode | ((x: Values, set: (part: Values) => void) => ReactNode);
   onClose: () => void;
   onSaved?: (id: string) => void;
@@ -352,7 +353,7 @@ export function ThingWindow({
         <Fields fields={list} x={x} set={set} bad={bad} />
         {typeof children === "function" ? children(x, set) : children}
         <div className="win-end">
-          {thing && (
+          {thing && !only && (
             <Button
               look="quiet"
               onClick={() => {
