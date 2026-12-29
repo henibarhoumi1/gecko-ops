@@ -16213,20 +16213,50 @@ begin
 end
 $$;
 
+-- A version somebody watches: {file, seconds, changed}, with a second start of the same video in b, or the pictures of a
+-- carousel or a photo set, in their order: {files: [...], changed}.
+create function g.cut_content(p_reel uuid, c jsonb) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare fs jsonb := '[]'; x jsonb; one jsonb; b jsonb := '{}'; r_kind text;
+begin
+  if jsonb_typeof(c->'title') = 'string' then b := jsonb_build_object('title', left(c->>'title', 300)); end if;
+  if jsonb_typeof(c->'files') = 'array' then
+    select kind into r_kind from g.reels where id = p_reel;
+    if r_kind = 'reel' then raise exception 'wrong_kind'; end if;
+    if jsonb_array_length(c->'files') not between 1 and 60 then raise exception 'needs_files'; end if;
+    for x in select e from jsonb_array_elements(c->'files') e loop
+      one := g.reel_file(p_reel, coalesce(x->>'id', x#>>'{}'), array['preview']);
+      if one->>'type' not like 'image/%' then raise exception 'wrong_kind'; end if;
+      fs := fs || one;
+    end loop;
+    return jsonb_build_object('files', fs, 'changed', left(coalesce(c->>'changed', ''), 500)) || b;
+  end if;
+  -- A video from before this storage has another address. It was checked where it went up.
+  if c->>'file' like 'files/%' then perform g.reel_file(p_reel, substr(c->>'file', 7), array['preview']);
+  elsif coalesce(c->>'file', '') !~ '^(cuts|previews)/' then raise exception 'needs_files'; end if;
+  if jsonb_typeof(c->'b') = 'object' then
+    if coalesce(c->'b'->>'file', '') not like 'files/%' or c->'b'->>'file' = c->>'file' then raise exception 'needs_files'; end if;
+    perform g.reel_file(p_reel, substr(c->'b'->>'file', 7), array['preview']);
+    b := b || jsonb_build_object('b', jsonb_build_object('file', c->'b'->>'file', 'seconds', case when jsonb_typeof(c->'b'->'seconds') = 'number' then c->'b'->'seconds' end));
+  end if;
+  return jsonb_build_object('file', c->>'file', 'seconds', case when jsonb_typeof(c->'seconds') = 'number' then c->'seconds' end, 'changed', left(coalesce(c->>'changed', ''), 500)) || b;
+end
+$$;
+alter table g.tries drop constraint tries_content_check, add constraint tries_content_check check (jsonb_typeof(content) = 'object' and length(content::text) <= 40000);
+
 -- What was handed over can be handed over again: a file was missing, or the wrong one. The client keeps the latest.
 insert into g.rules (what, step, stand, who, needs, goes, then_stand, then_maker) values ('deliver', 'ready', 'sent', 'boss', '{files}', 'same', 'sent', 'gecko');
 
 alter function g.press(uuid, text, uuid, text, jsonb) rename to press_post;
 create function g.press(p_id uuid, p_what text, p_on uuid, p_seen text default null, p_data jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare me g.people := g.me(); d jsonb := coalesce(p_data, '{}'); c jsonb; r g.reels; t g.tries; j g.events; nw jsonb;
+declare me g.people := g.me(); d jsonb := coalesce(p_data, '{}'); c jsonb; ours boolean := false; r g.reels; t g.tries; j g.events; nw jsonb;
 begin
   c := case when jsonb_typeof(d->'content') = 'object' then d->'content' end;
   if p_what in ('send', 'cut_try', 'deliver') and c is not null and me.side = 'gecko' and not exists (select 1 from g.events x where x.id = p_id) then
     if p_what = 'deliver' then d := d || jsonb_build_object('content', g.final_content(p_on, c));
-    elsif c->>'file' like 'files/%' then perform g.reel_file(p_on, substr(c->>'file', 7), array['preview']); end if;
+    elsif c->>'file' like 'files/%' or c ? 'files' or c ? 'b' then c := g.cut_content(p_on, c); d := d || jsonb_build_object('content', c); ours := true; end if;
   end if;
-  if p_what is distinct from 'cut_try' or coalesce(c->>'file', '') not like 'files/%' then return g.press_post(p_id, p_what, p_on, p_seen, d); end if;
+  if p_what is distinct from 'cut_try' or not ours then return g.press_post(p_id, p_what, p_on, p_seen, d); end if;
 
   -- cut_try, as before, with a file from here.
   if me.id is null then raise exception 'sign_in'; end if;
@@ -16240,7 +16270,7 @@ begin
   if r.step <> 'edit' or r.stand = 'sent' then raise exception 'not_now'; end if;
   if not g.cuts_it(me, r) then raise exception 'not_you'; end if;
   insert into g.tries (id, reel_id, n, content, by_id) values (p_id, r.id, 1 + coalesce((select max(y.n) from g.tries y where y.reel_id = r.id), 0),
-    jsonb_build_object('file', c->>'file', 'seconds', case when jsonb_typeof(c->'seconds') = 'number' then c->'seconds' end, 'changed', left(coalesce(c->>'changed', ''), 500)), me.id) returning * into t;
+    c, me.id) returning * into t;
   update g.reels set cut_on = coalesce(cut_on, clock_timestamp()), editor_id = coalesce(editor_id, me.id) where id = r.id;
   nw := jsonb_build_object('on', r.id, 'n', t.n);
   insert into g.events (id, person_id, brand_id, month_id, reel_id, what, data, was, now) values (p_id, me.id, r.brand_id, r.month_id, r.id, p_what, d, '{}', nw);
@@ -16250,7 +16280,7 @@ end
 $$;
 
 revoke all on function g.setting(text, jsonb), g.boss(g.people), g.room(text), g.space(), g.may_put(g.people, text, uuid), g.file_right(g.people, g.files), g.file_start(uuid, text, uuid, text, jsonb), g.my_file(uuid), g.file_part(uuid, jsonb), g.file_done(uuid),
-  g.file_open(uuid), g.may_shelf(text, boolean), g.reel_file(uuid, text, text[]), g.final_content(uuid, jsonb), g.press(uuid, text, uuid, text, jsonb), g.press_post(uuid, text, uuid, text, jsonb) from public, authenticated, anon;
+  g.file_open(uuid), g.may_shelf(text, boolean), g.reel_file(uuid, text, text[]), g.final_content(uuid, jsonb), g.cut_content(uuid, jsonb), g.press(uuid, text, uuid, text, jsonb), g.press_post(uuid, text, uuid, text, jsonb) from public, authenticated, anon;
 grant execute on function g.press(uuid, text, uuid, text, jsonb) to authenticated;
 
 create function public.next_file_start(p_id uuid, p_kind text, p_on uuid, p_store text, p_data jsonb) returns jsonb language sql security definer set search_path = '' as $$ select g.file_start(p_id, p_kind, p_on, p_store, p_data) $$;
@@ -16272,3 +16302,78 @@ begin
   end if;
 end
 $do$;
+
+-- ==== 202612290013_next_review.sql ====
+-- The new Gecko app, post-production made whole.
+--
+-- 1. already: a reel that is filmed goes to the edit, wherever its script stands. Nobody has to have said yes to its words.
+-- 2. A client sees a reel once a video of it was given, even if its words never were. Its name is the one it was given with.
+-- 3. Every version can be read, not only the last: two of them stand side by side.
+-- 4. Two starts (A and B) of one video, and the pictures of a carousel or a photo set: part of a version since the files came.
+--    A note stands on a file by that file's id, kept where a line's id would be.
+
+create or replace function g.reels_for(me g.people, p_month uuid) returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'kind', r.kind, 'since', r.since, 'step', r.step, 'stand', r.stand, 'turn', g.turn(r), 'scope', r.scope,
+      'title', coalesce(case when me.side = g.pen(r) then (select l.text from g.lines l where l.reel_id = r.id and l.kind = 'title') else coalesce(x.title, y.title) end, ''))
+    order by r.pos, r.id), '[]')
+  from g.reels r
+  left join lateral (select (select e->>'text' from jsonb_array_elements(v.content) e where e->>'kind' = 'title' limit 1) title
+    from g.versions v where v.reel_id = r.id and v.what = 'words' and v.given order by v.v desc limit 1) x on true
+  left join lateral (select coalesce(v.content->>'title', '') title from g.versions v where v.reel_id = r.id and v.what = 'cut' and v.given order by v.v desc limit 1) y on true
+  where r.month_id = p_month and not r.gone and (me.side = 'gecko' or x.title is not null or y.title is not null or g.pen(r) = me.side)
+$$;
+
+create or replace function g.cut_for(me g.people, r g.reels) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare cuts jsonb; f g.versions; final jsonb;
+begin
+  select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('b', v.content->'b', 'files', v.content->'files')) || jsonb_build_object('v', v.v, 'at', v.at, 'given', v.given, 'file', v.content->>'file',
+      'seconds', v.content->'seconds', 'changed', coalesce(v.content->>'changed', '')) order by v.v desc), '[]') into cuts
+    from g.versions v where v.reel_id = r.id and v.what = 'cut' and (me.side = 'gecko' or v.given);
+  if r.step in ('ready', 'live') then
+    select * into f from g.versions v where v.reel_id = r.id and v.what = 'final' and v.given order by v.v desc limit 1;
+    if f.v is not null then
+      -- Before the balance, a client knows the files are there, and not where.
+      final := case when me.side = 'gecko' or g.gate_open(r.month_id, 'files') then f.content else '{"locked": true}'::jsonb end;
+    end if;
+  end if;
+  return jsonb_build_object('cut', cuts->0, 'cuts', cuts, 'final', final,
+    'notes', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'v', i.v, 'spot', i.spot, 'on', i.line_id, 'text', i.text, 'state', i.state, 'who', p.name, 'mine', p.id = me.id, 'at', i.at) order by i.v desc, i.line_id nulls first, i.spot nulls first, i.at, i.id), '[]')
+      from g.items i join g.people p on p.id = i.by_id where i.reel_id = r.id and i.what = 'cut' and i.state <> 'withdrawn'));
+end
+$$;
+
+alter function g.press(uuid, text, uuid, text, jsonb) rename to press_files;
+create function g.press(p_id uuid, p_what text, p_on uuid, p_seen text default null, p_data jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me g.people := g.me(); d jsonb := coalesce(p_data, '{}'); r g.reels; j g.events; was jsonb; nw jsonb;
+begin
+  if p_what is distinct from 'already' then
+    -- The last thing that happened to a video may be a plan or a try. That isn't a step to take back.
+    if p_what = 'undo' and (select x.was ? 'step' from g.events x where x.reel_id = p_on and not x.undone order by x.n desc limit 1) is false then raise exception 'nothing_to_undo'; end if;
+    -- A video whose words were never given goes to the client with its name, as it is today.
+    if p_what = 'send' and jsonb_typeof(d->'content') = 'object' and me.side = 'gecko' and exists (select 1 from g.reels x where x.id = p_on and x.step = 'edit' and g.sees(me, x.brand_id))
+      and not exists (select 1 from g.versions v where v.reel_id = p_on and v.what = 'words' and v.given) then
+      d := d || jsonb_build_object('content', d->'content' || jsonb_build_object('title', coalesce((select l.text from g.lines l where l.reel_id = p_on and l.kind = 'title'), '')));
+    end if;
+    return g.press_files(p_id, p_what, p_on, p_seen, d);
+  end if;
+  if me.id is null then raise exception 'sign_in'; end if;
+  if p_id is null or p_on is null or jsonb_typeof(d) <> 'object' then raise exception 'bad_call'; end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_id::text, 0));
+  select * into j from g.events where id = p_id;
+  if found then if j.person_id <> me.id then raise exception 'bad_call'; end if; return j.now; end if;
+  select * into r from g.reels where id = p_on for update;
+  if r.id is null or not g.sees(me, r.brand_id) then raise exception 'not_found'; end if;
+  if not g.boss(me) then raise exception 'not_you'; end if;
+  if r.gone or r.step not in ('idea', 'script', 'shoot') then raise exception 'not_now'; end if;
+  was := g.core(r);
+  -- The yes its words had, if they had one, stays with it. What they were still reading stays theirs to read.
+  update g.reels set step = 'edit', stand = 'making', maker = 'gecko', on_table = null, scope = null, if_done = false, with_id = editor_id, since = clock_timestamp() where id = r.id returning * into r;
+  nw := g.core(r);
+  insert into g.events (id, person_id, brand_id, month_id, reel_id, what, data, was, now) values (p_id, me.id, r.brand_id, r.month_id, r.id, p_what, d, was, nw);
+  return nw;
+end
+$$;
+
+revoke all on function g.reels_for(g.people, uuid), g.cut_for(g.people, g.reels), g.press(uuid, text, uuid, text, jsonb), g.press_files(uuid, text, uuid, text, jsonb) from public, authenticated, anon;
+grant execute on function g.press(uuid, text, uuid, text, jsonb) to authenticated;

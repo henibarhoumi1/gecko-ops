@@ -4,11 +4,8 @@ const s = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${man
 export const cutEn = {
   film: "Filmed",
   filmed: "Marked as filmed.",
-  open: "The video",
-  add: "Add the video",
   toDo: (n: number) => s(n, "One note", "notes"),
   give: "Hand over",
-  none: "It's filmed. The video goes here.",
   private: "Only your team sees this version.",
   sent: (when: string) => `The client has it. Sent ${when}.`,
   agreed: "They said yes to this one.",
@@ -86,11 +83,8 @@ export const bringEn = {
 export const cutFr: typeof cutEn = {
   film: "Tourné",
   filmed: "Noté comme tourné.",
-  open: "La vidéo",
-  add: "Ajouter la vidéo",
   toDo: (n) => s(n, "Une remarque", "remarques"),
   give: "Livrer",
-  none: "C’est tourné. La vidéo se met ici.",
   private: "Seule votre équipe voit cette version.",
   sent: (when) => `Le client l’a. Envoyée ${when}.`,
   agreed: "Ils ont dit oui à celle-ci.",

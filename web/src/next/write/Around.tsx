@@ -39,8 +39,8 @@ export function Head({ node, reel, n }: { node: Node; reel?: FullReel; n: number
     reel?.step === "edit" && reel.stand === "change"
       ? (reel.notes ?? []).filter((n) => n.state === "open" && n.v === reel.table).length
       : 0;
-  /** Filmed: its video has a window of its own, for an editor too. */
-  const film = !early && !!reel && kind === "reel" && step !== "shoot";
+  /** Filmed, or made: what came of it has a window of its own, for an editor too. */
+  const film = !early && !!reel && step !== "shoot";
   const status = (() => {
     if (!reel || (early && reel.stand === "making"))
       return step === "script" ? w.status.idea : w.status.mine;
@@ -63,6 +63,14 @@ export function Head({ node, reel, n }: { node: Node; reel?: FullReel; n: number
     const copy = reelNode({ ...reelAttrs(f.node), id: newId() }, kids[0]!, kids.slice(1));
     send(view, view.state.tr.insert(f.pos + f.node.nodeSize, copy));
   };
+  const already = () => {
+    const press = store.press("already", id);
+    store.say("already", undefined, () => void store.press("undo", id));
+    press.answer.then(
+      () => cut(id),
+      () => {}, // refused: the page has said why
+    );
+  };
   const aside = () => {
     const press = store.press("drop", id);
     store.say("aside", name || w.untitled, () => void store.press("restore", id));
@@ -82,10 +90,10 @@ export function Head({ node, reel, n }: { node: Node; reel?: FullReel; n: number
               {todo
                 ? words.cut.toDo(todo)
                 : !reel.cut
-                  ? words.cut.add
+                  ? words.review.add[kind]
                   : reel.step === "ready" && !reel.final
                     ? words.cut.give
-                    : words.cut.open}
+                    : words.review.open[kind]}
             </Button>
           )}
           {!still && reel?.step === "shoot" && (
@@ -119,6 +127,11 @@ export function Head({ node, reel, n }: { node: Node; reel?: FullReel; n: number
             ))}
           {!still && (
             <Pop label={w.more} button={<Dots />} quiet>
+              {reel && (early || step === "shoot") && (
+                <Pick about={words.review.alreadyLead[kind]} onPick={already}>
+                  {words.review.already[kind]}
+                </Pick>
+              )}
               <Pick about={w.pastLead} onPick={() => past(id)}>
                 {w.past}
               </Pick>

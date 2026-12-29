@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
-import type { FullReel, Month, Reel, Shoot } from "../data/types";
+import type { FullReel, Month, Shoot } from "../data/types";
 import { Face } from "../base/Face";
 import { useApp } from "../base/context";
 import { Button, Icon, Languages, Logo, Menu, Said, Window, isArabic } from "../base/pieces";
@@ -243,12 +243,14 @@ function TheShoot({ shoot }: { shoot: Shoot }) {
   );
 }
 
-const clientWord = (r: Reel, w: Words): string => {
+const clientWord = (r: FullReel, w: Words): string => {
   if (r.step === "live") return w.client.live;
   if (r.stand === "change") return w.client.answered;
   if (r.turn === "client") {
-    if (r.step === "edit") return w.client.toWatch;
+    if (r.step === "edit") return r.kind === "reel" ? w.client.toWatch : w.review.toSee;
     return r.step === "ready" ? w.client.toTake : w.client.toRead;
   }
-  return r.step === "idea" || r.step === "script" ? w.client.written : w.client.yes;
+  if (r.step === "idea" || r.step === "script") return w.client.written;
+  // Filmed before its words were agreed: nobody said yes to anything yet.
+  return r.step === "edit" && !r.agreed ? w.review.editing : w.client.yes;
 };

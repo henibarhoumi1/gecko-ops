@@ -60,6 +60,11 @@ function Giving({ reel, brand, onDone }: { reel: FullReel; brand: string; onDone
   const [bad, setBad] = useState("");
   const [busy, setBusy] = useState(false);
 
+  /** Two hooks are two files: A, then B. Any other after that has a number. */
+  const named = (from: string, i: number) =>
+    reel.cut?.b && i < 2
+      ? fileName([brand, reel.title, i ? "B" : "A"], from, 0)
+      : fileName([brand, reel.title], from, i);
   const add = (all: File[]) => {
     setBad("");
     setFiles((now) => [
@@ -67,7 +72,7 @@ function Giving({ reel, brand, onDone }: { reel: FullReel; brand: string; onDone
       ...all.map((file, i) => ({
         id: crypto.randomUUID(),
         file,
-        name: fileName([brand, reel.title], file.name, now.length + i),
+        name: named(file.name, now.length + i),
       })),
     ]);
   };

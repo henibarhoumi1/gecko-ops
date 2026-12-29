@@ -3,6 +3,7 @@ import { postFr } from "./post";
 import { calendarFr, faceFr, joinFr, todayFr } from "./today";
 import { leadFr, offerFr } from "./sell";
 import { filesFr } from "./files";
+import { reviewFr } from "./review";
 import { formFr } from "./form";
 import { bringFr, cutFr, moneyFr } from "./film";
 import { readFr, writeFr } from "./write";
@@ -257,6 +258,10 @@ export const fr: Words = {
     answer: (who) =>
       who === "Vous" ? "Vous avez répondu sur un reel" : `${who} a répondu sur un reel`,
     filmed: (who) => (who === "Vous" ? "Vous avez tourné un reel" : `${who} a tourné un reel`),
+    already: (who) =>
+      who === "Vous"
+        ? "Vous avez dit qu’un reel était déjà tourné"
+        : `${who} a dit qu’un reel était déjà tourné`,
     other: (who) => (who === "Vous" ? "Vous avez modifié un reel" : `${who} a modifié un reel`),
   },
   done: {
@@ -268,6 +273,7 @@ export const fr: Words = {
 
   cut: cutFr,
   files: filesFr,
+  review: reviewFr,
   money: moneyFr,
   bring: bringFr,
   today: todayFr,

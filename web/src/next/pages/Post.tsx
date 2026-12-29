@@ -9,6 +9,7 @@ import { COLS, colOf, type Board, type Card } from "../day/board";
 import { useAsked } from "../leads/leads";
 import { dayName, useLang, useWords } from "../words";
 import { CutWindow } from "./CutWindow";
+import { NewVideo } from "./NewVideo";
 import { mayRun } from "./Team";
 import { SpaceLeft } from "./SpaceLeft";
 import { useTitle } from "./title";
@@ -22,6 +23,7 @@ export function Post() {
   const { value, trouble, again } = useAsked<Board>("next_board");
   const [brand, setBrand] = useState("");
   const [who, setWho] = useState("");
+  const [adding, setAdding] = useState(false);
   const [params, setParams] = useSearchParams();
   useTitle(p.title);
   const home = store.home();
@@ -44,6 +46,7 @@ export function Post() {
           </b>
           <span className="mt">
             <bdi>{home?.brands.find((b) => b.id === r.brand)?.name}</bdi>
+            {r.kind !== "reel" && `, ${w.reel.kind[r.kind].toLowerCase()}`}
           </span>
           {working && r.due && (
             <span className={late ? "late" : "mt"}>
@@ -107,6 +110,7 @@ export function Post() {
             </select>
           </>
         )}
+        {mayRun(home?.me) && <Button onClick={() => setAdding(true)}>{w.review.fresh}</Button>}
       </header>
       <main className={`page${shown.length ? " flat" : ""}`}>
         {!value ? (
@@ -146,6 +150,16 @@ export function Post() {
           </div>
         )}
       </main>
+      {adding && (
+        <NewVideo
+          onClose={() => setAdding(false)}
+          onMade={(id) => {
+            setAdding(false);
+            void again();
+            setParams({ v: id });
+          }}
+        />
+      )}
       {open && <Opened key={open.id} card={open} onClose={() => (setParams({}), void again())} />}
     </div>
   );

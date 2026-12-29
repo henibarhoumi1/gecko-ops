@@ -92,6 +92,8 @@ export interface FullReel extends Reel {
   code?: string | null;
   /** The latest version of its video this side may watch. */
   cut?: Cut | null;
+  /** Every version this side may watch, the latest first. */
+  cuts?: Cut[];
   /** The clean files. Locked: they are there, and wait for the balance. */
   final?: Final | null;
   notes?: CutNote[];
@@ -111,18 +113,25 @@ export interface Final {
   title?: string;
   cover?: Kept;
 }
-export interface Cut {
+/** What there is to look at in a version: a video, maybe with a second start, or the pictures of a set. */
+export interface Shown {
+  file?: string | null;
+  seconds?: number | null;
+  b?: { file: string; seconds: number | null };
+  files?: Kept[];
+  changed: string;
+}
+export interface Cut extends Shown {
   v: number;
   at: string;
   given: boolean;
-  file: string | null;
-  seconds: number | null;
-  changed: string;
 }
-/** Something said about a video, on a second of it or on the whole. */
+/** Something said about a version: on a second, on the second start, on a picture, or on the whole. */
 export interface CutNote {
   id: string;
   v: number;
+  /** The file it is about, when a version has more than one. */
+  on?: string | null;
   spot: number | null;
   text: string;
   state: "open" | "taken" | "left";

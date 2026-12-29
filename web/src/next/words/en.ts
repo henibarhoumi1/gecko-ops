@@ -5,6 +5,7 @@ import { postEn } from "./post";
 import { calendarEn, faceEn, joinEn, todayEn } from "./today";
 import { leadEn, offerEn } from "./sell";
 import { filesEn } from "./files";
+import { reviewEn } from "./review";
 import { formEn } from "./form";
 import { bringEn, cutEn, moneyEn } from "./film";
 import { readEn, writeEn } from "./write";
@@ -240,6 +241,7 @@ export const en = {
     yes: (who: string) => `${who} said yes to a reel`,
     answer: (who: string) => `${who} answered on a reel`,
     filmed: (who: string) => `${who} filmed a reel`,
+    already: (who: string) => `${who} said a reel was filmed already`,
     other: (who: string) => `${who} changed a reel`,
   },
   done: {
@@ -251,6 +253,7 @@ export const en = {
 
   cut: cutEn,
   files: filesEn,
+  review: reviewEn,
   money: moneyEn,
   bring: bringEn,
   today: todayEn,

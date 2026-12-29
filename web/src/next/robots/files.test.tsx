@@ -39,7 +39,7 @@ describe.each(LANGS)("files, in %s", (lang) => {
       let cut = 0;
       const { w } = g;
       const f = w.files;
-      await g.press(new RegExp(`^${w.cut.add}$`));
+      await g.press(new RegExp(`^${w.review.add.reel}$`));
       const win = await g.window(NAME);
       const at = win.querySelector(".cut-new .drop-in")!;
       drop(at, file("a.pdf", 10, "application/pdf"));
@@ -139,7 +139,7 @@ describe.each(LANGS)("files, in %s", (lang) => {
       wire: () => ({ part: () => new Promise(() => {}) }),
     });
     const { w } = g;
-    await g.press(new RegExp(`^${w.cut.add}$`));
+    await g.press(new RegExp(`^${w.review.add.reel}$`));
     const win = await g.window(NAME);
     drop(win.querySelector(".cut-new .drop-in")!, file("V01.mp4", MB));
     await g.press(w.cut.send, win);
