@@ -4507,6 +4507,9 @@ span[dir="auto"] {
   .mo {
     grid-template-columns: minmax(0, 1fr) auto;
   }
+  .mo > b {
+    white-space: normal;
+  }
 }
 /* Under 16px an iPhone zooms in on whatever is being written, and stays there. So no page has a say. */
 @media (max-width: 720px) {
