@@ -204,6 +204,11 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
             >
               {w.face.yours}
             </button>
+            {mayRun(me) && (
+              <Link to="/settings" className="pick" data-close>
+                {w.set.title}
+              </Link>
+            )}
             {me.role === "founder" && (
               <button
                 type="button"

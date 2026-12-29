@@ -3,8 +3,6 @@ import { between, here } from "../day/day";
 import { isLate, movesOf, type Money } from "./money";
 import type { Tasks } from "./tasks";
 
-/** After how many days without an answer somebody hears from us. */
-export const PATIENCE = 2;
 export interface Nudge {
   /** The same one, whoever looks. It is what is written down once it went. */
   key: string;
@@ -23,9 +21,11 @@ export interface Nudge {
 }
 const daysSince = (at: string) => Math.floor((Date.now() - +new Date(at)) / 864e5);
 
-/** Whoever hasn't answered for two days, the longest first. Somebody written to stays quiet for two more. */
+/** Whoever hasn't answered for some days, the longest first. Somebody written to stays quiet for as many more. */
 export function nudgesOf(home: Home, tasks?: Tasks, money?: Money): Nudge[] {
   if (!home.reach || !tasks) return [];
+  // After how many days without an answer somebody hears from us.
+  const patience = home.settings?.patience ?? 2;
   const all: Nudge[] = [];
   const of = (brand: string) => ({
     ...{ brand, name: home.brands.find((b) => b.id === brand)?.name ?? "" },
@@ -34,12 +34,12 @@ export function nudgesOf(home: Home, tasks?: Tasks, money?: Money): Nudge[] {
   for (const m of home.months) {
     const theirs = m.reels.filter((r) => r.turn === "client");
     const days = Math.max(0, ...theirs.map((r) => daysSince(r.since)));
-    if (days >= PATIENCE)
+    if (days >= patience)
       all.push({ key: `reels ${m.id}`, kind: "reels", ...of(m.brand), days, n: theirs.length });
   }
   for (const o of home.offers ?? []) {
     const days = daysSince(o.seen_at ?? o.at);
-    if (!o.yes_at && !o.closed && !o.paid_at && days >= PATIENCE)
+    if (!o.yes_at && !o.closed && !o.paid_at && days >= patience)
       all.push({
         ...{ key: `offer ${o.id}`, kind: "offer", ...of(o.brand), name: o.name, days },
         ...{ offer: o.id, code: o.code, seen: o.seen > 0 },
@@ -48,7 +48,7 @@ export function nudgesOf(home: Home, tasks?: Tasks, money?: Money): Nudge[] {
   for (const x of money ? movesOf(money) : [])
     if (x.dir === "in" && x.brand && isLate(x, money!.today)) {
       const days = between(x.day, money!.today);
-      if (days >= PATIENCE)
+      if (days >= patience)
         all.push({
           ...{ key: `pay ${x.id}`, kind: "pay", ...of(x.brand), days },
           ...{ label: x.from === "payment" ? undefined : x.label, amount: x.amount },
@@ -56,7 +56,7 @@ export function nudgesOf(home: Home, tasks?: Tasks, money?: Money): Nudge[] {
     }
   const told = new Set(
     tasks.items
-      .filter((t) => t.nudge && t.done && between(t.done, here()) < PATIENCE)
+      .filter((t) => t.nudge && t.done && between(t.done, here()) < patience)
       .map((t) => t.nudge),
   );
   return all.filter((x) => !told.has(x.key)).sort((a, b) => b.days - a.days);

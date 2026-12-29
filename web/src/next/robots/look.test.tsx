@@ -44,11 +44,13 @@ describe.each(LANGS)("looking as a client, in %s", (lang) => {
     boxes.forEach((b) => expect(b).toBeDisabled());
     fireEvent.click(screen.getByRole("button", { name: w.form.tellBack }));
     // An idea goes nowhere, and says so.
+    fireEvent.click(screen.getByRole("link", { name: w.yours.brand }));
     await userEvent.type(await screen.findByLabelText(w.shelf.idea), "Mine");
     fireEvent.click(screen.getByRole("button", { name: w.shelf.send }));
     await screen.findByText(w.no.only_looking);
     // Nor does a yes, nor leaving.
-    fireEvent.click(screen.getByRole("button", { name: w.read.open }));
+    fireEvent.click(screen.getByRole("link", { name: w.yours.home }));
+    fireEvent.click(await screen.findByRole("button", { name: w.read.open }));
     const yes = await waitFor(() => {
       const b = document.querySelector<HTMLButtonElement>(".cr-end .btn.main, .cr .btn.main");
       expect(b).not.toBeNull();

@@ -133,7 +133,7 @@ describe.each(LANGS)("finance, in %s", (lang) => {
       like(dinars(1500, "fr")),
     );
     await c.press(f.back);
-    await c.sees(w.money.title);
+    await c.title(w.money.title);
   });
 
   it("a price is the studio's to change", async () => {

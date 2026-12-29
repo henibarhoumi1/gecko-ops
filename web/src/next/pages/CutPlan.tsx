@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useApp } from "../base/context";
 import { Bad, Button, Field, Said } from "../base/pieces";
 import type { Board, Card } from "../day/board";
+import { here, plus } from "../day/day";
 import { useWords } from "../words";
 import { useNo } from "./no";
 
@@ -57,7 +58,12 @@ export function CutPlan({
               <select
                 className="input"
                 value={card.editor ?? ""}
-                onChange={(e) => void press("cut_plan", { editor: e.target.value })}
+                onChange={(e) => {
+                  const editor = e.target.value;
+                  // Nobody chose a day yet: the usual one, which can be changed beside it.
+                  const due = plus(here(), store.home()?.settings?.edit_days ?? 3);
+                  void press("cut_plan", { editor, ...(editor && !card.due && { due }) });
+                }}
               >
                 <option value="">{p.nobody}</option>
                 {board.people.map((x) => (
@@ -68,6 +74,7 @@ export function CutPlan({
               </select>
             </label>
             <Field
+              key={card.due}
               label={p.due}
               type="date"
               defaultValue={card.due ?? ""}

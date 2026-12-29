@@ -4338,3 +4338,89 @@ video.pl-f {
     display: none;
   }
 }
+
+/* ---------- settings, and moving in ---------- */
+.set {
+  display: grid;
+  gap: 40px;
+  max-width: 720px;
+}
+.set > section {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.set > section > ul {
+  width: 100%;
+}
+.set dl {
+  display: grid;
+  gap: 10px;
+  margin: 4px 0 8px;
+}
+.set dl > div {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 16px;
+}
+.set dt {
+  font-weight: 550;
+}
+.set dd {
+  color: var(--t2);
+}
+.set-away li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ln);
+}
+.set-away li > span {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.set-away li > .btn {
+  flex: none;
+}
+.mv {
+  list-style: none;
+  max-width: 820px;
+  margin-top: 20px;
+}
+.mv > li {
+  display: grid;
+  grid-template-columns: 1fr minmax(180px, auto);
+  gap: 8px 32px;
+  padding: 22px 0;
+  border-bottom: 1px solid var(--ln);
+  overflow-wrap: anywhere;
+}
+.mv-do {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  justify-items: end;
+  max-width: 300px;
+  justify-self: end;
+  text-align: end;
+}
+.bring label > span:first-child {
+  display: grid;
+  min-width: 0;
+}
+@media (max-width: 720px) {
+  .set dl > div,
+  .mv > li {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .mv-do {
+    justify-self: start;
+    justify-items: start;
+    text-align: start;
+    max-width: none;
+  }
+}

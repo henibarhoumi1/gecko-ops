@@ -234,11 +234,39 @@ export async function oldCampaign(s: LabServer) {
     [...at, one, two],
   );
   await s.db.query(
-    "insert into public.cut_versions (cut_id, version, path, seconds) values ($1, 1, 'v01.mp4', 6), ($2, 1, 'v02.mp4', 6)",
+    "insert into public.cut_versions (cut_id, version, path, seconds) values ($1::uuid, 1, 'studio/old/' || $1::text || '/v1.mp4', 6), ($2::uuid, 1, 'studio/old/' || $2::text || '/v1.mp4', 6)",
     [one, two],
   );
   await s.db.query(
     "insert into public.cut_notes (cut_id, version, at_seconds, author_name, body) values ($1, 1, 3.5, 'Ines', 'I love this part')",
     [one],
+  );
+}
+
+/** What the old app holds for the studio itself: people, places, money, tasks, a page. All of it invented. */
+export async function oldStudio(s: LabServer) {
+  const ws = "10000000-0000-4000-8000-000000000001";
+  const db = (text: string, more: unknown[] = []) => s.db.query(text, [ws, ...more]);
+  await db(
+    `insert into public.studio_roster (workspace_id, kind, name, role, city, phone, rate, rate_note, notes, gear) values
+      ($1, 'talent', 'Selma of the old list', 'Actor', 'Tunis', '+000 222', 300, 'per day', 'Laughs well.', '[]'),
+      ($1, 'creator', 'Bilel films at home', 'Faceless', 'Sfax', '', 90, 'per reel', '', '[]'),
+      ($1, 'location', 'La terrasse bleue', 'Café', 'Sidi Bou Saïd', '', null, '', '', '[]'),
+      ($1, 'studio', 'Maison des lampes', 'Rental house', 'Tunis', '+000 333', null, '', '', '[{"name": "A big soft lamp", "rate": 40, "unit": "a day"}]')`,
+  );
+  await db(
+    `insert into public.finance_entries (workspace_id, kind, status, title, category, counterparty, amount, done_on, due_on) values
+      ($1, 'out', 'done', 'Lunch on the winter shoot', 'food', 'A small café', 64.5, current_date - 20, null),
+      ($1, 'out', 'planned', 'The accountant', 'taxes', '', 60, null, current_date + 12)`,
+  );
+  await db(
+    `insert into public.invoices (workspace_id, client_id, kind, status, number, title, total, lines, bill_to) values
+      ($1, 'gone', 'extra', 'sent', 'GK-2025-004', 'Photos of a shelf', 200, '[{"label": "Photos", "qty": 2, "unit": 100}]', '{"name": "Une petite librairie"}')`,
+  );
+  await db(
+    "insert into public.tasks (workspace_id, title, due) values ($1, 'Give the keys of the flat back', current_date + 2)",
+  );
+  await db(
+    `insert into public.studio_pages (workspace_id, title, blocks) values ($1, 'How we film', '[{"type": "h1", "text": "Slowly"}, {"type": "todo", "text": "Clean the lens", "checked": true}]')`,
   );
 }

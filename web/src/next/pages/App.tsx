@@ -11,6 +11,8 @@ import { useWords } from "../words";
 import { Begin } from "./Begin";
 import { ClientMonth } from "./ClientMonth";
 import { Months } from "./Months";
+import { MovingIn } from "./Moving";
+import { Settings } from "./Settings";
 import { OpenLink } from "./OpenLink";
 import { SignIn } from "./SignIn";
 import { Book } from "./Book";
@@ -177,6 +179,8 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
           <Route path="/leads" element={<Leads />} />
           <Route path="/docs" element={<Docs />} />
           <Route path="/docs/:id" element={<DocPage />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/moving" element={<MovingIn />} />
           <Route path="/sell" element={<Sell />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

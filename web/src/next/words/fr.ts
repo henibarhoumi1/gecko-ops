@@ -1,3 +1,4 @@
+import { moveFr, setFr } from "./move";
 import { claudeFr, leadsFr, teamFr } from "./leads";
 import { postFr } from "./post";
 import { calendarFr, faceFr, joinFr, todayFr } from "./today";
@@ -312,6 +313,8 @@ export const fr: Words = {
   yours: yoursFr,
   take: takeFr,
   box: boxFr,
+  move: moveFr,
+  set: setFr,
   brands: brandsFr,
   nudge: nudgeFr,
   web: webFr,

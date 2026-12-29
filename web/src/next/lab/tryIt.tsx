@@ -6,7 +6,7 @@ import { crewIn } from "../shoot/address";
 import { App } from "../pages/App";
 import { labDevice, type Device } from "./device";
 import { joinHub, startAgain } from "./hub";
-import { PEOPLE, doing, emptyMonth, fullMonth, newStudio, oldCampaign } from "./people";
+import { PEOPLE, doing, emptyMonth, fullMonth, newStudio, oldCampaign, oldStudio } from "./people";
 import { studioLife } from "./life";
 import "./tryIt.css";
 
@@ -28,6 +28,7 @@ export async function tryIt(root: Root, leave: () => void): Promise<Store> {
     if (rows.length) return;
     await newStudio(server);
     await oldCampaign(server);
+    await oldStudio(server);
     if (localStorage.getItem(WAY) === "first") return;
     const at = await emptyMonth(server);
     const month = await doing(server).month(at.brand, "2027-02");

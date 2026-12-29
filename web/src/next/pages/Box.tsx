@@ -59,6 +59,7 @@ export function Box({ onClose }: { onClose: () => void }) {
             ...PAGES.map((p) => page(`/book/${p}`, all.cast.pages[p])),
             page("/results", all.results.title),
             page("/finance", all.finance.title),
+            page("/settings", all.set.title),
           ]
         : []),
       ...(boss ? home.brands : []).map((b) => ({

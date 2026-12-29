@@ -169,6 +169,8 @@ export interface Home {
   problems: number | null;
   /** Leads waiting for today. */
   due?: number;
+  /** What the studio sets for itself, in days. */
+  settings?: { patience: number; edit_days: number };
   /** Who works here. Only for the founder. */
   team?: {
     id: string;
