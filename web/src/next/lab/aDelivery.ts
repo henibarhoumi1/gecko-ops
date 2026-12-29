@@ -52,7 +52,8 @@ const paper = () =>
 /** A finished month handed over, for the preview: seventeen pictures without their videos, an ad and an invoice. */
 export async function aDelivery(server: LabServer): Promise<void> {
   const id = crypto.randomUUID();
-  const by = (name: string, args: object) => server.call(PEOPLE.founder, name, args);
+  const by = (name: string, args: Record<string, unknown>) =>
+    server.call(PEOPLE.founder, name, args);
   await by("next_delivery_save", {
     p_id: id,
     p_data: {
