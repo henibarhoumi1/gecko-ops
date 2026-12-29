@@ -532,7 +532,7 @@ function Crew({ day }: { day: Day }) {
           </Button>
           <a
             className="btn"
-            href={`https://wa.me/?text=${encodeURIComponent(w.crewText(calendarDay(day.day, lang), link))}`}
+            href={`https://wa.me/?text=${encodeURIComponent(w.crewText(calendarDay(day.day, lang, true), link))}`}
             target="_blank"
             rel="noreferrer"
           >

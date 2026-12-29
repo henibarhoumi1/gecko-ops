@@ -186,7 +186,7 @@ export function BookWindow({
             <Photos on={id} x={x} set={set} />
             {before.length > 0 && (
               <p className="mt">
-                {c.shoots(before.length)}, {c.last(calendarDay(before.at(-1)!.day, lang))}
+                {c.shoots(before.length)}, {c.last(calendarDay(before.at(-1)!.day, lang, true))}
               </p>
             )}
             {shoots.length > 0 && (

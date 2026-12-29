@@ -2163,8 +2163,11 @@ fieldset.bare > legend.h2 {
   }
   .to-n {
     display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px 20px;
+  }
+  .to-n:has(> :nth-child(4)) {
     grid-template-columns: 1fr 1fr;
-    gap: 14px 32px;
   }
   .page.cal {
     padding: 16px;

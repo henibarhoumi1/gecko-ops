@@ -147,7 +147,7 @@ export function Calendar() {
                         {may ? (
                           <button
                             type="button"
-                            aria-label={c.on(calendarDay(day, lang))}
+                            aria-label={c.on(calendarDay(day, lang, true))}
                             onClick={() => setWin({ day })}
                           >
                             <b>{Number(day.slice(8))}</b>

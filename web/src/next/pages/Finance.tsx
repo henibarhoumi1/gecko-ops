@@ -347,7 +347,7 @@ function Moves({ money }: { money: Money }) {
               </span>
               <span className={isLate(x, money.today) ? "fi-late" : "mt"}>
                 {x.paid
-                  ? w.paidOn(calendarDay(x.day, lang))
+                  ? w.paidOn(calendarDay(x.day, lang, true))
                   : (isLate(x, money.today) ? w.late : w.due)(dayName(`${x.day}T12:00`, lang))}
                 {x.line &&
                   x.dir === "out" &&

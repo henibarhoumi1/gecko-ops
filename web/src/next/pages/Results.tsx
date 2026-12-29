@@ -98,7 +98,7 @@ export function Results() {
                 const report = reportOf(list, m);
                 const title = w.reportOf(
                   brand(reels[0]!.brand),
-                  monthName(reels[0]!.month_name, lang),
+                  monthName(reels[0]!.month_name, lang, true),
                 );
                 return (
                   <section key={m} className="ta-g">
@@ -115,7 +115,7 @@ export function Results() {
                       </Link>
                     </div>
                     {report?.given && (
-                      <p className="mt">{w.given(calendarDay(report.given, lang))}</p>
+                      <p className="mt">{w.given(calendarDay(report.given, lang, true))}</p>
                     )}
                     <ul className="to-list">
                       {reels.map((r) => {
@@ -135,7 +135,7 @@ export function Results() {
                                         n(Math.max(won.a, won.b)),
                                         n(Math.min(won.a, won.b)),
                                       )
-                                    : w.online(calendarDay(r.day, lang))}
+                                    : w.online(calendarDay(r.day, lang, true))}
                                 </span>
                               </span>
                               <span className="re-n mt">

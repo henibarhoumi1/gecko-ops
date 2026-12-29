@@ -23,7 +23,7 @@ export function ReportPage() {
   const home = store.home()!;
   const reels = list?.reels.filter((r) => r.month === month) ?? [];
   const brand = home.brands.find((b) => b.id === reels[0]?.brand)?.name ?? "";
-  const title = reels[0] ? w.reportOf(brand, monthName(reels[0].month_name, here)) : w.report;
+  const title = reels[0] ? w.reportOf(brand, monthName(reels[0].month_name, here, true)) : w.report;
   useTitle(title);
   if (!mayRun(home.me)) return <Navigate to="/" replace />;
   const report = list && reportOf(list, month);
@@ -53,7 +53,7 @@ export function ReportPage() {
           <div className="fi-desk">
             <div className="fi-form">
               <p className="mt">
-                {report?.given ? w.given(calendarDay(report.given, here)) : w.sayLead}
+                {report?.given ? w.given(calendarDay(report.given, here, true)) : w.sayLead}
               </p>
               <span className="fi-acts">
                 <Button onClick={() => setWriting(true)}>{w.say}</Button>

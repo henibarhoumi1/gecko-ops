@@ -39,7 +39,7 @@ function Payments({
             </b>
             <span className="mt">
               {p.paid_on
-                ? w.paid(calendarDay(p.paid_on, lang))
+                ? w.paid(calendarDay(p.paid_on, lang, true))
                 : p.opens
                   ? w.opens[p.opens]
                   : w.waits}

@@ -20,7 +20,7 @@ export function ScriptsPage() {
   const month = store.month(id);
   const [shots, setShots] = useState(true);
   const [off, setOff] = useState<Set<string>>(new Set());
-  const title = month ? `${month.brand.name}, ${monthName(month.name, lang)}` : w.pdf;
+  const title = month ? `${month.brand.name}, ${monthName(month.name, lang, true)}` : w.pdf;
   useTitle(w.pdf, month?.brand.name);
   const reels = month?.reels.filter((r) => r.lines?.some((l) => l.text.trim())) ?? [];
   const name = (r: FullReel) => r.title.trim() || all.month.untitled;
@@ -114,7 +114,7 @@ function Script({
         <header>
           <Logo />
           <span>
-            <Said>{`${month.brand.name}, ${monthName(month.name, lang)}`}</Said>
+            <Said>{`${month.brand.name}, ${monthName(month.name, lang, true)}`}</Said>
           </span>
         </header>
         <h1>

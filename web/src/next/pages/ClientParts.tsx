@@ -177,7 +177,9 @@ function Did({ month }: { month: Month }) {
   return (
     <>
       <p className="cl-back">
-        <Button onClick={() => printAs(`${month.brand.name}, ${monthName(month.name, lang)}`)}>
+        <Button
+          onClick={() => printAs(`${month.brand.name}, ${monthName(month.name, lang, true)}`)}
+        >
           {all.results.pdf}
         </Button>
       </p>
