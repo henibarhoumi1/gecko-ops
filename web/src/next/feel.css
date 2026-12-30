@@ -58,6 +58,18 @@ body {
   }
 }
 
+/* A bar to scroll with shows when the hand is there. */
+.nav-in {
+  scrollbar-color: transparent transparent;
+}
+.nav-in:hover {
+  scrollbar-color: var(--ln2) transparent;
+}
+.page,
+.leads > * {
+  scrollbar-color: var(--ln2) transparent;
+}
+
 /* ---------- a press is felt ---------- */
 .row,
 .pick,
@@ -111,6 +123,9 @@ a.mo:active,
   background: var(--w1);
   box-shadow: inset 0 0 0 1px var(--edge);
 }
+.to-n:has(> :nth-child(3)) > div {
+  max-width: none;
+}
 .to-n a {
   text-decoration: none;
 }
@@ -151,6 +166,13 @@ a.mo:active,
   .to-n > div:has(a):hover {
     background: var(--w2);
   }
+}
+
+.side-h + .to-list {
+  margin-top: 8px;
+}
+.fi-now {
+  margin-top: 22px;
 }
 
 /* The rooms of a client stay in reach while the page moves under them. */
@@ -195,7 +217,29 @@ a.mo:active,
 /* ---------- a phone ---------- */
 @media screen and (max-width: 720px) {
   .top {
-    padding: 0 10px 0 18px;
+    padding: 7px 10px 7px 18px;
+  }
+  .saved {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* What a page is there to add is one round button, in the same corner everywhere. */
+  .top > .btn:has(> .ic:first-child):not(.quiet) {
+    width: 40px;
+    min-height: 40px;
+    padding: 0;
+    font-size: 0;
+    gap: 0;
+    background: var(--ink);
+    color: #fff;
+    box-shadow: none;
+  }
+  .top > .btn:has(> .ic:first-child):not(.quiet) .ic {
+    width: 20px;
+    height: 20px;
+  }
+  .crumb b[data-of]::before {
+    content: attr(data-of) ", ";
   }
   .crumb > b:first-child {
     font-size: 20px;

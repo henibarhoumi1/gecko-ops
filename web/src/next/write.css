@@ -11,7 +11,7 @@
   --g: 96px;
 }
 :lang(fr) .write {
-  --g: 114px; /* "Accroche" is longer than "Hook" */
+  --g: 122px; /* "Accroche" is longer than "Hook" */
 }
 .w-reel {
   padding-bottom: 54px;
@@ -822,9 +822,11 @@ dl + .lib-t {
   }
 }
 @media (max-width: 720px) {
-  .write,
-  :lang(fr) .write {
+  .write {
     --g: 72px;
+  }
+  :lang(fr) .write {
+    --g: 84px;
   }
   /* The second it starts stands over its name, not before it. */
   .w-kind {
