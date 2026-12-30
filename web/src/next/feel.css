@@ -212,6 +212,10 @@ a.mo:active,
   animation: arrive 200ms var(--eo);
 }
 
+.cl-page:has(> article) > .host {
+  display: none;
+}
+
 /* ---------- on its way, and nothing here yet ---------- */
 .wait i {
   height: 16px;
@@ -408,6 +412,13 @@ a.mo:active,
   }
   .cl-page:has(> .cl-tabs) {
     padding: 24px 18px 110px;
+  }
+  /* While something is being read, its own answer stands there instead. */
+  .cl-page:has(> article) {
+    padding-bottom: 48px;
+  }
+  .cl-page:has(> article) > .cl-tabs {
+    display: none;
   }
   .state {
     margin-top: 5vh;
