@@ -458,6 +458,9 @@ a.mo:active,
     border-radius: 9px;
     background: var(--ln2);
   }
+  .win-in .win-in::before {
+    content: none;
+  }
   .win-end .btn {
     flex: 1 1 auto;
     min-height: 46px;

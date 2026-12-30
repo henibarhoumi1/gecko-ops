@@ -64,7 +64,7 @@ export function NewMonth({
   return (
     <Window title={client ? w.brands.add : w.newMonth.title} onClose={onClose} still={still}>
       <form className="win-in" style={{ padding: 0 }} onSubmit={open}>
-        {home.brands.length > 0 && (
+        {!client && home.brands.length > 0 && (
           <Choice
             label={w.newMonth.brand}
             value={brand}
