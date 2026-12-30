@@ -60,6 +60,7 @@ export function follow({ code, send, device }: Follow): () => void {
   let over = false;
   let changed = false;
   let told = 0;
+  let noes = 0;
   let last = Date.now();
   let touched = last;
   /** The seconds of each video that were played in this visit. */
@@ -94,12 +95,14 @@ export function follow({ code, send, device }: Follow): () => void {
     const now = { stay: Math.round(mine.stay), nth: mine.nth, device, items: mine.items };
     send(mine.id, structuredClone(now), going).then(
       (counted) => {
+        noes = 0;
         if (counted) write(browser, TIMES, String(mine.nth));
         else stop();
       },
       (e) => {
-        if (e instanceof Refused) stop();
-        else changed = true; // no signal: the next one says it all again
+        // No signal, or a server that stumbled: the next one says it all again. One that keeps saying no is left alone.
+        if (e instanceof Refused && (e.code === "not_ready" || ++noes >= 5)) stop();
+        else changed = true;
       },
     );
   };
@@ -217,7 +220,7 @@ export function follow({ code, send, device }: Follow): () => void {
     try {
       work(e);
     } catch {
-      stop();
+      // one thing that wasn't counted, and a page that goes on
     }
   };
   const begin = safe(come);

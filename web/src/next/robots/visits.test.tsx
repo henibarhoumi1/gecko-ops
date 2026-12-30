@@ -230,11 +230,24 @@ describe("a visit, followed", () => {
     answer = async () => true;
     await go(20_000);
     expect(last().now.stay).toBeGreaterThan(25);
-    answer = () => Promise.reject(new Refused("not_ready"));
-    await go(20_000);
+    // A server that stumbles is asked again. One that goes on saying no isn't.
+    let noes = 0;
+    answer = () => (noes++ ? Promise.resolve(true) : Promise.reject(new Refused("bad_call")));
+    await go(60_000);
+    expect(noes).toBeGreaterThan(2);
+    answer = () => Promise.reject(new Refused("bad_call"));
+    await go(3 * 60_000 - 1000);
     const many = told.length;
+    fireEvent.keyDown(document.body);
     await go(60_000);
     expect(told).toHaveLength(many);
+  });
+
+  it("a database that doesn't count yet is asked once", async () => {
+    answer = () => Promise.reject(new Refused("not_ready"));
+    start();
+    await go(60_000);
+    expect(told).toHaveLength(1);
   });
 
   it("a browser that keeps nothing still counts, and doesn't guess", async () => {
@@ -405,4 +418,29 @@ it("a page whose visits can't be told works all the same", async () => {
   drive(film.querySelector("video")!).play();
   await c.press(c.w.final.after, film);
   await c.window("ريحة الصباح");
+});
+
+it("a refresh in the middle, on the real page: one visit, and what is opened after it counts too", async () => {
+  const s = await stage("empty");
+  const { path } = await ready(s, "en");
+  const ad = async (c: ReturnType<typeof visit>) => c.press(c.w.final.adOpen);
+  const first = visit(s.server, { lang: "en", path });
+  await first.press(first.w.final.watch("The morning jar"));
+  const p = drive((await first.window("The morning jar")).querySelector("video")!);
+  p.play();
+  p.run(4);
+  await aWhile(1200);
+  fireEvent(window, new Event("pagehide"));
+  first.close();
+  const second = visit(s.server, { lang: "en", path });
+  await second.sees(second.w.final.finalsShut);
+  await aWhile(1500);
+  await ad(second);
+  fireEvent(window, new Event("pagehide"));
+  second.close();
+  await waitFor(async () =>
+    expect(await s.count("from g.delivery_looks where kind = 'ad' and n = 1")).toBe(1),
+  );
+  expect(await s.count("from g.delivery_visits")).toBe(1);
+  expect(await s.count("from g.delivery_looks where kind = 'video' and n = 1")).toBe(1);
 });
