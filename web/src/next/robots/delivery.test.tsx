@@ -187,11 +187,15 @@ describe.each(LANGS)("a delivery, in %s", (lang) => {
     );
     expect(heard(told)).not.toMatch(/the-4k|finals"/);
     expect(screen.queryByRole("link", { name: f.finalsGo })).toBeNull();
-    // Watch only: nothing to write in, and no button but the videos, the languages and nothing else.
+    // Watch only: nothing to write in, and no button but the languages, the videos and the ad, which opens on the page.
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(
       screen.getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent),
-    ).toEqual([w.lang.fr, w.lang.en, f.watch("The morning jar"), f.watch("ريحة الصباح")]);
+    ).toEqual([
+      ...[w.lang.fr, w.lang.en, f.watch("The morning jar"), f.watch("ريحة الصباح")],
+      f.adOpen,
+    ]);
+    expect(screen.queryByRole("link", { name: f.adOpen })).toBeNull();
 
     // The founder says the money is here, while the page is open on their phone.
     await s.server.call(F, "next_delivery_paid", { p_id: id, p_done: true });

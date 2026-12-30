@@ -26,6 +26,7 @@ import resultsSql from "../../../../supabase/migrations/202612290018_next_result
 import movingSql from "../../../../supabase/migrations/202612290019_next_moving.sql?raw";
 import settingsSql from "../../../../supabase/migrations/202612290020_next_settings.sql?raw";
 import tunisSql from "../../../../supabase/migrations/202612300001_next_tunis_day.sql?raw";
+import privateSql from "../../../../supabase/migrations/202612300002_next_private_films.sql?raw";
 import base from "./base.sql?raw";
 import { fingerprint } from "../data/secret";
 import { Refused, reason } from "../data/wire";
@@ -92,6 +93,7 @@ export class LabServer {
           movingSql,
           settingsSql,
           tunisSql,
+          privateSql,
         ])
           await tx.exec(sql);
       });

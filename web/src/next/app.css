@@ -4759,6 +4759,10 @@ span[dir="auto"] {
 }
 .dl-ad {
   display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
   width: fit-content;
   max-width: 100%;
   margin-top: 18px;
@@ -4821,6 +4825,14 @@ span[dir="auto"] {
   background: var(--w1);
   color: var(--t2);
   font-weight: 500;
+}
+.dl-full {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: calc(100dvh - 150px);
+  margin: 0 auto;
+  border-radius: 12px;
 }
 .dl-video {
   display: block;

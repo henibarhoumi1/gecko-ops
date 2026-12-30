@@ -45,11 +45,16 @@ export function supabaseWire(config: BackendConfig): Wire {
   };
 
   /** Our worker's side of the files. It asks the database with this person's own login. */
-  const worker = async <T>(method: string, path: string, body?: object): Promise<T> => {
+  const worker = async <T>(
+    method: string,
+    path: string,
+    body?: object,
+    side = "files",
+  ): Promise<T> => {
     const { data } = await db.auth.getSession();
     let res: Response;
     try {
-      res = await fetch(`/api/next/files${path}`, {
+      res = await fetch(`/api/next/${side}${path}`, {
         method,
         headers: {
           "content-type": "application/json",
@@ -63,6 +68,14 @@ export function supabaseWire(config: BackendConfig): Wire {
     const answer = (await res.json().catch(() => ({}))) as { error?: string };
     if (res.ok) return answer as T;
     throw filesNo(res.status, answer.error);
+  };
+  // The first answer gives this browser its key. Two first answers at once would give it two, and only one is kept.
+  let first: Promise<unknown> | undefined;
+  const ticket = async <T>(what: object): Promise<T> => {
+    await first?.catch(() => {});
+    const asked = worker<T>("POST", "", what, "watch");
+    first ??= asked.catch(() => (first = undefined));
+    return asked;
   };
   const address = async (id: string, keep: boolean) => {
     const at = await worker<{ url?: string; key?: string; name?: string }>("POST", `/${id}/open`, {
@@ -177,15 +190,17 @@ export function supabaseWire(config: BackendConfig): Wire {
       const status = Number((error as { status?: number }).status ?? 0);
       throw reason({ status, message: error.message });
     },
+    show: async (file) => (await ticket<{ url: string }>({ file })).url,
+    films: async (code) => (await ticket<{ at: Record<string, string> }>({ code })).at,
     async take(paths) {
       const { error } = await db.storage.from("deliveries").remove(paths);
       if (!error) return;
       const status = Number((error as { status?: number }).status ?? 0);
       throw reason({ status, message: error.message });
     },
-    async file(path, name, shelf = "offers") {
-      return db.storage.from(shelf).getPublicUrl(path, name ? { download: name } : undefined).data
-        .publicUrl;
+    async file(path, name) {
+      return db.storage.from("offers").getPublicUrl(path, name ? { download: name } : undefined)
+        .data.publicUrl;
     },
     hear(topic, news, joined) {
       const line = db

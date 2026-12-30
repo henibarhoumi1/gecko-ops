@@ -604,7 +604,7 @@ function Still({ file }: { file: Kept }) {
   const asked = useRef("");
   if (path && asked.current !== path) {
     asked.current = path;
-    void store.wire.file(path, undefined, "deliveries").then(setUrl, () => {});
+    void store.wire.show(`deliveries/${path}`).then(setUrl, () => {});
   }
   return (
     <span className="dv-i">

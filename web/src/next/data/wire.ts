@@ -98,13 +98,17 @@ export interface Wire {
   done(going: Going): Promise<void>;
   /** An address for something in a version ("files/<id>", or an older "cuts/..."), or for a document ("papers/..."), good for a while, if this person may see it. */
   watch(file: string): Promise<string>;
+  /** The same for a video or a picture on a page: it plays there, in this browser, and nowhere else. */
+  show(file: string): Promise<string>;
+  /** Every file of a delivery, for whoever has its code: where it is on its shelf, and where this browser may see it. */
+  films(code: string): Promise<Record<string, string>>;
   /** An address that keeps the file on this device, under its own name. */
   keep(id: string): Promise<string>;
   space(): Promise<Space>;
   /** Takes files of a delivery off their shelf, for good. The shelf refuses the ones that are still shown. */
   take(paths: string[]): Promise<void>;
-  /** Where a file of a proposal or of a delivery can be read. With a name, it is kept under that name instead of shown. */
-  file(path: string, name?: string, shelf?: "offers" | "deliveries"): Promise<string>;
+  /** Where a file of a proposal can be read. With a name, it is kept under that name instead of shown. */
+  file(path: string, name?: string): Promise<string>;
   /** The live line of one side of a brand. `news` gets a number, `joined` runs each time the line is up again. */
   hear(topic: string, news: (n: number) => void, joined: () => void): () => void;
 }
