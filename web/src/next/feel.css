@@ -168,6 +168,9 @@ a.mo:active,
   }
 }
 
+.h2 + .to-list {
+  margin-top: 8px;
+}
 .side-h + .to-list {
   margin-top: 8px;
 }
@@ -454,6 +457,9 @@ a.mo:active,
     margin: -12px auto -6px;
     border-radius: 9px;
     background: var(--ln2);
+  }
+  .win-in .win-in::before {
+    content: none;
   }
   .win-end .btn {
     flex: 1 1 auto;
