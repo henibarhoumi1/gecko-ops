@@ -1,5 +1,6 @@
 import type { LabServer } from "./server";
 import { PEOPLE } from "./people";
+import { film } from "./film";
 import * as files from "./files";
 
 const TITLES = [
@@ -49,7 +50,7 @@ const paper = () =>
     { type: "application/pdf" },
   );
 
-/** A finished month handed over, for the preview: seventeen pictures without their videos, an ad and an invoice. */
+/** A finished month handed over, for the preview: seventeen videos of one soft colour, an ad, an invoice, and three visits. */
 export async function aDelivery(server: LabServer): Promise<void> {
   const id = crypto.randomUUID();
   const by = (name: string, args: Record<string, unknown>) =>
@@ -63,22 +64,49 @@ export async function aDelivery(server: LabServer): Promise<void> {
     },
   });
   const add = async (pos: number, kind: string, title: string, file: Blob, still?: Blob) => {
-    const at = `${crypto.randomUUID()}/${kind}`;
+    const p_id = crypto.randomUUID();
+    const at = `${p_id}/${kind}`;
     await files.put(`deliveries/${at}`, file);
     if (still) await files.put(`deliveries/${at}-still`, still);
     const [w, h] = kind === "ad" ? [1080, 1350] : [720, 1280];
     await by("next_delivery_file", {
-      p_id: crypto.randomUUID(),
+      p_id,
       p_data: {
         ...{ delivery: id, kind, title, file: at, still: still ? `${at}-still` : "" },
-        ...{ size: file.size, w, h, seconds: 24, pos },
+        ...{ size: file.size, w, h, seconds: 12, pos },
       },
     });
+    return p_id;
   };
+  const ids: string[] = [];
   for (const [n, title] of TITLES.entries()) {
     const still = await drawn(360, 640, 20 + n * 19, "(gecko)");
-    await add(n + 1, "video", title, new Blob(), still);
+    ids.push(await add(n + 1, "video", title, film(), still));
   }
   await add(18, "ad", "", await drawn(1080, 1350, 258, "Maison Lumière"));
-  await add(19, "invoice", "", paper());
+  const paid = await add(19, "invoice", "", paper());
+
+  const IPHONE = { kind: "phone", system: "iOS", browser: "Safari", model: "", w: 390, h: 844 };
+  const MAC = { kind: "computer", system: "macOS", browser: "Chrome", model: "", w: 1440, h: 900 };
+  const saw = (n: number, sec: number, part: number) => ({ n, sec, part, bad: false });
+  const visits: [hoursAgo: number, stay: number, nth: number, device: object, items: object][] = [
+    [52, 9, 1, IPHONE, {}],
+    [
+      ...([27, 412, 2, IPHONE] as const),
+      { [ids[0]!]: saw(2, 24, 100), [ids[1]!]: saw(1, 12, 100), [ids[5]!]: saw(1, 4, 33) },
+    ],
+    [3, 95, 1, MAC, { [ids[0]!]: saw(1, 12, 100), [paid]: saw(1, 0, 0), broll: saw(1, 0, 0) }],
+  ];
+  for (const [ago, stay, nth, device, items] of visits) {
+    const visit = crypto.randomUUID();
+    await server.call(null, "delivery_seen", {
+      ...{ p_code: "maison-lumiere-tryitagain", p_visit: visit },
+      p_data: { stay, nth, device, items },
+    });
+    const back = `clock_timestamp() - interval '${ago} hours'`;
+    await server.db.exec(
+      `update g.delivery_visits set at = ${back}, last_at = ${back} + interval '${stay} seconds' where id = '${visit}';
+       update g.delivery_looks set first_at = ${back} + interval '20 seconds', last_at = ${back} + interval '20 seconds' where visit_id = '${visit}';`,
+    );
+  }
 }
