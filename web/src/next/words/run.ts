@@ -47,7 +47,8 @@ export const tasksEn = {
 export const brandsEn = {
   title: "Clients",
   empty: "No client yet",
-  lead: "Each client has a space from the first proposal on: ideas, shoots, videos, files and money.",
+  add: "New client",
+  lead: "Each client has a space from the first proposal or project on: ideas, shoots, videos, files and money.",
   find: "Find a client",
   none: "No client by that name.",
   with: "With us",
@@ -192,7 +193,8 @@ export const tasksFr: typeof tasksEn = {
 export const brandsFr: typeof brandsEn = {
   title: "Clients",
   empty: "Pas encore de client",
-  lead: "Chaque client a son espace dès la première proposition : les idées, les tournages, les vidéos, les fichiers, l’argent.",
+  add: "Nouveau client",
+  lead: "Chaque client a son espace dès la première proposition ou le premier projet : les idées, les tournages, les vidéos, les fichiers, l’argent.",
   find: "Chercher un client",
   none: "Aucun client à ce nom.",
   with: "Avec nous",
