@@ -47,6 +47,8 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
   }, []);
+  // This browser is one of ours: a client's page opened in it, on whatever address, isn't a client's visit.
+  useEffect(() => void store.wire.ours().catch(() => {}), [store]);
   const narrow = useNarrow();
   const [open, setOpen] = useState(false);
   const { key } = useLocation();

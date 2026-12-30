@@ -143,6 +143,12 @@ export function labDevice(host: Host, start: Start = {}): Device {
         }
       }),
     file: (path) => files.read(path),
+    visit: (code, id, now) =>
+      through(async () => {
+        const args = { p_code: code, p_visit: id, p_data: now };
+        return (await host.call(user, "delivery_seen", args)) as boolean;
+      }),
+    ours: async () => {},
     hear(topic, news, joined) {
       let off = () => {};
       let may = false;

@@ -1,4 +1,5 @@
 import type { Lang } from "../words";
+import type { Device } from "./visit";
 
 export type FileKind = "video" | "ad" | "invoice";
 
@@ -34,6 +35,42 @@ export interface Delivery {
   paid_at: string | null;
   closed: boolean;
   files: Kept[];
+  seen: {
+    n: number;
+    last: string | null;
+    /** How many of the videos that are on it now were played. */
+    watched: number;
+    /** Set when it is older than the counting. */
+    from: string | null;
+  };
+}
+/** What was played or opened, in one visit or in all of them. */
+export interface Look {
+  item: string;
+  kind: FileKind | "broll" | "finals";
+  n: number;
+  sec: number;
+  part: number;
+  bad: boolean;
+  last: string;
+}
+export interface Visit {
+  id: string;
+  at: string;
+  last: string;
+  stay: number;
+  nth: number;
+  device: Omit<Device, "kind"> & { kind: Device["kind"] | null };
+  looks: (Look & { title: string; first: string })[];
+}
+export interface Visits {
+  n: number;
+  stay: number;
+  /** Browsers that opened it for the first time, and visits that couldn't say. */
+  devices: number;
+  unsure: number;
+  items: Look[];
+  list: Visit[];
 }
 export interface AllDeliveries {
   /** How much of the shared room is taken, in bytes. */
@@ -100,4 +137,29 @@ export const fullDay = (day: string, lang: Lang) => {
   return new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", { dateStyle: "long" }).format(
     new Date(y, m - 1, d),
   );
+};
+
+const TUNIS = "Africa/Tunis";
+/** "31 Dec at 11:20", by the clock in Tunis wherever it is read. Another year is said. */
+export const moment = (at: string, lang: Lang, now = new Date()) => {
+  const where = lang === "fr" ? "fr-FR" : "en-GB";
+  const year = (d: Date) =>
+    new Intl.DateTimeFormat("en", { year: "numeric", timeZone: TUNIS }).format(d);
+  const d = new Date(at);
+  const day = new Intl.DateTimeFormat(where, {
+    ...{ day: "numeric", month: "short", timeZone: TUNIS },
+    ...(year(d) !== year(now) && { year: "numeric" }),
+  }).format(d);
+  return `${day} ${lang === "fr" ? "à" : "at"} ${clock(at)}`;
+};
+export const clock = (at: string) =>
+  new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: TUNIS }).format(
+    new Date(at),
+  );
+/** "4 min 12 s", "1 h 05 min". */
+export const lasting = (seconds: number) => {
+  const s = Math.round(seconds);
+  const m = Math.floor(s / 60);
+  if (m >= 60) return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`;
+  return m ? `${m} min${s % 60 ? ` ${s % 60} s` : ""}` : `${s} s`;
 };

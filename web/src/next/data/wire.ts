@@ -1,6 +1,8 @@
 // How the app talks to the outside. Screens and the outbox only know this shape, so the robots and the try-it mode can stand
 // behind the same screens as the real server.
 
+import type { VisitNow } from "../delivery/visit";
+
 /** The doors a browser can reach in the database: next_* with a login, lead_* with the code of a proposal, form_* with the key of its yes too. */
 export type Door =
   | "next_home"
@@ -40,6 +42,7 @@ export type Door =
   | "next_delivery_paid"
   | "next_delivery_file"
   | "next_delivery_emptied"
+  | "next_delivery_visits"
   | "lead_offer"
   | "lead_seen"
   | "lead_yes"
@@ -109,6 +112,10 @@ export interface Wire {
   take(paths: string[]): Promise<void>;
   /** Where a file of a proposal can be read. With a name, it is kept under that name instead of shown. */
   file(path: string, name?: string): Promise<string>;
+  /** How a visit to a delivery stands. False: it doesn't count, and nothing more needs telling. `going`: the page may be gone right after. */
+  visit(code: string, id: string, now: VisitNow, going: boolean): Promise<boolean>;
+  /** This browser belongs to Gecko, until it signs out: its visits to a client's page are not a client's. */
+  ours(): Promise<void>;
   /** The live line of one side of a brand. `news` gets a number, `joined` runs each time the line is up again. */
   hear(topic: string, news: (n: number) => void, joined: () => void): () => void;
 }

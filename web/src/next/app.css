@@ -4973,6 +4973,52 @@ span[dir="auto"] {
 .dv-f .dv-k:empty {
   display: none;
 }
+/* The visits: what was seen, in all and one by one. */
+.dv-seen {
+  display: block;
+  font-size: 17px;
+  line-height: 25px;
+  font-weight: 600;
+}
+.dv-seen + .mt {
+  margin-top: 6px;
+}
+.dv-v h3 {
+  margin-top: 22px;
+  font-size: 13px;
+  line-height: 19px;
+  font-weight: 600;
+}
+.dv-v .list > li {
+  display: grid;
+  gap: 1px;
+  padding: 12px 0;
+}
+.dv-v .list ul {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.dv-v .list ul li {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+}
+.dv-v time {
+  font-variant-numeric: tabular-nums;
+  color: var(--t2);
+}
+.dv-v li > span > .mt {
+  margin-inline-start: 8px;
+}
+.dv-things {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.dv-v .list ul li,
+.dv-things li {
+  overflow-wrap: anywhere;
+}
 .dv-names {
   display: grid;
   gap: 4px;
