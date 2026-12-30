@@ -3,7 +3,7 @@ import type { FullReel, Month } from "../data/types";
 import { useApp } from "../base/context";
 import { Face } from "../base/Face";
 import { useOpen } from "../base/open";
-import { Button, Said } from "../base/pieces";
+import { Button, Icon, Said } from "../base/pieces";
 import { here } from "../day/day";
 import { printAs } from "../studio/PaperSheet";
 import { ReportSheet } from "../studio/ReportSheet";
@@ -16,6 +16,13 @@ import { TellCard, TellUs } from "./TellUs";
 
 export const PARTS = ["shoot", "files", "payments", "results", "brand"] as const;
 export type Part = (typeof PARTS)[number];
+const ICONS = {
+  shoot: "camera",
+  files: "film",
+  payments: "money",
+  results: "chart",
+  brand: "who",
+} as const;
 const handed = (m: Month) => m.reels.filter((r) => r.final);
 /** A page is there once it has something to say. */
 export function partsOf(m: Month): Part[] {
@@ -39,11 +46,13 @@ export function ClientNav({ month, part }: { month: Month; part?: Part }) {
         className={part ? undefined : "active"}
         aria-current={part ? undefined : "page"}
       >
-        {w.home}
+        <Icon name="sun" />
+        <span>{w.home}</span>
       </NavLink>
       {partsOf(month).map((p) => (
         <NavLink key={p} to={`/months/${month.id}/${p}`}>
-          {w[p]}
+          <Icon name={ICONS[p]} />
+          <span>{w[p]}</span>
         </NavLink>
       ))}
     </nav>

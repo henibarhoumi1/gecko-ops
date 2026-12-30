@@ -146,7 +146,7 @@ function Quick({ list, who }: { list: All; who: string }) {
         onChange={(e) => setDay(e.target.value)}
       />
       <Button look="main" type="submit">
-        {w.add}
+        {w.put}
       </Button>
     </form>
   );

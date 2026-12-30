@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { Face } from "../base/Face";
-import { Joined, Said, Stateful } from "../base/pieces";
+import { Button, Icon, Joined, Said, Stateful } from "../base/pieces";
 import { NoCopy, OldCopy, Saved } from "../base/Trouble";
 import type { BrandRow, Brands as All } from "../studio/brands";
 import { useList } from "../studio/things";
 import { useWords } from "../words";
+import { NewMonth } from "./NewMonth";
 import { mayRun } from "./Team";
 import { useTitle } from "./title";
 
@@ -14,6 +15,7 @@ export function Brands() {
   const { store, list, copy } = useList<All>("brands");
   const w = useWords().brands;
   const [find, setFind] = useState("");
+  const [win, setWin] = useState<{ still: boolean } | null>(null);
   useTitle(w.title);
   if (!mayRun(store.home()?.me)) return <Navigate to="/" replace />;
   const all = (list?.items ?? []).filter((b) =>
@@ -40,6 +42,12 @@ export function Brands() {
       </Link>
     </li>
   );
+  const add = (look: "main" | "plain") => (
+    <Button look={look} onClick={(e) => setWin({ still: e.detail === 0 })}>
+      <Icon name="plus" />
+      {w.add}
+    </Button>
+  );
   return (
     <div className="mid">
       <header className="top">
@@ -47,13 +55,17 @@ export function Brands() {
           <b>{w.title}</b>
         </span>
         <Saved />
+        <span className="sp" />
+        {!!list?.items.length && add("plain")}
       </header>
       <main className="page">
         <div className="page-in">
           {!list ? (
             <NoCopy copy={copy} />
           ) : !list.items.length ? (
-            <Stateful title={w.empty}>{w.lead}</Stateful>
+            <Stateful title={w.empty} act={add("main")}>
+              {w.lead}
+            </Stateful>
           ) : (
             <>
               <OldCopy copy={copy} />
@@ -82,6 +94,7 @@ export function Brands() {
           )}
         </div>
       </main>
+      {win && <NewMonth client still={win.still} onClose={() => setWin(null)} />}
     </div>
   );
 }

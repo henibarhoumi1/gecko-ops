@@ -66,10 +66,7 @@ export function Docs() {
       >
         <div className="page-in">
           <div className="head">
-            <div>
-              <h1 className="h1">{s.title}</h1>
-              <p className="mt">{s.lead}</p>
-            </div>
+            <p className="mt">{s.lead}</p>
             {all.length > 0 && add("plain")}
           </div>
           {(all.length > 0 || at) && (

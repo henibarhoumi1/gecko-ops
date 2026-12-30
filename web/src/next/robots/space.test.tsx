@@ -73,6 +73,22 @@ describe.each(LANGS)("the space of a client, in %s", (lang) => {
     expect(location.pathname).toBe(`/next/brands/${s.brand}/documents`);
   });
 
+  it("takes a new client from the page of clients", { timeout: 60_000 }, async () => {
+    const s = await stage("empty");
+    const v = visit(s.server, { lang, as: PEOPLE.producer, path: "/next/brands" });
+    const { w } = v;
+    await v.press(w.brands.add);
+    const box = await v.window(w.brands.add);
+    // It starts on a new name, not on a client you already have.
+    await v.hand.type(within(box).getByLabelText(new RegExp(w.newMonth.brandName)), "Atelier Noor");
+    await v.press(w.newMonth.go, box);
+    await waitFor(() => expect(location.pathname).toMatch(/^\/next\/months\//));
+    await v.settled();
+    const menu = await screen.findByRole("navigation", { name: w.nav.pages });
+    await v.hand.click(await within(menu).findByRole("link", { name: "Atelier Noor" }));
+    await v.title("Atelier Noor");
+  });
+
   it(
     "goes from one project to another, and a project can have its own name",
     { timeout: 60_000 },

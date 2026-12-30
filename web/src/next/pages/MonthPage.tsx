@@ -86,6 +86,7 @@ export function MonthPage() {
   const name = month?.name ?? row?.name;
   const brand =
     month?.brand.name ?? store.home()?.brands.find((b) => b.id === row?.brand)?.name ?? "";
+  const of = row?.brand;
   const title = name ? monthName(name, lang) : "";
   useTitle(title, brand);
   // What this brand said about itself after its yes, the newest first.
@@ -151,9 +152,11 @@ export function MonthPage() {
         <span className="crumb">
           {title ? (
             <>
-              <bdi>{brand}</bdi>
+              <Link to={mayRun(store.home()?.me) && of ? `/brands/${of}` : "/months"}>
+                <bdi>{brand}</bdi>
+              </Link>
               <em>/</em>
-              <b>{title}</b>
+              <b data-of={brand}>{title}</b>
             </>
           ) : (
             <Link to="/months">{w.months.title}</Link>

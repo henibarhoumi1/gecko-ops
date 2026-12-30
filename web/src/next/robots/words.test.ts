@@ -27,6 +27,7 @@ it("French is French: nothing was left in English", () => {
 });
 // The same word in both languages.
 const SAME = [
+  "space.part.post",
   "nav.pages",
   "months.reels",
   "reel.kind.reel",

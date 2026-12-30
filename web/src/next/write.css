@@ -11,7 +11,7 @@
   --g: 96px;
 }
 :lang(fr) .write {
-  --g: 114px; /* "Accroche" is longer than "Hook" */
+  --g: 122px; /* "Accroche" is longer than "Hook" */
 }
 .w-reel {
   padding-bottom: 54px;
@@ -46,12 +46,12 @@
   font-size: 13px;
 }
 .w-title {
-  font: 400 33px/37px var(--se);
-  letter-spacing: -0.018em;
+  font: 650 26px/32px var(--sf);
+  letter-spacing: -0.028em;
   margin-left: var(--g); /* the gutter is on the left, whichever way the title runs */
 }
 .w-title.ar {
-  font: 600 27px/42px var(--sf);
+  font: 700 25px/42px var(--sf);
   letter-spacing: 0;
 }
 .w-reel {
@@ -414,12 +414,12 @@ del {
 .w-tabs {
   display: flex;
   gap: 1px;
-  margin: -10px -8px 16px;
+  margin: 0 0 14px;
 }
 .w-tabs button {
   height: 30px;
-  padding: 0 10px;
-  border-radius: 7px;
+  padding: 0 12px;
+  border-radius: 15px;
   font-weight: 500;
   font-size: 13.5px;
   color: var(--t2);
@@ -822,9 +822,11 @@ dl + .lib-t {
   }
 }
 @media (max-width: 720px) {
-  .write,
-  :lang(fr) .write {
+  .write {
     --g: 72px;
+  }
+  :lang(fr) .write {
+    --g: 84px;
   }
   /* The second it starts stands over its name, not before it. */
   .w-kind {

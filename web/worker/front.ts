@@ -26,11 +26,10 @@ const page = () =>
     <meta name="robots" content="noindex" />
     <title>Gecko</title>
     <style>
-      @font-face { font-family: "Instrument Serif"; src: url("/fonts/instrument-serif.woff2") format("woff2"); }
-      @font-face { font-family: "Instrument Sans"; src: url("/fonts/instrument-sans.woff2") format("woff2"); font-weight: 400 700; }
-      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f4eee4; color: #0a0a0a; font: 17px/26px "Instrument Sans", sans-serif; }
+      @font-face { font-family: "Gecko Sans"; src: url("/fonts/inter-latin.woff2") format("woff2"); font-weight: 400 700; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #fff; color: #0a0a0a; font: 16px/25px "Gecko Sans", sans-serif; }
       main { padding: 32px 24px; max-width: 420px; }
-      h1 { font: 400 40px/44px "Instrument Serif", serif; margin: 0 0 12px; }
+      h1 { font-size: 26px; line-height: 31px; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 8px; }
       p { margin: 0 0 28px; color: #5c5a55; }
       p:last-child { margin: 0; }
     </style>

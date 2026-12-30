@@ -1,0 +1,473 @@
+/* How the app feels in the hand: one steady frame, surfaces that hold things together, and an answer to every press. Loaded
+   last, so it speaks over the pages. */
+
+:is(a, button, summary, label, select, input) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+html,
+body {
+  overscroll-behavior: none;
+}
+.page,
+.nav-in,
+.leads > * {
+  overscroll-behavior: contain;
+}
+
+/* ---------- the frame: the menu lies on linen, and the page is a sheet that never moves ---------- */
+@media screen and (min-width: 721px) {
+  .team {
+    background: var(--w1);
+    grid-template-columns: 244px minmax(0, 1fr);
+  }
+  .nav {
+    border: 0;
+  }
+  .nav-me {
+    border: 0;
+    padding: 6px 10px 10px;
+  }
+  .nav .row {
+    height: 33px;
+    border-radius: 9px;
+  }
+  .team > .mid {
+    margin: 8px 8px 8px 0;
+    background: #fff;
+    border-radius: 14px;
+    box-shadow:
+      0 0 0 1px var(--ln),
+      0 2px 6px rgb(10 10 10 / 0.03);
+    overflow: hidden;
+  }
+}
+.nav-h {
+  padding-top: 18px;
+}
+.top {
+  background: #fff;
+}
+.page > .page-in {
+  animation: arrive 200ms var(--eo);
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+
+/* A bar to scroll with shows when the hand is there. */
+.nav-in {
+  scrollbar-color: transparent transparent;
+}
+.nav-in:hover {
+  scrollbar-color: var(--ln2) transparent;
+}
+.page,
+.leads > * {
+  scrollbar-color: var(--ln2) transparent;
+}
+
+/* ---------- a press is felt ---------- */
+.row,
+.pick,
+.me,
+.le,
+.mo,
+.to-list :is(a, button),
+.sp-rooms a,
+.seg button,
+.tabs > * {
+  transition: background-color 120ms;
+}
+.row:not([aria-current]):active,
+.pick:active,
+.me:active,
+.le:not([aria-current]):active,
+a.mo:active,
+.to-list :is(a, button):active,
+.sp-rooms a:not([aria-current="page"]):active,
+.seg button:not([aria-pressed="true"], [aria-checked="true"]):active {
+  background: var(--w2);
+}
+.btn:active:not(:disabled) {
+  background: var(--w2);
+}
+.btn.main:active:not(:disabled) {
+  background: #3a3834;
+}
+.sp-steps a:active,
+.sp-next a:active,
+.tabs > *:active .ic {
+  transform: scale(0.94);
+}
+.sp-steps a,
+.sp-next a,
+.tabs .ic {
+  transition: transform 140ms var(--eo);
+}
+
+/* ---------- figures and rows, each on its own surface ---------- */
+.to-n {
+  gap: 10px;
+  margin: 22px 0 4px;
+}
+.to-n > div {
+  position: relative;
+  flex: 1 1 150px;
+  max-width: 270px;
+  padding: 13px 16px 14px;
+  border-radius: 14px;
+  background: var(--w1);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.to-n:has(> :nth-child(3)) > div {
+  max-width: none;
+}
+.to-n a {
+  text-decoration: none;
+}
+.to-n a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+}
+.to-n > div:has(a):active {
+  background: var(--w2);
+}
+.to-list {
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px var(--ln);
+  overflow: hidden;
+}
+.to-list:empty {
+  display: none;
+}
+.to-list + .to-list {
+  margin-top: 10px;
+}
+.to-list > li + li {
+  border-top: 1px solid var(--ln);
+}
+.to-list a,
+.to-list button {
+  width: 100%;
+  margin-inline: 0;
+  padding: 11px 14px;
+  border-radius: 0;
+}
+.to-list :is(a, button):focus-visible {
+  outline-offset: -3px;
+}
+@media (hover: hover) {
+  .to-n > div:has(a):hover {
+    background: var(--w2);
+  }
+}
+
+.side-h + .to-list {
+  margin-top: 8px;
+}
+.fi-now {
+  margin-top: 22px;
+}
+
+/* The rooms of a client stay in reach while the page moves under them. */
+.sp-rooms {
+  position: sticky;
+  z-index: 6;
+  top: -1px;
+  background: #fff;
+  margin-top: 16px;
+  padding-top: 10px;
+  padding-bottom: 12px;
+}
+.sp-in > section:not(:last-child),
+.sp-rooms + section {
+  margin-top: 26px;
+}
+
+/* ---------- the client's side ---------- */
+.cl-tabs .ic {
+  display: none;
+}
+.cl-page .list {
+  margin-top: 10px;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px var(--ln);
+  overflow: hidden;
+}
+.cl-page .list:empty {
+  display: none;
+}
+.cl-page .list > li {
+  padding: 13px 16px;
+}
+.cl-page > section,
+.cl-page > .list,
+.cl-page > .h1 {
+  animation: arrive 200ms var(--eo);
+}
+
+.cl-page:has(> article) > .host {
+  display: none;
+}
+
+/* ---------- on its way, and nothing here yet ---------- */
+.wait i {
+  height: 16px;
+  border-radius: 8px;
+  animation: breathe 1.2s ease-in-out infinite alternate;
+}
+.wait i:first-child {
+  height: 28px;
+  margin-bottom: 8px;
+}
+@keyframes breathe {
+  to {
+    opacity: 0.45;
+  }
+}
+.state {
+  max-width: 480px;
+  margin-top: 9vh;
+  padding: 26px 28px 28px;
+  border-radius: 18px;
+  background: var(--w1);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+/* ---------- a phone ---------- */
+@media screen and (max-width: 720px) {
+  .top {
+    padding: 7px 10px 7px 18px;
+  }
+  .saved {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* What a page is there to add is one round button, in the same corner everywhere. */
+  .top > .btn:has(> .ic:first-child):not(.quiet) {
+    width: 40px;
+    min-height: 40px;
+    padding: 0;
+    font-size: 0;
+    gap: 0;
+    background: var(--ink);
+    color: #fff;
+    box-shadow: none;
+  }
+  .top > .btn:has(> .ic:first-child):not(.quiet) .ic {
+    width: 20px;
+    height: 20px;
+  }
+  .crumb b[data-of]::before {
+    content: attr(data-of) ", ";
+  }
+  .crumb > b:first-child {
+    font-size: 20px;
+    line-height: 28px;
+  }
+  /* The way back is an arrow under the thumb. Its name is still read out. */
+  .crumb > a:first-child {
+    position: relative;
+    display: inline-block;
+    vertical-align: middle;
+    width: 38px;
+    height: 40px;
+    margin-inline-start: -14px;
+    font-size: 0;
+    color: var(--ink);
+  }
+  .crumb > a:first-child::before {
+    content: "";
+    position: absolute;
+    top: 14px;
+    inset-inline-start: 15px;
+    width: 11px;
+    height: 11px;
+    border: solid currentColor;
+    border-width: 0 0 2px 2px;
+    transform: rotate(45deg);
+    margin: 0;
+  }
+  .crumb > a:first-child:active::before {
+    opacity: 0.4;
+  }
+  .crumb > a:first-child + em {
+    display: none;
+  }
+  .crumb > a:first-child + b::before {
+    content: none;
+  }
+  .crumb > a:first-child ~ b {
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .btn,
+  .input {
+    min-height: 42px;
+  }
+  .btn {
+    padding-inline: 16px;
+  }
+  .seg button {
+    height: 38px;
+  }
+  .ib {
+    width: 40px;
+    height: 40px;
+  }
+  .pick {
+    min-height: 44px;
+  }
+  .tabs > * {
+    gap: 1px;
+  }
+  .tabs .ic {
+    width: 48px;
+    height: 27px;
+    padding: 3px 0;
+    border-radius: 99px;
+    stroke-width: 1.4;
+  }
+  .tabs > :is([aria-current="page"], [aria-expanded="true"]) .ic {
+    background: var(--lil);
+  }
+  .page > .page-in {
+    animation-duration: 160ms;
+  }
+  .to-n,
+  .to-n:has(> :nth-child(4)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .to-n > div {
+    max-width: none;
+    padding: 11px 13px 12px;
+  }
+  .to-n > div:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .to-n dd {
+    font-size: 24px;
+    line-height: 30px;
+  }
+  .to-list a,
+  .to-list button {
+    min-height: 56px;
+  }
+  /* A client's pages under the thumb, like any app on their phone. */
+  .cl-page > .cl-tabs {
+    position: fixed;
+    z-index: 20;
+    inset: auto 0 0;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0;
+    margin: 0;
+    padding: 5px 4px calc(6px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--ln);
+    background: #fff;
+    overflow: visible;
+  }
+  .cl-page > .cl-tabs a {
+    display: grid;
+    justify-items: center;
+    gap: 1px;
+    padding: 0 2px;
+    border-radius: 0;
+    font-size: 11px;
+    line-height: 15px;
+    background: none;
+  }
+  .cl-page > .cl-tabs a > span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cl-page > .cl-tabs a.active {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .cl-tabs .ic {
+    display: block;
+    width: 48px;
+    height: 27px;
+    padding: 3px 0;
+    border-radius: 99px;
+    transition: transform 140ms var(--eo);
+  }
+  .cl-tabs a.active .ic {
+    background: var(--lil);
+  }
+  .cl-tabs a:active .ic {
+    transform: scale(0.94);
+  }
+  .cl-page:has(> .cl-tabs) {
+    padding: 24px 18px 110px;
+  }
+  /* While something is being read, its own answer stands there instead. */
+  .cl-page:has(> article) {
+    padding-bottom: 48px;
+  }
+  .cl-page:has(> article) > .cl-tabs {
+    display: none;
+  }
+  .state {
+    margin-top: 5vh;
+    padding: 22px 20px 24px;
+  }
+  /* A window comes up from below, where the thumb is. */
+  .win,
+  .win.wide,
+  .win.wide:has(.cut),
+  .win.wide:has(.cut.bare) {
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100dvh - 28px);
+    margin: auto 0 0;
+    border-radius: 20px 20px 0 0;
+    overscroll-behavior: contain;
+  }
+  .win[open] {
+    animation: rise 260ms var(--eo);
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(40%);
+    }
+  }
+  .win-in {
+    padding: 20px 18px calc(22px + env(safe-area-inset-bottom));
+  }
+  .win-in::before {
+    content: "";
+    width: 38px;
+    height: 4px;
+    margin: -12px auto -6px;
+    border-radius: 9px;
+    background: var(--ln2);
+  }
+  .win-end .btn {
+    flex: 1 1 auto;
+    min-height: 46px;
+  }
+  .notes {
+    bottom: calc(70px + env(safe-area-inset-bottom));
+  }
+  .sd-h .h2 .mt {
+    display: block;
+    margin: 0;
+  }
+  .sd-top .seg button {
+    flex: 1 1 auto;
+    padding: 0 10px;
+  }
+}

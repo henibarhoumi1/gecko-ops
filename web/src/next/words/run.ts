@@ -4,6 +4,7 @@ const s = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${man
 export const tasksEn = {
   title: "Tasks",
   add: "Add a task",
+  put: "Add",
   quick: "What has to be done?",
   edit: "This task",
   empty: "No task yet",
@@ -46,7 +47,8 @@ export const tasksEn = {
 export const brandsEn = {
   title: "Clients",
   empty: "No client yet",
-  lead: "Each client has a space from the first proposal on: ideas, shoots, videos, files and money.",
+  add: "New client",
+  lead: "Each client has a space from the first proposal or project on: ideas, shoots, videos, files and money.",
   find: "Find a client",
   none: "No client by that name.",
   with: "With us",
@@ -147,6 +149,7 @@ export const deskEn = {
 export const tasksFr: typeof tasksEn = {
   title: "Tâches",
   add: "Ajouter une tâche",
+  put: "Ajouter",
   quick: "Qu’est-ce qu’il y a à faire ?",
   edit: "Cette tâche",
   empty: "Pas encore de tâche",
@@ -189,7 +192,8 @@ export const tasksFr: typeof tasksEn = {
 export const brandsFr: typeof brandsEn = {
   title: "Clients",
   empty: "Pas encore de client",
-  lead: "Chaque client a son espace dès la première proposition : les idées, les tournages, les vidéos, les fichiers, l’argent.",
+  add: "Nouveau client",
+  lead: "Chaque client a son espace dès la première proposition ou le premier projet : les idées, les tournages, les vidéos, les fichiers, l’argent.",
   find: "Chercher un client",
   none: "Aucun client à ce nom.",
   with: "Avec nous",
