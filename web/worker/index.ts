@@ -18,6 +18,7 @@ import { claude, isClaude } from "./claude";
 import { files, isFiles } from "./files";
 import { isNextPage, nextPage, openLink } from "./next";
 import { moved } from "./switch";
+import { isWatch, watch, type Later } from "./watch";
 import type { Access, Env, R2Bucket, R2UploadedPart } from "./types";
 
 const PART_SIZE = 50 * 1024 * 1024; // must match web/src/features/videos/media.ts
@@ -26,12 +27,13 @@ const DOWNLOAD_LINK_SECONDS = 10 * 60;
 const WATERMARK_NAME = "Gecko preview";
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, later?: Later): Promise<Response> {
     const url = new URL(request.url);
     if (!url.pathname.startsWith("/api/") && !isNextPage(url.pathname))
       return moved(request, env) ?? env.ASSETS.fetch(request);
     try {
       if (isNextPage(url.pathname)) return await nextPage(request, env);
+      if (isWatch(url.pathname)) return await watch(request, env, fetch, later);
       return await api(request, env, url);
     } catch (error) {
       if (error instanceof HttpError) return json({ error: error.message }, error.status);

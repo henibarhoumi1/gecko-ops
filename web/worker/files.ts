@@ -136,7 +136,7 @@ async function open(request: Request, env: Env, ask: Ask, id: string): Promise<R
 }
 
 /** What a page may show. Anything else is kept as a file: nothing somebody uploaded ever runs on our address. */
-const SHOWN = /^(video\/(mp4|quicktime|webm)|image\/(jpeg|png|webp)|application\/pdf)$/;
+export const SHOWN = /^(video\/(mp4|quicktime|webm)|image\/(jpeg|png|webp)|application\/pdf)$/;
 
 interface Claims {
   k: string;
@@ -154,29 +154,44 @@ async function serve(request: Request, env: Env, url: URL): Promise<Response> {
   const secret = signingKey(env);
   if (!secret) throw new HttpError(503, "not_ready");
   const c = await claimed(url.searchParams.get("t") ?? "", secret);
-  if (!c) throw new HttpError(403, "link_old");
+  // A ticket to watch (watch.ts) is sealed with the same key, and is no address to a file: it has a door of its own.
+  if (!c || "w" in c) throw new HttpError(403, "link_old");
+  return pieceOf(request, env, c.k, c.t, c.s, c.d ? c.n : undefined);
+}
+/** A file on R2, or the piece of it that a player asks for. With a name, it is kept under that name. */
+export async function pieceOf(
+  request: Request,
+  env: Env,
+  key: string,
+  type: string,
+  size: number,
+  keep?: string,
+): Promise<Response> {
   const headers = new Headers({
-    "content-type": SHOWN.test(c.t) ? c.t : "application/octet-stream",
-    "content-disposition": c.d ? attachmentHeader(c.n) : "inline",
+    "content-type": SHOWN.test(type) ? type : "application/octet-stream",
+    "content-disposition": keep ? attachmentHeader(keep) : "inline",
     "accept-ranges": "bytes",
     "cache-control": "private, max-age=3600",
     "x-content-type-options": "nosniff",
     "referrer-policy": "no-referrer",
   });
   // A browser's own reader for a PDF doesn't open in a box. Everything else gets one.
-  if (c.t !== "application/pdf")
+  if (type !== "application/pdf")
     headers.set("content-security-policy", "default-src 'none'; sandbox");
-  const piece = range(request.headers.get("range"), c.s);
+  const piece = range(request.headers.get("range"), size);
   if (piece === "none") {
-    headers.set("content-range", `bytes */${c.s}`);
+    headers.set("content-range", `bytes */${size}`);
     return new Response(null, { status: 416, headers });
   }
-  headers.set("content-length", String(piece ? piece.length : c.s));
+  headers.set("content-length", String(piece ? piece.length : size));
   if (piece)
-    headers.set("content-range", `bytes ${piece.offset}-${piece.offset + piece.length - 1}/${c.s}`);
+    headers.set(
+      "content-range",
+      `bytes ${piece.offset}-${piece.offset + piece.length - 1}/${size}`,
+    );
   const status = piece ? 206 : 200;
   if (request.method === "HEAD") return new Response(null, { status, headers });
-  const object = await r2(env).get(c.k, piece ? { range: piece } : undefined);
+  const object = await r2(env).get(key, piece ? { range: piece } : undefined);
   if (!object) throw new HttpError(404, "not_found");
   return new Response(object.body, { status, headers });
 }
@@ -206,7 +221,7 @@ function r2(env: Env): R2Bucket {
 }
 
 /** Signs the addresses. Its own secret if there is one, else one drawn from the key this worker already holds. */
-const signingKey = (env: Env) =>
+export const signingKey = (env: Env) =>
   env.LINK_SECRET || (env.SUPABASE_SERVICE_KEY && `files of ${env.SUPABASE_SERVICE_KEY}`);
 
 const text = new TextEncoder();
@@ -226,17 +241,23 @@ const pack = (bytes: Uint8Array) =>
 const unpack = (s: string) =>
   Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 
-export async function sign(claims: Claims, secret: string): Promise<string> {
+export const sign = (claims: Claims, secret: string) => seal(claims, secret);
+/** Anything small, sealed: it comes back as it was, or not at all. */
+export async function seal(claims: { e: number }, secret: string): Promise<string> {
   const body = pack(text.encode(JSON.stringify(claims)));
-  const seal = await crypto.subtle.sign("HMAC", await hmac(secret), text.encode(body));
-  return `${body}.${pack(new Uint8Array(seal))}`;
+  const mark = await crypto.subtle.sign("HMAC", await hmac(secret), text.encode(body));
+  return `${body}.${pack(new Uint8Array(mark))}`;
 }
-async function claimed(token: string, secret: string): Promise<Claims | null> {
+const claimed = (token: string, secret: string) => unseal<Claims>(token, secret);
+export async function unseal<T extends { e: number }>(
+  token: string,
+  secret: string,
+): Promise<T | null> {
   const [body = "", seal = ""] = token.split(".");
   try {
     if (!(await crypto.subtle.verify("HMAC", await hmac(secret), unpack(seal), text.encode(body))))
       return null;
-    const c = JSON.parse(new TextDecoder().decode(unpack(body))) as Claims;
+    const c = JSON.parse(new TextDecoder().decode(unpack(body))) as T;
     return c.e > Date.now() / 1000 ? c : null;
   } catch {
     return null;
@@ -244,7 +265,7 @@ async function claimed(token: string, secret: string): Promise<Claims | null> {
 }
 
 /** One of the database's doors, with the login of whoever asks. Its no goes back as it is. */
-async function door<T>(
+export async function door<T>(
   request: Request,
   env: Env,
   ask: Ask,
@@ -267,7 +288,7 @@ async function door<T>(
   throw new HttpError(502, "no_answer");
 }
 
-const json = (body: unknown) =>
+export const json = (body: unknown) =>
   new Response(JSON.stringify(body), {
     headers: {
       "content-type": "application/json",

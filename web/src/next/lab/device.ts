@@ -115,6 +115,25 @@ export function labDevice(host: Host, start: Start = {}): Device {
         if (!(await may)) throw new Refused("not_found");
         return files.read(file);
       }),
+    show: (file) => {
+      const shown = /^deliveries\/(.+)$/.exec(file)?.[1];
+      if (!shown) return wire.watch(file);
+      return through(async () => {
+        if (!(await host.call(user, "next_may_deliver", { p_name: shown })))
+          throw new Refused("not_found");
+        return files.read(file);
+      });
+    },
+    films: (code) =>
+      through(async () => {
+        const x = (await host.call(user, "lead_offer", { p_code: code })) as {
+          files?: { file: string; still: string }[];
+        };
+        if (!x.files) throw new Refused("not_found");
+        const all = x.files.flatMap((f) => [f.file, f.still]).filter(Boolean);
+        const read = async (path: string) => [path, await files.read(`deliveries/${path}`)];
+        return Object.fromEntries(await Promise.all(all.map(read))) as Record<string, string>;
+      }),
     take: (paths) =>
       through(async () => {
         for (const path of paths) {
@@ -123,8 +142,7 @@ export function labDevice(host: Host, start: Start = {}): Device {
           await files.drop(`deliveries/${path}`);
         }
       }),
-    file: (path, _name, shelf = "offers") =>
-      files.read(shelf === "offers" ? path : `${shelf}/${path}`),
+    file: (path) => files.read(path),
     hear(topic, news, joined) {
       let off = () => {};
       let may = false;

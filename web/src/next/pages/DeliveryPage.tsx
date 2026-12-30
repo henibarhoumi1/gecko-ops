@@ -9,7 +9,9 @@ import { setLang, useLang, useWords } from "../words";
 import { Alone } from "./App";
 import { useTitle } from "./title";
 
-type Seen = Shown & { url: string; picture?: string };
+/** `at`: when its address was given. It is this browser's own, and stops after three hours. */
+type Seen = Shown & { url: string; picture?: string; at: number };
+const FRESH = 2 * 60 * 60 * 1000;
 type Ready = Omit<Final, "files"> & { files: Seen[] };
 
 /** What a client opens at the end: everything to watch, what is paid, and the final files once it is. Nothing here asks them anything. */
@@ -20,39 +22,51 @@ export function DeliveryPage({ code }: { code: string }) {
   const lang = useLang();
   const [all, setAll] = useState<Ready | "gone" | "offline">();
   const [watching, setWatching] = useState<string | null>(null);
+  const [ad, setAd] = useState<Seen | null>(null);
   const spoke = useRef(false);
+  // Where the video on the screen was, for when its address runs out in the middle.
+  const from = useRef(0);
+  const failed = useRef("");
+  const watch = (id: string | null) => {
+    from.current = 0;
+    failed.current = "";
+    setWatching(id);
+  };
   useTitle(typeof all === "object" ? all.title || f.title : undefined);
 
-  const look = useCallback(async () => {
-    try {
-      const x = await store.wire.call<Final>("lead_offer", { p_code: code });
-      const at = (path: string) => store.wire.file(path, undefined, "deliveries");
-      const files = await Promise.all(
-        x.files.map(async (v) => ({
+  const look = useCallback(
+    async (anew = false) => {
+      try {
+        const x = await store.wire.call<Final>("lead_offer", { p_code: code });
+        const at = x.files.length ? await store.wire.films(code) : {};
+        const now = Date.now();
+        const files = x.files.map((v) => ({
           ...v,
-          url: await at(v.file),
-          picture: v.still ? await at(v.still) : undefined,
-        })),
-      );
-      if (!spoke.current) setLang(x.lang);
-      spoke.current = true;
-      setAll((had) => {
-        // The same file keeps the address it has: a video that plays goes on playing.
-        const kept = typeof had === "object" ? had.files : [];
-        return {
-          ...x,
-          files: files.map((v) => {
-            const same = kept.find((k) => k.id === v.id && k.file === v.file);
-            return same ? { ...v, url: same.url, picture: same.picture } : v;
-          }),
-        };
-      });
-    } catch (e) {
-      if (e instanceof Refused) setAll("gone");
-      else if (e instanceof Offline) setAll((had) => (typeof had === "object" ? had : "offline"));
-      else throw e;
-    }
-  }, [store, code]);
+          ...{ url: at[v.file] ?? "", picture: at[v.still], at: now },
+        }));
+        if (!spoke.current) setLang(x.lang);
+        spoke.current = true;
+        setAll((had) => {
+          // The same file keeps the address it has: a video that plays goes on playing.
+          const kept = typeof had === "object" && !anew ? had.files : [];
+          return {
+            ...x,
+            files: files.map((v) => {
+              const same = kept.find(
+                (k) => k.id === v.id && k.file === v.file && now - k.at < FRESH,
+              );
+              return same ? { ...v, url: same.url, picture: same.picture, at: same.at } : v;
+            }),
+          };
+        });
+      } catch (e) {
+        if (e instanceof Refused) setAll("gone");
+        else if (e instanceof Offline) setAll((had) => (typeof had === "object" ? had : "offline"));
+        else throw e;
+      }
+    },
+    [store, code],
+  );
   useEffect(() => {
     void look().catch(() => setAll("offline"));
     // Paid while the page was open on their phone: it shows it as they come back.
@@ -129,11 +143,7 @@ export function DeliveryPage({ code }: { code: string }) {
             <ul className="dl-all">
               {videos.map((v) => (
                 <li key={v.id}>
-                  <button
-                    type="button"
-                    aria-label={f.watch(nameOf(v))}
-                    onClick={() => setWatching(v.id)}
-                  >
+                  <button type="button" aria-label={f.watch(nameOf(v))} onClick={() => watch(v.id)}>
                     <span className="dl-pic">
                       {v.picture ? (
                         <img src={v.picture} alt="" loading="lazy" draggable={false} />
@@ -154,21 +164,22 @@ export function DeliveryPage({ code }: { code: string }) {
           <section>
             <h2 className="h1">{f.ad}</h2>
             {ads.map((v) => (
-              <a
+              <button
                 key={v.id}
+                type="button"
                 className="dl-ad"
-                href={v.url}
-                target="_blank"
-                rel="noreferrer"
                 aria-label={f.adOpen}
+                onClick={() => setAd(v)}
               >
                 <img
                   src={v.url}
                   alt={v.title || f.ad}
                   loading="lazy"
+                  draggable={false}
+                  onContextMenu={(e) => e.preventDefault()}
                   {...(v.w > 0 && { width: v.w, height: v.h })}
                 />
-              </a>
+              </button>
             ))}
           </section>
         )}
@@ -224,8 +235,19 @@ export function DeliveryPage({ code }: { code: string }) {
           </section>
         </div>
       </main>
+      {ad && (
+        <Window title={ad.title || f.ad} onClose={() => setAd(null)} wide>
+          <img
+            className="dl-full"
+            src={ad.url}
+            alt={ad.title || f.ad}
+            draggable={false}
+            onContextMenu={(e) => e.preventDefault()}
+          />
+        </Window>
+      )}
       {now && (
-        <Window title={nameOf(now)} onClose={() => setWatching(null)}>
+        <Window title={nameOf(now)} onClose={() => watch(null)}>
           {/* To watch: no button to keep it, no menu that offers one. */}
           <video
             key={now.id}
@@ -238,17 +260,24 @@ export function DeliveryPage({ code }: { code: string }) {
             disablePictureInPicture
             controlsList="nodownload noremoteplayback"
             onContextMenu={(e) => e.preventDefault()}
+            onLoadedMetadata={(e) => {
+              if (from.current) e.currentTarget.currentTime = from.current;
+            }}
+            onTimeUpdate={(e) => (from.current = e.currentTarget.currentTime)}
+            onError={() => {
+              // Once: its address ran out, and another is given. It goes on from where it was.
+              if (failed.current === now.id) return;
+              failed.current = now.id;
+              void look(true).catch(() => {});
+            }}
             {...(now.w > 0 && { style: { aspectRatio: `${now.w} / ${now.h}` } })}
           />
           <div className="dl-turn">
-            <Button disabled={at === 0} onClick={() => setWatching(videos[at - 1]!.id)}>
+            <Button disabled={at === 0} onClick={() => watch(videos[at - 1]!.id)}>
               {f.before}
             </Button>
             <span className="mt">{f.nth(at + 1, videos.length)}</span>
-            <Button
-              disabled={at === videos.length - 1}
-              onClick={() => setWatching(videos[at + 1]!.id)}
-            >
+            <Button disabled={at === videos.length - 1} onClick={() => watch(videos[at + 1]!.id)}>
               {f.after}
             </Button>
           </div>

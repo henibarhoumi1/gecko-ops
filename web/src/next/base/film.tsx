@@ -18,7 +18,7 @@ function useAddress(file: string) {
     setBad(false);
     // Sent a moment ago, the server may not have it yet. It gets a few seconds before anybody is told.
     const go = (left: number) =>
-      store.wire.watch(file).then(
+      store.wire.show(file).then(
         (url) => here && setSrc(url),
         () => {
           if (!here) return;
