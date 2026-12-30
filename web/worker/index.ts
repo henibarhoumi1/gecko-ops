@@ -18,6 +18,7 @@ import { claude, isClaude } from "./claude";
 import { files, isFiles } from "./files";
 import { isNextPage, nextPage, openLink } from "./next";
 import { moved } from "./switch";
+import { isVisit, visit } from "./visit";
 import { isWatch, watch, type Later } from "./watch";
 import type { Access, Env, R2Bucket, R2UploadedPart } from "./types";
 
@@ -55,6 +56,7 @@ async function api(request: Request, env: Env, url: URL): Promise<Response> {
   if (url.pathname === "/api/download" && request.method === "GET") return download(env, url);
   if (url.pathname === "/api/next/open") return openLink(request, env);
   if (isFiles(url.pathname)) return files(request, env);
+  if (isVisit(url.pathname)) return visit(request, env);
   if (isClaude(url.pathname)) return claude(request, env);
   const route = matchVideoRoute(url.pathname);
   if (!route) throw new HttpError(404, "not_found");

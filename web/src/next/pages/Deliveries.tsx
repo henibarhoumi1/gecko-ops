@@ -25,6 +25,7 @@ import {
   type Kept,
 } from "../delivery/delivery";
 import { Auto } from "../delivery/Auto";
+import { SeenLine, VisitsPart } from "../delivery/VisitsPart";
 import { useUploads } from "../delivery/uploads";
 import { useAsked } from "../leads/leads";
 import { codeFor, dinars, offerPath } from "../offer/address";
@@ -79,6 +80,7 @@ export function Deliveries() {
                         {d.of(x.files.filter((f) => f.kind === "video" && !f.gone).length)},{" "}
                         {x.closed ? d.shutNow : x.paid_at ? d.paid : d.notPaid}
                       </span>
+                      <SeenLine of={x} />
                     </div>
                     <Link className="btn" to={`/deliveries/${x.id}`}>
                       {d.open}
@@ -364,6 +366,8 @@ function Desk({
           </Button>
         </p>
       </section>
+
+      <VisitsPart one={one} />
 
       <section>
         <h2 className="h2">{d.files}</h2>

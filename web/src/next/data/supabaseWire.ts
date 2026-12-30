@@ -77,6 +77,14 @@ export function supabaseWire(config: BackendConfig): Wire {
     first ??= asked.catch(() => (first = undefined));
     return asked;
   };
+  // Asked for a moment before it is needed: a page that is going has no time to wait for it.
+  let login: string | null | undefined;
+  const mark = (on: boolean) =>
+    fetch("/api/next/visit/ours", {
+      method: "POST",
+      body: JSON.stringify({ on }),
+      keepalive: true,
+    });
   const address = async (id: string, keep: boolean) => {
     const at = await worker<{ url?: string; key?: string; name?: string }>("POST", `/${id}/open`, {
       keep,
@@ -138,6 +146,7 @@ export function supabaseWire(config: BackendConfig): Wire {
         throw isAuthRetryableFetchError(error) ? new Offline() : new Refused(error.message);
     },
     async leave() {
+      void mark(false).catch(() => {});
       await db.auth.signOut({ scope: "local" });
     },
     async put(shelf, path, file) {
@@ -192,6 +201,28 @@ export function supabaseWire(config: BackendConfig): Wire {
     },
     show: async (file) => (await ticket<{ url: string }>({ file })).url,
     films: async (code) => (await ticket<{ at: Record<string, string> }>({ code })).at,
+    async visit(code, id, visit, going) {
+      const body = JSON.stringify({ code, id, visit });
+      if (going) {
+        // Who is signed in isn't known yet: better a second lost than one of ours counted.
+        if (login === undefined) return true;
+        if (login === null && navigator.sendBeacon?.("/api/next/visit", body)) return true;
+      } else login = (await db.auth.getSession()).data.session?.access_token ?? null;
+      let res: Response;
+      try {
+        res = await fetch("/api/next/visit", {
+          ...{ method: "POST", body, keepalive: true },
+          headers: login ? { authorization: `Bearer ${login}` } : {},
+        });
+      } catch {
+        throw new Offline();
+      }
+      const answer = (await res.json().catch(() => ({}))) as { counted?: boolean; error?: string };
+      if (res.ok) return answer.counted === true;
+      // An old login is renewed before the next one goes.
+      throw res.status === 401 ? new Offline() : filesNo(res.status, answer.error);
+    },
+    ours: async () => void (await mark(true)),
     async take(paths) {
       const { error } = await db.storage.from("deliveries").remove(paths);
       if (!error) return;

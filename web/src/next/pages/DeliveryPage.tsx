@@ -4,6 +4,7 @@ import { useApp } from "../base/context";
 import { Button, Icon, Languages, Logo, Said, Waiting, Window } from "../base/pieces";
 import { writeTo } from "../base/studio";
 import { fullDay, type Final, type Shown } from "../delivery/delivery";
+import { deviceOf, follow, modelOf } from "../delivery/visit";
 import { dinars } from "../offer/address";
 import { setLang, useLang, useWords } from "../words";
 import { Alone } from "./App";
@@ -80,6 +81,14 @@ export function DeliveryPage({ code }: { code: string }) {
       window.removeEventListener("online", back);
     };
   }, [look]);
+
+  const here = typeof all === "object";
+  useEffect(() => {
+    if (!here) return;
+    const device = deviceOf(navigator, screen);
+    void modelOf(navigator).then((m) => void (device.model ||= m));
+    return follow({ code, device, send: (...x) => store.wire.visit(code, ...x) });
+  }, [store, code, here]);
 
   if (!all) return <Waiting />;
   const ask = (
@@ -168,6 +177,7 @@ export function DeliveryPage({ code }: { code: string }) {
                 key={v.id}
                 type="button"
                 className="dl-ad"
+                data-item={v.id}
                 aria-label={f.adOpen}
                 onClick={() => setAd(v)}
               >
@@ -189,7 +199,13 @@ export function DeliveryPage({ code }: { code: string }) {
             <section className="dl-card">
               <h2 className="h1">{f.broll}</h2>
               <p className="mt">{f.brollLead}</p>
-              <a className="btn tall" href={all.broll} target="_blank" rel="noreferrer">
+              <a
+                className="btn tall"
+                data-item="broll"
+                href={all.broll}
+                target="_blank"
+                rel="noreferrer"
+              >
                 {f.brollGo}
               </a>
             </section>
@@ -215,7 +231,13 @@ export function DeliveryPage({ code }: { code: string }) {
               )}
               {all.paid && <p>{f.settled}</p>}
               {invoice && (
-                <a className="btn tall" href={invoice.url} target="_blank" rel="noreferrer">
+                <a
+                  className="btn tall"
+                  data-item={invoice.id}
+                  href={invoice.url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
                   {f.invoiceGo}
                 </a>
               )}
@@ -226,7 +248,13 @@ export function DeliveryPage({ code }: { code: string }) {
             {!all.paid ? (
               <p className="dl-shut">{f.finalsShut}</p>
             ) : all.finals ? (
-              <a className="btn main tall" href={all.finals} target="_blank" rel="noreferrer">
+              <a
+                className="btn main tall"
+                data-item="finals"
+                href={all.finals}
+                target="_blank"
+                rel="noreferrer"
+              >
                 {f.finalsGo}
               </a>
             ) : (
@@ -252,6 +280,7 @@ export function DeliveryPage({ code }: { code: string }) {
           <video
             key={now.id}
             className="dl-video"
+            data-item={now.id}
             src={now.url}
             poster={now.picture}
             controls
