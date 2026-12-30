@@ -25,6 +25,7 @@ async function busy() {
   });
   return { ...s, day };
 }
+const UUID = /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g;
 const PRIVATE = /7.?777|7.?000|777|6.?666|5.?555|Lina Secret|Rent of the office/;
 
 type Who = keyof typeof PEOPLE | "nobody";
@@ -77,7 +78,8 @@ it("every door opens for whom it should, and for nobody else", { timeout: 60_000
 it("what an editor and a client are given has no price and no address book in it", async () => {
   const s = await busy();
   const read = async (who: string, door: Door, args: object) =>
-    JSON.stringify(await s.server.call(who, door as never, args as never));
+    // An id is drawn by chance, and may hold any figure.
+    JSON.stringify(await s.server.call(who, door as never, args as never)).replace(UUID, "");
   for (const [door, args] of [
     ["next_home", {}],
     ["next_month", { p_month: s.month }],

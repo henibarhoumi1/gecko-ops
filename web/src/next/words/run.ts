@@ -4,6 +4,7 @@ const s = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${man
 export const tasksEn = {
   title: "Tasks",
   add: "Add a task",
+  put: "Add",
   quick: "What has to be done?",
   edit: "This task",
   empty: "No task yet",
@@ -148,6 +149,7 @@ export const deskEn = {
 export const tasksFr: typeof tasksEn = {
   title: "Tâches",
   add: "Ajouter une tâche",
+  put: "Ajouter",
   quick: "Qu’est-ce qu’il y a à faire ?",
   edit: "Cette tâche",
   empty: "Pas encore de tâche",

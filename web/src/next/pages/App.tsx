@@ -117,7 +117,16 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
   const home = store.home();
   const gecko = home?.me?.side === "gecko";
   useEffect(() => {
-    if (gecko) void write().catch(() => {});
+    if (!gecko) return;
+    void write().catch(() => {});
+    // The pages behind the menu come in quietly, so opening one is at once.
+    if (!import.meta.env.PROD) return;
+    const wait = setTimeout(() => {
+      void Promise.all([import("./BrandPage"), import("./Results"), import("./ScriptsPage")]).catch(
+        () => {},
+      );
+    }, 2500);
+    return () => clearTimeout(wait);
   }, [gecko]);
 
   if (state.phase === "starting") return null;
@@ -165,7 +174,7 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
           <Route
             path="/months/:id"
             element={
-              <Suspense fallback={<Waiting />}>
+              <Suspense fallback={<PageWaiting />}>
                 <MonthPage />
               </Suspense>
             }
@@ -175,7 +184,7 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
           <Route
             path="/months/:id/scripts"
             element={
-              <Suspense fallback={<Waiting />}>
+              <Suspense fallback={<PageWaiting />}>
                 <ScriptsPage />
               </Suspense>
             }
@@ -183,7 +192,7 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
           <Route
             path="/results"
             element={
-              <Suspense fallback={<Waiting />}>
+              <Suspense fallback={<PageWaiting />}>
                 <Results />
               </Suspense>
             }
@@ -194,7 +203,7 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
           <Route
             path="/brands/:brand/:part?"
             element={
-              <Suspense fallback={<Waiting />}>
+              <Suspense fallback={<PageWaiting />}>
                 <BrandPage />
               </Suspense>
             }
@@ -215,5 +224,19 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
         </Routes>
       </Safe>
     </Team>
+  );
+}
+
+/** A page still on its way: the frame stands, and only its inside is awaited. */
+function PageWaiting() {
+  return (
+    <div className="mid">
+      <header className="top" />
+      <main className="page">
+        <div className="page-in">
+          <Waiting />
+        </div>
+      </main>
+    </div>
   );
 }

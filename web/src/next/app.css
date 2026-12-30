@@ -1,13 +1,25 @@
 /* The new Gecko app, in the look of gecko-creative.com. White leads, then ink; warm linen where a surface has to be
-   quiet; violet only as a small mark. Instrument Serif for titles, names and big figures, Instrument Sans for what is
-   read, Cairo for Arabic. Buttons are capsules. Shadow only on windows. */
+   quiet; violet only as a small mark. One font for everything, the one Gecko's app always had (Inter), and Cairo for
+   Arabic. Buttons are capsules. Shadow only on windows. */
 @font-face {
-  font-family: "Instrument Sans";
-  src: url("/fonts/instrument-sans.woff2") format("woff2");
-  font-weight: 400 700;
+  font-family: "Gecko Sans";
+  src: url("/fonts/inter-latin.woff2") format("woff2");
+  font-weight: 100 900;
   font-display: swap;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
-/* Arabic letters only: everything else in an Arabic sentence stays in Instrument Sans. */
+@font-face {
+  font-family: "Gecko Sans";
+  src: url("/fonts/inter-latin-ext.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* Arabic letters only: everything else in an Arabic sentence stays in the first font. */
 @font-face {
   font-family: "Cairo";
   src: url("/fonts/cairo-arabic.woff2") format("woff2");
@@ -31,8 +43,7 @@
   /* One idea marked in a line, and the one small mark of colour. */
   --lil: #eadfcd;
   --dot: #b8acf8;
-  --se: "Instrument Serif", "Cairo", Georgia, serif;
-  --sf: "Instrument Sans", "Cairo", system-ui, sans-serif;
+  --sf: "Gecko Sans", "Cairo", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --eo: cubic-bezier(0.23, 1, 0.32, 1);
   color-scheme: light;
 }
@@ -56,7 +67,7 @@ body {
   background: #fff;
   color: var(--ink);
   font: 400 14px/20px var(--sf);
-  letter-spacing: -0.003em;
+  letter-spacing: -0.008em;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -114,17 +125,17 @@ a {
 
 /* ---------- words ---------- */
 .h1 {
-  font: 400 32px/34px var(--se);
-  letter-spacing: -0.018em;
+  font: 650 25px/31px var(--sf);
+  letter-spacing: -0.028em;
   text-wrap: balance;
 }
 .h1.big {
-  font: 400 50px/50px var(--se);
-  letter-spacing: -0.024em;
+  font: 700 36px/41px var(--sf);
+  letter-spacing: -0.038em;
 }
 .h2 {
-  font: 400 23px/27px var(--se);
-  letter-spacing: -0.012em;
+  font: 650 16px/22px var(--sf);
+  letter-spacing: -0.017em;
 }
 .lead {
   font-size: 16px;
@@ -138,8 +149,8 @@ a {
   color: var(--t2);
 }
 .h2 .mt {
-  font-family: var(--sf);
-  letter-spacing: 0;
+  font-weight: 400;
+  letter-spacing: -0.004em;
   margin-inline-start: 6px;
 }
 /* A line in Arabic: heavier and taller, or it reads smaller than the Latin beside it. */
@@ -640,8 +651,8 @@ textarea.input {
 }
 /* The name of a page, where nothing stands before it. */
 .crumb > b:first-child {
-  font: 400 25px/32px var(--se);
-  letter-spacing: -0.014em;
+  font: 650 17px/24px var(--sf);
+  letter-spacing: -0.02em;
 }
 .crumb a + b::before {
   content: "/" / "";
@@ -1090,8 +1101,8 @@ textarea.input {
     padding: 32px 18px 80px;
   }
   .h1.big {
-    font-size: 40px;
-    line-height: 42px;
+    font-size: 29px;
+    line-height: 35px;
   }
   /* A finger needs more than a mouse. */
   .btn,
@@ -1443,8 +1454,8 @@ textarea.input {
   margin-top: 40px;
 }
 .fm section > h2 {
-  font-size: 26px;
-  line-height: 30px;
+  font-size: 20px;
+  line-height: 27px;
 }
 .fm .field > span {
   font-size: 14px;
@@ -1515,9 +1526,9 @@ textarea.input {
   padding: 2px 4px 4px 2px;
 }
 .ld-next > h2 {
-  font-size: 26px;
+  font-size: 20px;
   margin-bottom: 18px;
-  line-height: 30px;
+  line-height: 27px;
 }
 .ld-next li {
   position: relative;
@@ -2003,9 +2014,10 @@ fieldset.bare > legend.h2 {
   flex-direction: column;
 }
 .to-n dd {
-  font: 400 44px/46px var(--se);
+  font: 650 28px/34px var(--sf);
   margin: 0;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .to-two {
@@ -2364,8 +2376,8 @@ fieldset.bare > legend.h2 {
   gap: 2px;
 }
 .cl-shoot .day {
-  font: 400 26px/32px var(--se);
-  letter-spacing: -0.016em;
+  font: 650 19px/26px var(--sf);
+  letter-spacing: -0.022em;
 }
 .cl-shoot h3 {
   margin-top: 14px;
@@ -2401,8 +2413,8 @@ fieldset.bare > legend.h2 {
   box-shadow: inset 0 0 0 1px var(--edge);
 }
 .cl-page .cl-tell .h1 {
-  font-size: 26px;
-  line-height: 30px;
+  font-size: 22px;
+  line-height: 28px;
 }
 .cl-tell .btn {
   margin-top: 12px;
@@ -2606,22 +2618,21 @@ video.pl-f {
   margin-top: 12px;
 }
 .tx :is(h1, h2, h3) {
-  font-weight: 400;
-  letter-spacing: -0.014em;
-  font-family: var(--se);
+  font-weight: 650;
+  letter-spacing: -0.022em;
 }
 .tx h1 {
-  font-size: 32px;
-  line-height: 36px;
+  font-size: 25px;
+  line-height: 31px;
 }
 .tx h2 {
-  font-size: 24px;
-  line-height: 29px;
+  font-size: 20px;
+  line-height: 27px;
   margin-top: 30px;
 }
 .tx h3 {
-  font-size: 19px;
-  line-height: 25px;
+  font-size: 16px;
+  line-height: 23px;
   margin-top: 22px;
 }
 .tx .ar {
@@ -2743,8 +2754,8 @@ video.pl-f {
   border-top: 1px solid var(--ln);
 }
 .cl-help-n b {
-  font: 400 26px/30px var(--se);
-  letter-spacing: -0.016em;
+  font: 650 20px/26px var(--sf);
+  letter-spacing: -0.022em;
 }
 /* ---------- a version: two hooks, pictures, two side by side ---------- */
 .look-at,
@@ -3837,17 +3848,6 @@ video.pl-f {
 }
 
 /* ---------- a page of paper. One millimetre is a part of its width, so it is the same at any size ---------- */
-@font-face {
-  font-family: "Instrument Serif";
-  src: url("/fonts/instrument-serif.woff2") format("woff2");
-  font-display: swap;
-}
-@font-face {
-  font-family: "Instrument Serif";
-  src: url("/fonts/instrument-serif-italic.woff2") format("woff2");
-  font-style: italic;
-  font-display: swap;
-}
 .a4-room {
   container-type: inline-size;
   max-width: 820px;
@@ -3888,12 +3888,8 @@ video.pl-f {
   width: auto;
 }
 .a4 h1 {
-  font:
-    400 calc(var(--pt) * 40) / 0.98 "Instrument Serif",
-    "Cairo",
-    Georgia,
-    serif;
-  letter-spacing: -0.025em;
+  font: 700 calc(var(--pt) * 33) / 1.04 var(--sf);
+  letter-spacing: -0.04em;
 }
 .a4 h1 .ar {
   line-height: 1.35;
@@ -3969,11 +3965,8 @@ video.pl-f {
   padding: calc(var(--mm) * 1.2) calc(var(--mm) * 4.4);
 }
 .a4-sum .a4-all dd {
-  font:
-    400 calc(var(--pt) * 40) / 1 "Instrument Serif",
-    Georgia,
-    serif;
-  letter-spacing: -0.025em;
+  font: 700 calc(var(--pt) * 27) / 1.1 var(--sf);
+  letter-spacing: -0.035em;
   white-space: nowrap;
 }
 .a4-box {
@@ -3998,11 +3991,8 @@ video.pl-f {
   margin-top: auto;
 }
 .a4-head {
-  font:
-    400 calc(var(--pt) * 20) / 1.1 "Instrument Serif",
-    Georgia,
-    serif;
-  letter-spacing: -0.015em;
+  font: 650 calc(var(--pt) * 16) / 1.2 var(--sf);
+  letter-spacing: -0.022em;
 }
 .a4-sign {
   display: grid;
@@ -4228,7 +4218,7 @@ video.pl-f {
   text-decoration: none;
 }
 .sp-name b {
-  font: 400 21px/27px var(--se);
+  font: 600 15px/21px var(--sf);
 }
 .sp-steps {
   display: grid;
@@ -4248,7 +4238,7 @@ video.pl-f {
   text-decoration: none;
 }
 .sp-steps b {
-  font: 400 24px/26px var(--se);
+  font: 650 18px/23px var(--sf);
 }
 .sp-steps .none :is(a, p) {
   background: none;
@@ -4454,11 +4444,8 @@ video.pl-f {
   gap: calc(var(--mm) * 6);
 }
 .a4-big dd {
-  font:
-    400 calc(var(--pt) * 32) / 1 "Instrument Serif",
-    Georgia,
-    serif;
-  letter-spacing: -0.025em;
+  font: 700 calc(var(--pt) * 24) / 1.1 var(--sf);
+  letter-spacing: -0.035em;
 }
 .a4-how {
   display: block;
@@ -4705,8 +4692,8 @@ span[dir="auto"] {
   margin-top: 6px;
 }
 .dl section > .h1 {
-  font-size: 27px;
-  line-height: 32px;
+  font-size: 21px;
+  line-height: 28px;
 }
 .dl main > section {
   margin-top: 44px;

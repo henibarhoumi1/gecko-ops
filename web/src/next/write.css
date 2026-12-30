@@ -46,12 +46,12 @@
   font-size: 13px;
 }
 .w-title {
-  font: 400 33px/37px var(--se);
-  letter-spacing: -0.018em;
+  font: 650 26px/32px var(--sf);
+  letter-spacing: -0.028em;
   margin-left: var(--g); /* the gutter is on the left, whichever way the title runs */
 }
 .w-title.ar {
-  font: 600 27px/42px var(--sf);
+  font: 700 25px/42px var(--sf);
   letter-spacing: 0;
 }
 .w-reel {

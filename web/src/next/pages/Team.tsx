@@ -4,6 +4,7 @@ import type { Home, Me } from "../data/types";
 import { useApp } from "../base/context";
 import { Face } from "../base/Face";
 import { useNarrow } from "../base/narrow";
+import { usePlace } from "../base/place";
 import { Icon, Languages, Logo, Menu } from "../base/pieces";
 import { PAGES } from "../studio/cast";
 import { monthName, useLang, useWords } from "../words";
@@ -49,6 +50,7 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
   const narrow = useNarrow();
   const [open, setOpen] = useState(false);
   const { key } = useLocation();
+  usePlace();
   // On a phone the menu covers the page, so choosing one closes it.
   useEffect(() => setOpen(false), [key]);
   const brand = (id: string) => home.brands.find((b) => b.id === id)?.name ?? "";

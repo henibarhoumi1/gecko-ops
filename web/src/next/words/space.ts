@@ -66,7 +66,7 @@ export const spaceFr: typeof spaceEn = {
     creative: "Création",
     pre: "Préproduction",
     production: "Production",
-    post: "Postproduction",
+    post: "Post-production",
     finance: "Finances",
     documents: "Documents",
   },

@@ -63,8 +63,8 @@ const offline: Plugin = {
       this.error("The new app's page wasn't found, so it could not open without signal.");
     const list = [
       ...[...files].sort().map((f) => `/${f}`),
-      "/fonts/instrument-sans.woff2",
-      "/fonts/instrument-serif.woff2",
+      "/fonts/inter-latin.woff2",
+      "/fonts/inter-latin-ext.woff2",
       "/fonts/cairo-arabic.woff2",
     ];
     const source = readFileSync(new URL("./src/next/offline/sw.js", import.meta.url), "utf8");

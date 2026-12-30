@@ -233,11 +233,11 @@ export function Today() {
   const owed = value?.owed ?? [];
   const total = books ? toCome(books) : owed.reduce((n, x) => n + Number(x.amount), 0);
   const counts = [
-    [mine, t.count.move],
-    [withThem, t.count.client],
-    [edit, t.count.edit],
-    ...(value?.owed ? [[total, t.count.owed] as const] : []),
-  ] as const;
+    { n: mine, what: t.count.move },
+    { n: withThem, what: t.count.client, to: "/months" },
+    { n: edit, what: t.count.edit, to: "/post" },
+    ...(value?.owed ? [{ n: total, what: t.count.owed, to: "/finance" }] : []),
+  ];
 
   const week = Array.from({ length: 7 }, (_, i) => plus(today, i + (moves.length ? 1 : 0)))
     .map((day) => ({
@@ -271,10 +271,10 @@ export function Today() {
             </div>
           </div>
           <dl className="to-n">
-            {counts.map(([n, what]) => (
+            {counts.map(({ n, what, to }) => (
               <div key={what}>
                 <dd>{number(n, lang)}</dd>
-                <dt className="mt">{what}</dt>
+                <dt className="mt">{to ? <Link to={to}>{what}</Link> : what}</dt>
               </div>
             ))}
           </dl>
