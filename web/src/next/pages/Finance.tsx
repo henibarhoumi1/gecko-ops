@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useApp } from "../base/context";
-import { Button, Icon, Said, Stateful } from "../base/pieces";
+import { Button, Icon, Joined, Said, Stateful } from "../base/pieces";
 import { NoCopy, OldCopy, Saved } from "../base/Trouble";
 import { dinars } from "../offer/address";
 import { LineWindow, PlanWindow, RateWindow, RulesWindow, planName } from "../studio/MoneyWindows";
@@ -12,6 +12,7 @@ import {
   leaves,
   linesOf,
   monthOf,
+  laterOf,
   movesOf,
   papersOf,
   plansOf,
@@ -87,7 +88,7 @@ export function Finance() {
 }
 
 /** What an amount is for, in words, whoever wrote it down. */
-function useMoveWords() {
+export function useMoveWords() {
   const { store } = useApp();
   const all = useWords();
   const w = all.finance;
@@ -107,9 +108,7 @@ function useMoveWords() {
         ...[x.number, x.who, brand(x.brand)],
         x.from === "cost" ? w.forShoot(x.name ?? "") : month(x.month),
         x.cat && x.from === "line" && w.cat[x.cat],
-      ]
-        .filter(Boolean)
-        .join(", "),
+      ].filter(Boolean),
   };
 }
 
@@ -169,7 +168,7 @@ function Now({ money }: { money: Money }) {
                   <Said>{words.title(x)}</Said>
                 </b>
                 <span className="mt">
-                  <Said>{words.about(x)}</Said>
+                  <Joined of={words.about(x)} />
                 </span>
                 <span className={isLate(x, money.today) ? "fi-late" : "mt"}>
                   {(isLate(x, money.today) ? w.late : w.due)(dayName(`${x.day}T12:00`, lang))}
@@ -220,6 +219,7 @@ function Now({ money }: { money: Money }) {
       <section>
         <h2 className="h2">{w.owed}</h2>
         {list("in")}
+        {laterOf(money) > 0 && <p className="mt">{w.laterIn(dinars(laterOf(money), lang))}</p>}
       </section>
       <section>
         <h2 className="h2">{w.toPay}</h2>
@@ -271,7 +271,7 @@ function Moves({ money }: { money: Money }) {
   const shown = all.filter(
     (x) =>
       (!ym || x.day.startsWith(ym)) &&
-      (!like || `${words.title(x)} ${words.about(x)}`.toLowerCase().includes(like)),
+      (!like || `${words.title(x)} ${words.about(x).join(" ")}`.toLowerCase().includes(like)),
   );
   if (!all.length) return <Stateful title={w.empty}>{w.emptyLead}</Stateful>;
   const c = w.column;
@@ -343,7 +343,7 @@ function Moves({ money }: { money: Money }) {
                 )}
               </b>
               <span className="mt">
-                <Said>{words.about(x)}</Said>
+                <Joined of={words.about(x)} />
               </span>
               <span className={isLate(x, money.today) ? "fi-late" : "mt"}>
                 {x.paid
@@ -427,11 +427,9 @@ function Papers({ money }: { money: Money }) {
                         <Said>{p.title}</Said>
                       </b>
                       <span className="mt">
-                        <Said>
-                          {[p.number ?? w.paper[p.type], p.to, p.day && dayName(p.day, lang)]
-                            .filter(Boolean)
-                            .join(", ")}
-                        </Said>
+                        <Joined
+                          of={[p.number ?? w.paper[p.type], p.to, p.day && dayName(p.day, lang)]}
+                        />
                       </span>
                       <span className={at === "late" ? "fi-late" : "mt"}>{w.state[at]}</span>
                     </span>

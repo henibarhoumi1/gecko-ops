@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useApp } from "../base/context";
 import { Face } from "../base/Face";
 import { clock } from "../base/film";
-import { Button, Said, Stateful, Waiting } from "../base/pieces";
+import { Button, Icon, Said, Stateful, Waiting } from "../base/pieces";
 import { Saved } from "../base/Trouble";
 import { COLS, colOf, type Board, type Card } from "../day/board";
 import { useAsked } from "../leads/leads";
@@ -110,7 +110,12 @@ export function Post() {
             </select>
           </>
         )}
-        {mayRun(home?.me) && <Button onClick={() => setAdding(true)}>{w.review.fresh}</Button>}
+        {mayRun(home?.me) && (
+          <Button onClick={() => setAdding(true)}>
+            <Icon name="plus" />
+            {w.review.fresh}
+          </Button>
+        )}
       </header>
       <main className={`page${shown.length ? " flat" : ""}`}>
         {!value ? (
@@ -166,7 +171,7 @@ export function Post() {
 }
 
 /** The window of a video needs its reel, and that comes with its month. */
-function Opened({ card, onClose }: { card: Card; onClose: () => void }) {
+export function Opened({ card, onClose }: { card: Card; onClose: () => void }) {
   const { store } = useApp();
   useEffect(() => store.look(card.month), [store, card.month]);
   const reels = store.month(card.month)?.reels;

@@ -17,7 +17,6 @@ import { Settings } from "./Settings";
 import { OpenLink } from "./OpenLink";
 import { SignIn } from "./SignIn";
 import { Book } from "./Book";
-import { BrandPage } from "./BrandPage";
 import { Brands } from "./Brands";
 import { ReportPage } from "./ReportPage";
 import { Tasks } from "./Tasks";
@@ -43,6 +42,9 @@ const write = () => import("./MonthPage");
 const MonthPage = lazy(() => got(write).then((m) => ({ default: m.MonthPage })));
 // A lead opens this and nothing else, on a phone. The rest of the app doesn't come with it.
 const Results = lazy(() => got(() => import("./Results")).then((m) => ({ default: m.Results })));
+const BrandPage = lazy(() =>
+  got(() => import("./BrandPage")).then((m) => ({ default: m.BrandPage })),
+);
 const ScriptsPage = lazy(() =>
   got(() => import("./ScriptsPage")).then((m) => ({ default: m.ScriptsPage })),
 );
@@ -115,7 +117,16 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
   const home = store.home();
   const gecko = home?.me?.side === "gecko";
   useEffect(() => {
-    if (gecko) void write().catch(() => {});
+    if (!gecko) return;
+    void write().catch(() => {});
+    // The pages behind the menu come in quietly, so opening one is at once.
+    if (!import.meta.env.PROD) return;
+    const wait = setTimeout(() => {
+      void Promise.all([import("./BrandPage"), import("./Results"), import("./ScriptsPage")]).catch(
+        () => {},
+      );
+    }, 2500);
+    return () => clearTimeout(wait);
   }, [gecko]);
 
   if (state.phase === "starting") return null;
@@ -163,7 +174,7 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
           <Route
             path="/months/:id"
             element={
-              <Suspense fallback={<Waiting />}>
+              <Suspense fallback={<PageWaiting />}>
                 <MonthPage />
               </Suspense>
             }
@@ -173,7 +184,7 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
           <Route
             path="/months/:id/scripts"
             element={
-              <Suspense fallback={<Waiting />}>
+              <Suspense fallback={<PageWaiting />}>
                 <ScriptsPage />
               </Suspense>
             }
@@ -181,7 +192,7 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
           <Route
             path="/results"
             element={
-              <Suspense fallback={<Waiting />}>
+              <Suspense fallback={<PageWaiting />}>
                 <Results />
               </Suspense>
             }
@@ -189,7 +200,14 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
           <Route path="/results/:month" element={<ReportPage />} />
           <Route path="/tasks" element={<Tasks />} />
           <Route path="/brands" element={<Brands />} />
-          <Route path="/brands/:brand" element={<BrandPage />} />
+          <Route
+            path="/brands/:brand/:part?"
+            element={
+              <Suspense fallback={<PageWaiting />}>
+                <BrandPage />
+              </Suspense>
+            }
+          />
           <Route path="/book" element={<Book />} />
           <Route path="/book/:page" element={<Book />} />
           <Route path="/finance" element={<Finance />} />
@@ -206,5 +224,19 @@ function Inside({ tryIt }: { tryIt?: () => void }) {
         </Routes>
       </Safe>
     </Team>
+  );
+}
+
+/** A page still on its way: the frame stands, and only its inside is awaited. */
+function PageWaiting() {
+  return (
+    <div className="mid">
+      <header className="top" />
+      <main className="page">
+        <div className="page-in">
+          <Waiting />
+        </div>
+      </main>
+    </div>
   );
 }

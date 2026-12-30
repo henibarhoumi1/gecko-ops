@@ -24,7 +24,7 @@ export const todayEn = {
   told: (brand: string) => `${brand} answered your questions`,
   toldDo: "Read them before you meet",
   ideas: (n: number) => s(n, "One new idea from a client", "new ideas from a client"),
-  yesDo: "Wait for the deposit, then open their month",
+  yesDo: "Wait for the deposit, then open their project",
   yesForm: "Their answers are in. Next, the deposit",
   answered: (n: number) => s(n, "One reel came back with changes", "reels came back with changes"),
   toEdit: (n: number) => s(n, "One video to edit and send", "videos to edit and send"),
@@ -118,7 +118,7 @@ export const todayFr: typeof todayEn = {
   told: (brand) => `${brand} a répondu à vos questions`,
   toldDo: "Lisez les réponses avant de vous voir",
   ideas: (n) => s(n, "Une nouvelle idée d’un client", "nouvelles idées d’un client"),
-  yesDo: "Attendez l’acompte, puis ouvrez leur mois",
+  yesDo: "Attendez l’acompte, puis ouvrez leur projet",
   yesForm: "Leurs réponses sont là. Ensuite, l’acompte",
   answered: (n) =>
     s(n, "Un reel est revenu avec des changements", "reels sont revenus avec des changements"),

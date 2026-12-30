@@ -4,6 +4,7 @@ import type { Home, Me } from "../data/types";
 import { useApp } from "../base/context";
 import { Face } from "../base/Face";
 import { useNarrow } from "../base/narrow";
+import { usePlace } from "../base/place";
 import { Icon, Languages, Logo, Menu } from "../base/pieces";
 import { PAGES } from "../studio/cast";
 import { monthName, useLang, useWords } from "../words";
@@ -49,8 +50,13 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
   const narrow = useNarrow();
   const [open, setOpen] = useState(false);
   const { key } = useLocation();
+  usePlace();
   // On a phone the menu covers the page, so choosing one closes it.
   useEffect(() => setOpen(false), [key]);
+  // The menu is longer than a laptop: the page you are on stays in sight.
+  useEffect(() => {
+    document.querySelector(".nav-in [aria-current=page]")?.scrollIntoView?.({ block: "nearest" });
+  }, [key, open]);
   const brand = (id: string) => home.brands.find((b) => b.id === id)?.name ?? "";
   const yeses = home.offers?.filter((o) => o.yes_at && !o.paid_at).length ?? 0;
   const role = me.role ? w.me.role[me.role] : "";
@@ -82,12 +88,23 @@ export function Team({ home, me, children }: { home: Home; me: Me; children: Rea
               <Icon name="check" />
               <span>{w.tasks.title}</span>
             </NavLink>
+            {mayRun(me) && <h2 className="nav-h">{w.space.menu}</h2>}
             {mayRun(me) && (
-              <NavLink to="/brands" className="row">
+              <NavLink to="/brands" end className="row">
                 <Icon name="two" />
-                <span>{w.brands.title}</span>
+                <span>{w.space.all}</span>
               </NavLink>
             )}
+            {mayRun(me) &&
+              home.brands
+                .filter((b) => home.months.some((m) => m.brand === b.id))
+                .map((b) => (
+                  <NavLink key={b.id} to={`/brands/${b.id}`} className="row sub">
+                    <span>
+                      <bdi>{b.name}</bdi>
+                    </span>
+                  </NavLink>
+                ))}
             {mayRun(me) && <h2 className="nav-h">{w.today.sales}</h2>}
             {mayRun(me) && (
               <NavLink to="/leads" className="row">

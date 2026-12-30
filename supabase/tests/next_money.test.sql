@@ -84,7 +84,7 @@ select pg_temp.as_('a5'); select extensions.is(pg_temp.docs()->0->>'number', 'GK
 select pg_temp.as_('a6'); select extensions.is(pg_temp.docs(), 'null', 'who may not see money sees none');
 select pg_temp.as_('a3'); select extensions.is(pg_temp.docs(), 'null', 'nor does an editor');
 select pg_temp.as_('a1'); select pg_temp.did(830, 'paid', '{}', 40);
-select extensions.is(pg_temp.docs()->0->>'paid', current_date::text, 'the payment arrived, so the paper is paid');
+select extensions.is(pg_temp.docs()->0->>'paid', (now() at time zone 'Africa/Tunis')::date::text, 'the payment arrived, so the paper is paid');
 
 -- The price of a month.
 select extensions.throws_ok($$select pg_temp.did(831, 'month_price', '{"price": 1200, "deposit": 600}', 30)$$, 'P0001', 'paid_already', 'what arrived is not changed');

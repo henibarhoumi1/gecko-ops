@@ -65,3 +65,8 @@ body:has(.try) .win {
 body:has(.try) .notes {
   bottom: 56px;
 }
+@media (max-width: 720px) {
+  body:has(.try) .cl-page > .cl-tabs {
+    bottom: 38px;
+  }
+}

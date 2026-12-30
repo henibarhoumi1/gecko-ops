@@ -136,6 +136,16 @@ describe.each(LANGS)("running the studio, in %s", (lang) => {
     await v.title("Maison Lumière");
   });
 
+  it("a message from the website is on the list, even before the line rings", async () => {
+    const s = await stage("full");
+    await wrote(s.server, "Atelier Sable", "+000 33 444 555", "Three videos for our kiln");
+    const v = visit(s.server, {
+      ...{ lang, as: F, path: "/next/leads" },
+      wire: () => ({ hear: () => () => {} }),
+    });
+    await v.title("Atelier Sable");
+  });
+
   it(
     "the website writes, and nobody waits two days without a word",
     { timeout: 60_000 },

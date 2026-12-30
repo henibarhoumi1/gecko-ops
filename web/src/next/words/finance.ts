@@ -13,7 +13,7 @@ export const financeEn = {
   },
   empty: "Nothing moved yet",
   emptyLead:
-    "What clients pay comes here by itself when a month opens. Write down the rest: a taxi, a rental, an app.",
+    "What clients pay comes here by itself when a project opens. Write down the rest: a taxi, a rental, an app.",
   add: "Add a line",
   // now
   in: "Came in",
@@ -35,7 +35,8 @@ export const financeEn = {
   notYet: "Not yet",
   paidOn: (day: string) => `Paid, ${day}`,
   forShoot: (title: string) => (title ? `Shoot, ${title}` : "Shoot"),
-  months: "What each month leaves",
+  laterIn: (sum: string) => `And ${sum} later, once the files are ready.`,
+  months: "What each project leaves",
   monthsLead: "The price, less the shoot and everything paid for it.",
   // lines
   line: { in: "Something that comes in", out: "Something that goes out" },
@@ -54,7 +55,7 @@ export const financeEn = {
     ref: "Reference",
     brand: "Brand",
     noBrand: "None",
-    month: "Month",
+    month: "Project",
     noMonth: "None",
     note: "Note, for you",
   },
@@ -137,7 +138,7 @@ export const financeEn = {
   cancelGo: "Cancel it",
   toInvoice: "Make the invoice",
   payFor: "The payment it is for",
-  payForHint: "Tied to a payment of a month, it is counted once.",
+  payForHint: "Tied to a payment of a project, it is counted once.",
   payAlone: "None, it stands by itself",
   half: (amount: string) => `The first half, ${amount}`,
   whole: (amount: string) => `All of it, ${amount}`,
@@ -151,7 +152,7 @@ export const financeEn = {
   // a month
   price: "Price",
   setPrice: "Change the price",
-  priceOf: "The price of this month",
+  priceOf: "The price of this project",
   priceLead: "What has already arrived doesn't change.",
   first: "To pay first",
   firstLead: "It opens the shoot. The rest opens the files.",
@@ -191,7 +192,7 @@ export const financeEn = {
   noTerms: "Your bank details aren't written yet, so invoices go out without them.",
   days: (n: number) => s(n, "1 day", "days"),
   // for the client
-  back: "Back to the month",
+  back: "Back to the project",
 };
 
 /** The words printed on a quote or an invoice, in its own language. */
@@ -242,7 +243,7 @@ export const financeFr: typeof financeEn = {
   },
   empty: "Rien n’a bougé pour l’instant",
   emptyLead:
-    "Ce que paient les clients arrive ici tout seul quand un mois s’ouvre. Notez le reste : un taxi, une location, une application.",
+    "Ce que paient les clients arrive ici tout seul quand un projet s’ouvre. Notez le reste : un taxi, une location, une application.",
   add: "Ajouter une ligne",
   in: "Entré",
   out: "Sorti",
@@ -262,7 +263,8 @@ export const financeFr: typeof financeEn = {
   notYet: "Pas encore",
   paidOn: (day) => `Payé, ${day}`,
   forShoot: (title) => (title ? `Tournage, ${title}` : "Tournage"),
-  months: "Ce que laisse chaque mois",
+  laterIn: (sum) => `Et ${sum} plus tard, quand les fichiers seront prêts.`,
+  months: "Ce que laisse chaque projet",
   monthsLead: "Le prix, moins le tournage et tout ce qui a été payé pour lui.",
   line: { in: "Une entrée", out: "Une sortie" },
   field: {
@@ -280,7 +282,7 @@ export const financeFr: typeof financeEn = {
     ref: "Référence",
     brand: "Marque",
     noBrand: "Aucune",
-    month: "Mois",
+    month: "Projet",
     noMonth: "Aucun",
     note: "Note, pour vous",
   },
@@ -362,7 +364,7 @@ export const financeFr: typeof financeEn = {
   cancelGo: "L’annuler",
   toInvoice: "Faire la facture",
   payFor: "Le paiement concerné",
-  payForHint: "Liée au paiement d’un mois, elle est comptée une seule fois.",
+  payForHint: "Liée au paiement d’un projet, elle est comptée une seule fois.",
   payAlone: "Aucun, elle est à part",
   half: (amount) => `La première moitié, ${amount}`,
   whole: (amount) => `La totalité, ${amount}`,
@@ -375,7 +377,7 @@ export const financeFr: typeof financeEn = {
   invoiceIt: "Faire la facture",
   price: "Prix",
   setPrice: "Changer le prix",
-  priceOf: "Le prix de ce mois",
+  priceOf: "Le prix de ce projet",
   priceLead: "Ce qui est déjà arrivé ne change pas.",
   first: "À payer d’abord",
   firstLead: "Il ouvre le tournage. Le reste ouvre les fichiers.",
@@ -415,7 +417,7 @@ export const financeFr: typeof financeEn = {
   noTerms:
     "Vos coordonnées bancaires ne sont pas encore écrites : les factures partent sans elles.",
   days: (n) => s(n, "1 jour", "jours"),
-  back: "Retour au mois",
+  back: "Retour au projet",
 };
 export const paperFr: typeof paperEn = {
   quote: "Devis",

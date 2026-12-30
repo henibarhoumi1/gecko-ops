@@ -1,42 +1,52 @@
-import { useRef, useState, type ReactNode } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
-import { originFor } from "@/lib/hosts";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, NavLink, Navigate, useParams } from "react-router-dom";
 import { useApp } from "../base/context";
 import { Face } from "../base/Face";
-import { keepFile } from "../base/keep";
 import { square } from "../base/photo";
-import { Bad, Button, Field, Icon, Said, Window } from "../base/pieces";
+import { Bad, Button, Field, Said, Window } from "../base/pieces";
 import { NoCopy, OldCopy, Saved } from "../base/Trouble";
-import { instagram } from "../leads/leads";
-import { dinars } from "../offer/address";
 import { writeOn } from "../studio/BookWindow";
 import type { BrandPage as Page, Facts } from "../studio/brands";
 import { ThingWindow, type F, type Values } from "../studio/Fields";
-import { Nudges } from "../studio/Nudges";
-import { TaskRow, TaskWindow } from "../studio/TaskPart";
-import { byDay, type Task, type Tasks } from "../studio/tasks";
 import { useList } from "../studio/things";
 import { monthName, useLang, useWords, whenBig, type Words } from "../words";
-import { Answers } from "./Answers";
-import { PaperName } from "./Papers";
+import { Creative, Documents, Money, Overview, Pre, Production, Videos } from "./ClientRooms";
+import { NewMonth } from "./NewMonth";
 import { mayRun } from "./Team";
 import { useNo } from "./no";
 import { useTitle } from "./title";
 
-type Win = "who" | "name" | "task" | { task: Task } | { form: Page["forms"][number] };
+const PARTS = [
+  ...(["overview", "creative", "pre", "production", "post", "finance", "documents"] as const),
+];
+type Part = (typeof PARTS)[number];
 
-/** One brand, whole: who they are, what we made, what they paid, and all that happened since their first message. */
+/** One client, whole: a space with a room for each part of the work, and one project at a time in the rooms that need it. */
 export function BrandPage() {
-  const { brand } = useParams();
+  const { brand, part } = useParams();
   const { store, list, copy } = useList<Page>(`brand ${brand}`);
-  const { list: tasks } = useList<Tasks>("tasks");
   const all = useWords();
   const w = all.brands;
+  const s = all.space;
   const lang = useLang();
-  const no = useNo();
-  const [win, setWin] = useState<Win | null>(null);
-  const [bad, setBad] = useState("");
-  useTitle(list?.name ?? w.title);
+  const [win, setWin] = useState<"who" | "name" | "project" | null>(null);
+  const [picked, setPicked] = useState("");
+  const now = PARTS.find((p) => p === part) ?? "overview";
+  const rooms = useRef<HTMLElement>(null);
+  useTitle(
+    now === "overview" ? (list?.name ?? w.title) : s.part[now],
+    now === "overview" ? undefined : list?.name,
+  );
+  // The newest project is the one people work on.
+  const months = [...(list?.months ?? [])].sort((a, b) => b.at.localeCompare(a.at));
+  const at = months.find((m) => m.id === picked)?.id ?? months[0]?.id;
+  useEffect(() => (at ? store.look(at) : undefined), [store, at]);
+  // On a phone the rooms are a line to slide: the open one comes into sight.
+  useEffect(() => {
+    const row = rooms.current;
+    const here = row?.querySelector<HTMLElement>("[aria-current]");
+    if (row && here) row.scrollLeft = here.offsetLeft - row.clientWidth / 2 + here.offsetWidth / 2;
+  }, [now, list]);
   if (!mayRun(store.home()?.me)) return <Navigate to="/" replace />;
   const top = (
     <header className="top">
@@ -60,43 +70,32 @@ export function BrandPage() {
         </main>
       </div>
     );
-  const old = store.home()?.old?.find((x) => x.brand === brand);
   const written = list.items[0];
   const facts: Facts = { ...list.facts, ...written };
-  const month = (id: string | null | undefined) => {
-    const m = list.months.find((x) => x.id === id);
-    return m ? monthName(m.name, lang) : "";
+  const month = at ? store.month(at) : undefined;
+  const room = { id: brand!, page: list, facts, month, onWho: () => setWin("who") };
+  const show: Record<Part, ReactNode> = {
+    overview: (
+      <Overview
+        {...room}
+        months={months}
+        log={<Log page={list} />}
+        onNew={() => setWin("project")}
+      />
+    ),
+    creative: <Creative {...room} />,
+    pre: <Pre {...room} />,
+    production: <Production {...room} />,
+    post: <Videos {...room} />,
+    finance: <Money {...room} />,
+    documents: <Documents {...room} />,
   };
-  const theirs = (tasks?.items ?? []).filter((t) => t.brand === brand && !t.done).sort(byDay);
-  const lines: [string, ReactNode][] = [
-    ...((["who", "about", "voice", "dos", "donts", "city", "address", "note"] as const)
-      .filter((k) => facts[k])
-      .map((k) => [w.field[k], <Said key={k}>{facts[k]!}</Said>]) as [string, ReactNode][]),
-    ...(facts.email
-      ? ([[w.field.email, <a href={`mailto:${facts.email}`}>{facts.email}</a>]] as [
-          string,
-          ReactNode,
-        ][])
-      : []),
-    ...((
-      [
-        ["ig", facts.ig && instagram(facts.ig)],
-        ["site", facts.site],
-      ] as const
-    )
-      .filter(([, to]) => to)
-      .map(([k, to]) => [
-        w.field[k],
-        <a key={k} href={to} target="_blank" rel="noreferrer">
-          <bdi>{facts[k]!.replace(/^https?:\/\/(www\.)?/, "")}</bdi>
-        </a>,
-      ]) as [string, ReactNode][]),
-  ];
+  const one = now !== "overview" && now !== "documents" && now !== "production";
   return (
     <div className="mid">
       {top}
       <main className="page">
-        <div className="page-in to">
+        <div className="page-in to sp-in">
           <OldCopy copy={copy} />
           <div className="to-head">
             <Face name={list.name} photo={facts.logo} big />
@@ -111,211 +110,81 @@ export function BrandPage() {
               </p>
             </div>
             <span className="sp" />
-            {old && (
-              <a
-                className="btn"
-                href={`${originFor("team")}/clients/${encodeURIComponent(old.client)}/review`}
-              >
-                {w.oldPortal}
-              </a>
-            )}
             {facts.phone && (
               <a className="btn" href={writeOn(facts.phone)} target="_blank" rel="noreferrer">
                 {all.nudge.go}
               </a>
             )}
           </div>
-          <div className="to-two">
-            <div>
-              <section>
-                <h2 className="h2">{w.who}</h2>
-                {lines.length > 0 ? (
-                  <dl className="lp-facts">
-                    {lines.map(([what, said]) => (
-                      <div key={what}>
-                        <dt className="mt">{what}</dt>
-                        <dd>{said}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                ) : (
-                  <p className="mt">{w.whoLead}</p>
-                )}
-                <Button onClick={() => setWin("who")}>{lines.length ? w.change : w.write}</Button>
-              </section>
-              <Nudges only={(x) => x.brand === brand} />
-              <section>
-                <h2 className="h2">{w.tasks}</h2>
-                {tasks && theirs.length > 0 ? (
-                  <ul>
-                    {theirs.map((t) => (
-                      <TaskRow key={t.id} t={t} list={tasks} onOpen={() => setWin({ task: t })} />
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt">{w.tasksNone}</p>
-                )}
-                <Button onClick={() => setWin("task")}>
-                  <Icon name="plus" />
-                  {all.tasks.add}
-                </Button>
-              </section>
-              <section>
-                <h2 className="h2">{w.monthsOf}</h2>
-                {!list.months.length && <p className="mt">{w.monthsNone}</p>}
-                <ul className="to-list">
-                  {list.months.map((m) => (
-                    <li key={m.id}>
-                      <Link to={`/months/${m.id}`}>
-                        <span>
-                          <b>{monthName(m.name, lang)}</b>
-                          <span className="mt">
-                            {[
-                              all.months.reels(m.reels),
-                              m.live > 0 && w.live(m.live),
-                              m.paid > 0 && w.paid(dinars(m.paid, lang)),
-                              m.due > 0 && w.due(dinars(m.due, lang)),
-                            ]
-                              .filter(Boolean)
-                              .join(", ")}
-                          </span>
-                        </span>
-                        <Icon name="right" />
-                      </Link>
-                    </li>
+          <nav className="sp-rooms" aria-label={s.rooms} ref={rooms}>
+            {PARTS.map((p) => (
+              <NavLink key={p} end to={`/brands/${brand}${p === "overview" ? "" : `/${p}`}`}>
+                {s.part[p]}
+              </NavLink>
+            ))}
+          </nav>
+          {one && months.length > 0 && (
+            <div className="sp-which">
+              {months.length > 1 ? (
+                <select
+                  className="input slim"
+                  aria-label={s.which}
+                  value={at}
+                  onChange={(e) => setPicked(e.target.value)}
+                >
+                  {months.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {monthName(m.name, lang)}
+                    </option>
                   ))}
-                </ul>
-              </section>
-              <section>
-                <h2 className="h2">{w.log}</h2>
-                <ul>
-                  {list.log.map((x) => (
-                    <Happened key={x.id} x={x} words={all} month={month(x.month)} />
-                  ))}
-                </ul>
-              </section>
+                </select>
+              ) : (
+                <b>{monthName(months[0]!.name, lang)}</b>
+              )}
+              <Link className="btn" to={`/months/${at}`}>
+                {s.open}
+              </Link>
             </div>
-            <aside className="br-side">
-              {list.offers.length > 0 && (
-                <section>
-                  <h2 className="h2">{w.offers}</h2>
-                  <ul className="to-week">
-                    {list.offers.map((o) => (
-                      <li key={o.id}>
-                        <a href={`/for/${o.code}`} target="_blank" rel="noreferrer">
-                          <Said>{o.title}</Said>
-                        </a>
-                        <span className="mt">
-                          {dinars(o.price, lang)}, {o.yes_at ? w.said : w.opened(o.seen)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  {list.lead && (
-                    <p>
-                      <Link to={`/leads?l=${list.lead.id}`}>{w.openLead}</Link>
-                    </p>
-                  )}
-                </section>
-              )}
-              {list.docs.length + list.papers.length > 0 && (
-                <section>
-                  <h2 className="h2">{w.papers}</h2>
-                  <ul className="to-week">
-                    {list.docs.map((d) => (
-                      <li key={d.id}>
-                        <Link to={`/finance/${d.id}`}>
-                          <Said>{[d.number ?? w.draft, d.title].join(", ")}</Said>
-                        </Link>
-                        <span className="mt">{dinars(d.total, lang)}</span>
-                      </li>
-                    ))}
-                    {list.papers.map((p) => (
-                      <li key={p.id}>
-                        <PaperName paper={p} />
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-              {list.forms.some((f) => f.form_at || f.form_done) && (
-                <section>
-                  <h2 className="h2">{w.answers}</h2>
-                  <ul className="to-week">
-                    {list.forms
-                      .filter((f) => f.form_at || f.form_done)
-                      .map((f) => (
-                        <li key={f.month}>
-                          <button type="button" onClick={() => setWin({ form: f })}>
-                            {w.answersAt(month(f.month))}
-                          </button>
-                        </li>
-                      ))}
-                  </ul>
-                </section>
-              )}
-              {list.files.length > 0 && (
-                <section>
-                  <h2 className="h2">{w.files}</h2>
-                  <ul className="to-week">
-                    {list.files.map((f) => (
-                      <li key={f.id}>
-                        <button
-                          type="button"
-                          aria-label={all.files.downloadIt(f.name)}
-                          onClick={() => {
-                            setBad("");
-                            keepFile(store, f.id, f.name).catch((e) => setBad(no(e)));
-                          }}
-                        >
-                          <bdi>{f.name}</bdi>
-                        </button>
-                        <span className="mt">
-                          {all.files.size(f.size)}, {month(f.month)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  {bad && <Bad>{bad}</Bad>}
-                </section>
-              )}
-              <section>
-                <h2 className="h2">{w.people}</h2>
-                {!list.people.length && <p className="mt">{w.peopleNone}</p>}
-                <ul className="to-week">
-                  {list.people.map((p) => (
-                    <li key={p.id}>
-                      <bdi>{p.name}</bdi>
-                      <span className="mt">
-                        {[p.decides ? w.decides : w.reads, p.money && w.money, !p.in && w.notIn]
-                          .filter(Boolean)
-                          .join(", ")}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            </aside>
-          </div>
+          )}
+          {one && !months.length ? (
+            <div className="sp-none">
+              <p className="lead" style={{ marginBottom: 14 }}>
+                {s.none}
+              </p>
+              <Button look="main" onClick={() => setWin("project")}>
+                {all.months.new}
+              </Button>
+            </div>
+          ) : (
+            show[now]
+          )}
         </div>
       </main>
       {win === "who" && (
         <WhoWindow id={brand!} written={written} facts={facts} onClose={() => setWin(null)} />
       )}
+      {win === "project" && <NewMonth of={brand} onClose={() => setWin(null)} />}
       {win === "name" && <NameWindow id={brand!} name={list.name} onClose={() => setWin(null)} />}
-      {tasks && (win === "task" || (win && typeof win === "object" && "task" in win)) && (
-        <TaskWindow
-          list={tasks}
-          task={win === "task" ? undefined : win.task}
-          start={{ brand: brand! }}
-          boss
-          onClose={() => setWin(null)}
-        />
-      )}
-      {win && typeof win === "object" && "form" in win && (
-        <Answers of={{ ...win.form, name: list.name }} onClose={() => setWin(null)} />
-      )}
     </div>
+  );
+}
+
+function Log({ page }: { page: Page }) {
+  const all = useWords();
+  const lang = useLang();
+  const name = (id: string | null | undefined) => {
+    const m = page.months.find((x) => x.id === id);
+    return m ? monthName(m.name, lang) : "";
+  };
+  return (
+    <section>
+      <h2 className="h2">{all.brands.log}</h2>
+      <ul>
+        {page.log.map((x) => (
+          <Happened key={x.id} x={x} words={all} month={name(x.month)} />
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -324,7 +193,9 @@ function Happened({ x, words: w, month }: { x: Page["log"][number]; words: Words
   const who = x.me ? w.log.you : x.who;
   const known = w.log[x.what as "month"] as ((who: string, name: string) => string) | undefined;
   const said = x.lead
-    ? [`${who}: ${w.leads.logOf[x.what] ?? x.what}`, x.text].filter(Boolean).join(". ")
+    ? [`${who}${lang === "fr" ? "\u00a0" : ""}: ${w.leads.logOf[x.what] ?? x.what}`, x.text]
+        .filter(Boolean)
+        .join(". ")
     : (known ?? w.log.other)(who, x.name ?? "");
   return (
     <li className={`ev${x.undone ? " off" : ""}`}>

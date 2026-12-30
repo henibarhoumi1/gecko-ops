@@ -6,6 +6,7 @@ import { useApp } from "../base/context";
 import { useOpen } from "../base/open";
 import { Button, Icon, Languages, Logo, Menu, Said, Window, isArabic } from "../base/pieces";
 import { writeTo } from "../base/studio";
+import { STAGES, roomOf, type Stage } from "../day/rooms";
 import { NoCopy, OldCopy } from "../base/Trouble";
 import { calendarDay, dayName, monthName, useLang, useWords, type Words } from "../words";
 import { HelpCard } from "./Help";
@@ -211,6 +212,7 @@ function Inside({ month, name }: { month: Month; name: string }) {
       )}
       {asking && <AskCards month={month} />}
       <HelpCard month={month} />
+      <TheRoad month={month} />
       <h2 className="h2">{w.client.list(title)}</h2>
       <ul className="list">
         {month.reels.map((r) => {
@@ -250,6 +252,27 @@ function Inside({ month, name }: { month: Month; name: string }) {
       </ul>
       {around}
     </>
+  );
+}
+
+/** Where the whole project is, room by room. */
+function TheRoad({ month }: { month: Month }) {
+  const w = useWords().client;
+  const n = (k: Stage) =>
+    month.reels.filter((r) => roomOf(r) === k).length + (k === "creative" ? month.more : 0);
+  return (
+    <section>
+      <h2 className="h2">{w.road}</h2>
+      <ul className="sp-steps">
+        {STAGES.map((k) => (
+          <li key={k} className={n(k) ? "" : "none"}>
+            <p>
+              <b>{n(k)}</b> <span>{w.stage[k]}</span>
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

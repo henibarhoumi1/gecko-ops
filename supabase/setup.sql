@@ -18617,3 +18617,10 @@ grant execute on function g.press(uuid, text, uuid, text, jsonb), g.home() to au
 create function public.next_aside() returns jsonb language sql stable security definer set search_path = '' as $$ select g.aside() $$;
 revoke all on function public.next_aside() from public, anon, authenticated;
 grant execute on function public.next_aside() to authenticated;
+
+-- ==== 202612300001_next_tunis_day.sql ====
+-- The day a payment arrived is the day it is in Tunis. The server counts its days in London time, so for an hour after midnight
+-- a deposit was written down on the day before. These are the only three functions that write "today" themselves.
+alter function g.act(uuid, text, uuid, text, jsonb) set timezone = 'Africa/Tunis';
+alter function g.press_offer(uuid, text, uuid, text, jsonb) set timezone = 'Africa/Tunis';
+alter function g.bring(g.people, uuid, jsonb) set timezone = 'Africa/Tunis';

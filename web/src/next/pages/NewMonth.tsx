@@ -7,20 +7,37 @@ import { monthName, nextMonths, useLang, useWords } from "../words";
 const NEW = "new";
 
 /** A brand and a month. The rest comes with the plan, later. */
-export function NewMonth({ onClose, still }: { onClose: () => void; still?: boolean }) {
+export function NewMonth({
+  onClose,
+  still,
+  client,
+  of,
+}: {
+  onClose: () => void;
+  still?: boolean;
+  /** Opened to bring in a new client: it starts on a new name. */
+  client?: boolean;
+  /** Opened from the space of a client: it starts on them. */
+  of?: string;
+}) {
   const { store } = useApp();
   const w = useWords();
   const lang = useLang();
   const go = useNavigate();
   const home = store.home()!;
   const months = nextMonths(6);
-  const [brand, setBrand] = useState(home.brands[0]?.id ?? NEW);
+  const [brand, setBrand] = useState(
+    (!client && (home.brands.find((b) => b.id === of) ?? home.brands[0])?.id) || NEW,
+  );
   const [name, setName] = useState("");
   // After the middle of a month, people plan the next one.
   const start = new Date().getDate() > 14 ? 1 : 0;
   const free = months.filter((m) => !home.months.some((x) => x.brand === brand && x.name === m));
   const [picked, setMonth] = useState("");
-  const month = picked || (free.find((m) => m >= months[start]!) ?? months[start]!);
+  const [own, setOwn] = useState("");
+  const calendar = picked || (free.find((m) => m >= months[start]!) ?? months[start]!);
+  // "2027-01" by itself, or the name somebody gave it: "Ramadan launch".
+  const month = own.trim() || calendar;
   const [bad, setBad] = useState("");
 
   function open(e: FormEvent) {
@@ -45,9 +62,9 @@ export function NewMonth({ onClose, still }: { onClose: () => void; still?: bool
     });
   }
   return (
-    <Window title={w.newMonth.title} onClose={onClose} still={still}>
+    <Window title={client ? w.brands.add : w.newMonth.title} onClose={onClose} still={still}>
       <form className="win-in" style={{ padding: 0 }} onSubmit={open}>
-        {home.brands.length > 0 && (
+        {!client && home.brands.length > 0 && (
           <Choice
             label={w.newMonth.brand}
             value={brand}
@@ -70,9 +87,17 @@ export function NewMonth({ onClose, still }: { onClose: () => void; still?: bool
         )}
         <Choice
           label={w.newMonth.month}
-          value={month}
+          value={calendar}
           onPick={(m) => (setMonth(m), setBad(""))}
           options={months.map((m) => ({ value: m, label: monthName(m, lang) }))}
+        />
+        <Field
+          label={w.newMonth.called}
+          value={own}
+          maxLength={80}
+          autoComplete="off"
+          placeholder={w.newMonth.calledHint}
+          onChange={(e) => (setOwn(e.target.value), setBad(""))}
         />
         {bad && <Bad>{bad}</Bad>}
         <div className="win-end">

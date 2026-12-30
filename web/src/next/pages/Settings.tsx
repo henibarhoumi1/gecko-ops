@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useApp } from "../base/context";
-import { Bad, Button, Field, Said, Waiting } from "../base/pieces";
+import { Bad, Button, Field, Joined, Said, Waiting } from "../base/pieces";
 import { Saved } from "../base/Trouble";
 import { useAsked } from "../leads/leads";
 import { dayName, monthName, useLang, useWords } from "../words";
@@ -189,9 +189,7 @@ function Aside() {
                     <Said>{name(x)}</Said>
                   </b>
                   <span className="mt">
-                    <Said>
-                      {[kind(x), x.brand, x.at && dayName(x.at, lang)].filter(Boolean).join(", ")}
-                    </Said>
+                    <Joined of={[kind(x), x.brand, x.at && dayName(x.at, lang)]} />
                   </span>
                 </span>
                 <Button aria-label={w.backOf(name(x))} onClick={() => void back(x)}>

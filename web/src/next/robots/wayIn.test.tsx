@@ -184,11 +184,11 @@ describe.each(LANGS)("the way in, in %s", (lang) => {
 it("the language changes everywhere at once, and stays", async () => {
   const s = await stage("empty");
   const v = visit(s.server, { lang: "en", as: PEOPLE.founder });
-  await v.title("Months");
+  await v.title("Projects");
   await v.press("You and your settings");
   await v.press("Français");
-  await v.title("Mois");
+  await v.title("Projets");
   expect(document.documentElement.lang).toBe("fr");
   expect(localStorage.getItem("gecko.lang")).toBe("fr");
-  await waitFor(() => expect(document.title).toBe("Mois · Gecko"));
+  await waitFor(() => expect(document.title).toBe("Projets · Gecko"));
 });

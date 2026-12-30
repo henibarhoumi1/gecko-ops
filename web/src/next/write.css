@@ -11,7 +11,7 @@
   --g: 96px;
 }
 :lang(fr) .write {
-  --g: 114px; /* "Accroche" is longer than "Hook" */
+  --g: 122px; /* "Accroche" is longer than "Hook" */
 }
 .w-reel {
   padding-bottom: 54px;
@@ -46,13 +46,12 @@
   font-size: 13px;
 }
 .w-title {
-  font: 600 26px/32px var(--sf);
-  letter-spacing: -0.022em;
+  font: 650 26px/32px var(--sf);
+  letter-spacing: -0.028em;
   margin-left: var(--g); /* the gutter is on the left, whichever way the title runs */
 }
 .w-title.ar {
-  font-weight: 700;
-  line-height: 42px;
+  font: 700 25px/42px var(--sf);
   letter-spacing: 0;
 }
 .w-reel {
@@ -79,7 +78,7 @@
 }
 .w-title.empty::before,
 .w-text.empty[data-hint]::before {
-  color: #85858d;
+  color: #7d7a73;
   float: inline-start;
   height: 0;
   pointer-events: none;
@@ -121,7 +120,7 @@
   background: var(--w2);
   font-size: 12px;
   line-height: 24px;
-  color: #4a4a52;
+  color: #4b4944;
   padding: 0 7px;
   font-weight: 500;
   overflow: hidden;
@@ -253,7 +252,7 @@
   inset-inline-start: 0;
   font-size: 16px;
   line-height: 25px;
-  color: #85858d;
+  color: #7d7a73;
   pointer-events: none;
 }
 .w-line.beat {
@@ -275,7 +274,7 @@
   bottom: 5px;
   width: 3px;
   border-radius: 3px;
-  background: #b9afea;
+  background: var(--dot);
 }
 .w-line[data-kind="hook"] .w-text {
   font-size: 19.5px;
@@ -298,7 +297,7 @@
 }
 .w-line[data-kind="see"] .w-text,
 .w-line[data-kind="sound"] .w-text {
-  color: #3c3c42;
+  color: #3d3b37;
 }
 .w-line[data-kind="sound"] .w-text:not(.ar) {
   font-style: italic;
@@ -415,12 +414,12 @@ del {
 .w-tabs {
   display: flex;
   gap: 1px;
-  margin: -10px -8px 16px;
+  margin: 0 0 14px;
 }
 .w-tabs button {
   height: 30px;
-  padding: 0 10px;
-  border-radius: 7px;
+  padding: 0 12px;
+  border-radius: 15px;
   font-weight: 500;
   font-size: 13.5px;
   color: var(--t2);
@@ -777,7 +776,7 @@ dl + .lib-t {
 }
 .cr-l[data-kind="see"] .cr-x > button:first-child,
 .cr-l[data-kind="sound"] .cr-x > button:first-child {
-  color: #44444b;
+  color: #45433e;
   font-size: 16px;
   line-height: 24px;
 }
@@ -823,9 +822,11 @@ dl + .lib-t {
   }
 }
 @media (max-width: 720px) {
-  .write,
-  :lang(fr) .write {
+  .write {
     --g: 72px;
+  }
+  :lang(fr) .write {
+    --g: 84px;
   }
   /* The second it starts stands over its name, not before it. */
   .w-kind {

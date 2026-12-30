@@ -9,6 +9,7 @@ import { shootsFr } from "./shoots";
 import { yoursFr } from "./yours";
 import { resultsFr } from "./results";
 import { boxFr, takeFr } from "./take";
+import { spaceFr } from "./space";
 import { brandsFr, deskFr, nudgeFr, tasksFr, webFr } from "./run";
 import { castFr } from "./cast";
 import { financeFr, paperFr } from "./finance";
@@ -22,7 +23,6 @@ import type { Words } from "./en";
 
 const reels = (n: number) => `${n} ${n <= 1 ? "reel" : "reels"}`;
 /** "de janvier", "d'avril". */
-const de = (word: string) => (/^[aeiouyhéèêàâîôû]/i.test(word) ? `d’${word}` : `de ${word}`);
 
 export const fr: Words = {
   app: "Gecko",
@@ -51,16 +51,16 @@ export const fr: Words = {
     lead: "Les clients entrent avec un lien de Gecko. Si vous en aviez un, demandez-en un nouveau.",
   },
   open: {
-    title: "Votre mois avec Gecko est prêt",
+    title: "Votre projet avec Gecko est prêt",
     lead: "Vous pourrez y lire, changer et valider les idées, les scripts et les vidéos. Pas de mot de passe, pas de compte à créer.",
-    go: "Ouvrir mon mois",
+    go: "Ouvrir mon projet",
     going: "Ouverture",
     already: (name) => `La session de ${name} est ouverte ici`,
     alreadyLead: "Ouvrir ce lien déconnecte cette personne sur cet appareil.",
     anyway: "Ouvrir le lien",
     stay: "Rester où je suis",
     ask: "Demandez un nouveau lien à Gecko. C’est l’affaire d’une seconde.",
-    toMonth: "Aller à mon mois",
+    toMonth: "Aller à mon projet",
     notYet:
       "Il ne peut pas encore s’ouvrir. Votre lien reste valable : réessayez plus tard, ou dites-le à Gecko.",
     wrong: {
@@ -80,8 +80,8 @@ export const fr: Words = {
 
   nav: {
     pages: "Pages",
-    months: "Mois",
-    running: "Mois en cours",
+    months: "Projets",
+    running: "Projets en cours",
     you: "Vous et vos réglages",
     quick: "Tous les jours",
     menu: "Plus",
@@ -113,38 +113,40 @@ export const fr: Words = {
     broke:
       "C’est signalé, avec ce qui s’est passé juste avant. Ce que vous avez écrit est en sécurité.",
     again: "Réessayer",
-    back: "Retour aux mois",
+    back: "Retour aux projets",
     notReadyTitle: "La base de données n’est pas prête pour cette version",
     notReady: "Les tables de la nouvelle app n’y ont pas encore été ajoutées. Rien n’est perdu.",
   },
 
   months: {
     add: "Nouveau reel",
-    title: "Mois",
-    new: "Nouveau mois",
-    emptyTitle: "Aucun mois pour l’instant",
-    empty: "Ouvrez-en un pour une marque : un nom, un mois, c’est tout.",
+    title: "Projets",
+    new: "Nouveau projet",
+    emptyTitle: "Aucun projet pour l’instant",
+    empty: "Ouvrez-en un pour une marque : un mois, ou un nom à lui, c’est tout.",
     emptyEditor: "Une marque apparaîtra ici dès qu’on vous en confiera une à monter.",
     nothing: "Vide",
     reels,
   },
   newMonth: {
-    title: "Nouveau mois",
+    title: "Nouveau projet",
     brand: "Marque",
     another: "Une autre marque",
     brandName: "Nom de la marque",
-    month: "Mois",
-    go: "Ouvrir le mois",
+    month: "Quel mois",
+    called: "Nom du projet, s’il en a un",
+    calledHint: "Lancement Ramadan",
+    go: "Ouvrir le projet",
     needsBrand: "Donnez un nom à la marque.",
-    exists: (brand, month) => `${brand} a déjà le mois ${de(month)}.`,
+    exists: (brand, month) => `${brand} a déjà un projet à ce nom : ${month}.`,
   },
   month: {
-    emptyTitle: (month) => `Rien en ${month} pour l’instant`,
+    emptyTitle: (month) => `${month} est encore vide`,
     empty:
       "Les reels, carrousels et photos se rangent ici, avec un anneau qui dit où chacun en est.",
     untitled: "Sans titre",
     people: "Personnes",
-    nobody: "Personne de la marque ne peut encore ouvrir ce mois.",
+    nobody: "Personne de la marque ne peut encore ouvrir ce projet.",
     log: "Ce qui s’est passé",
     logEmpty: "Rien pour l’instant.",
     details: "Détails",
@@ -210,6 +212,14 @@ export const fr: Words = {
     emptyTitle: (month) => `${month} commence ici`,
     empty:
       "Gecko prépare vos idées. Vous recevrez un seul message, quand il y aura quelque chose à lire.",
+    road: "Où en est votre projet",
+    stage: {
+      creative: "idées et scripts",
+      production: "à tourner",
+      post: "au montage",
+      ready: "prêts",
+      live: "en ligne",
+    },
     waitingTitle: (n) =>
       n === 1 ? "Une chose attend votre oui" : `${n} choses attendent votre oui`,
     nothingTitle: "Rien ne vous attend",
@@ -222,8 +232,8 @@ export const fr: Words = {
     answered: "Gecko a votre réponse",
     written: "En cours d’écriture",
     live: "En ligne",
-    months: "Vos mois",
-    noneTitle: "Votre mois n’est pas encore ouvert",
+    months: "Vos projets",
+    noneTitle: "Votre projet n’est pas encore ouvert",
     none: "Gecko vous enverra un message dès qu’il le sera.",
   },
 
@@ -253,7 +263,7 @@ export const fr: Words = {
       who === "Vous"
         ? "Vous avez demandé un changement après un oui"
         : `${who} a demandé un changement après un oui`,
-    month: (who) => (who === "Vous" ? "Vous avez ouvert ce mois" : `${who} a ouvert ce mois`),
+    month: (who) => (who === "Vous" ? "Vous avez ouvert ce projet" : `${who} a ouvert ce projet`),
     invite: (who, name) =>
       who === "Vous" ? `Vous avez invité ${name}` : `${who} a invité ${name}`,
     link: (who, name) =>
@@ -263,8 +273,8 @@ export const fr: Words = {
     opened: (who) => `${who} a ouvert le lien`,
     bring: (who) =>
       who === "Vous"
-        ? "Vous avez repris ce mois depuis l’ancienne app"
-        : `${who} a repris ce mois depuis l’ancienne app`,
+        ? "Vous avez repris ce projet depuis l’ancienne app"
+        : `${who} a repris ce projet depuis l’ancienne app`,
     cut_plan: (who) => `${who} a planifié une vidéo`,
     cut_start: (who) => `${who} a commencé une vidéo`,
     cut_try: (who) => `${who} a montré une vidéo à l’équipe`,
@@ -280,7 +290,8 @@ export const fr: Words = {
       who === "Vous" ? "Vous avez mis un reel en ligne" : `${who} a mis un reel en ligne`,
     brand_form: (who) => `${who} a répondu à vos questions`,
     client_idea: (who) => `${who} a ajouté une idée`,
-    offer_paid: (who) => (who === "Vous" ? "Vous avez ouvert ce mois" : `${who} a ouvert ce mois`),
+    offer_paid: (who) =>
+      who === "Vous" ? "Vous avez ouvert ce projet" : `${who} a ouvert ce projet`,
     you: "Vous",
     undone: "annulé",
     send: (who) => (who === "Vous" ? "Vous avez envoyé un reel" : `${who} a envoyé un reel`),
@@ -316,6 +327,7 @@ export const fr: Words = {
   box: boxFr,
   move: moveFr,
   set: setFr,
+  space: spaceFr,
   brands: brandsFr,
   nudge: nudgeFr,
   web: webFr,
@@ -367,7 +379,7 @@ export const fr: Words = {
     changed_since: "La page a changé pendant votre lecture. Regardez-la à nouveau.",
     deposit_first: "L’acompte ouvre le tournage.",
     balance_first: "Le solde ouvre les fichiers.",
-    month_exists: "Cette marque a déjà ce mois.",
+    month_exists: "Cette marque a déjà un projet à ce nom.",
     not_ready: "La base de données n’est pas encore prête pour cette version.",
     email_unknown: "Aucun accès Gecko pour cet e-mail.",
     too_big:

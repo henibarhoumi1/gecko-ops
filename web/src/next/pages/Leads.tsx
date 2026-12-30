@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { useApp } from "../base/context";
 import { useNarrow } from "../base/narrow";
@@ -33,6 +33,11 @@ export function Leads() {
   const { value, trouble, again } = useAsked<List>("next_leads");
   // What the website kept since comes in now, and the list hears of it.
   const { value: web } = useAsked<Web>(mayRun(store.home()?.me) ? "next_web" : null);
+  // Somebody wrote since: the list was read a moment too early, and it is read again.
+  const came = web?.came;
+  useEffect(() => {
+    if (came) void again();
+  }, [came, again]);
   const [params, setParams] = useSearchParams();
   const narrow = useNarrow();
   const [tab, setTab] = useState<"today" | "all">("today");
@@ -250,7 +255,14 @@ export function Leads() {
               </Button>
             )}
             {here ? (
-              <LeadPage key={here} id={here} today={value.today} onNext={next} moved={again} />
+              <LeadPage
+                key={here}
+                id={here}
+                today={value.today}
+                onNext={next}
+                onHold={() => picked || narrow || open(here)}
+                moved={again}
+              />
             ) : (
               tab === "today" && <Stateful title={l.doneTitle}>{l.done}</Stateful>
             )}

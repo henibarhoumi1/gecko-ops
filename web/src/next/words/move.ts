@@ -158,7 +158,7 @@ export const setEn = {
     ],
     [
       "Producer",
-      "Every brand, every month, the money and the leads. Speaks to clients like you do.",
+      "Every brand, every project, the money and the leads. Speaks to clients like you do.",
     ],
     [
       "Editor",
@@ -198,7 +198,7 @@ export const setEn = {
     plan: "A pack",
     rate: "A rate",
     reel: "A reel",
-    month: "A month",
+    month: "A project",
     lead: "A lead",
     offer: "A proposal",
     day: "A shoot",
@@ -218,13 +218,13 @@ export const setFr: SetWords = {
       "Fondateur",
       "Tout, et le seul à changer qui travaille ici, ces réglages et l’adresse de Claude.",
     ],
-    ["Production", "Chaque marque, chaque mois, l’argent et les prospects. Parle aux clients."],
+    ["Production", "Chaque marque, chaque projet, l’argent et les prospects. Parle aux clients."],
     [
       "Montage",
       "Les vidéos, la voix et les tâches de ses marques. Ni argent, ni numéros, ni prospects.",
     ],
     ["En tournage", "Une journée, par un lien : quand, où, avec qui, quoi apporter. Rien d’autre."],
-    ["Client·e", "Ce qui leur a été donné. Qui paie voit aussi les paiements et les factures."],
+    ["Client", "Ce qui leur a été donné. Qui paie voit aussi les paiements et les factures."],
   ],
   prices: "Prix et coordonnées",
   pricesLead:
@@ -258,7 +258,7 @@ export const setFr: SetWords = {
     plan: "Une formule",
     rate: "Un tarif",
     reel: "Un reel",
-    month: "Un mois",
+    month: "Un projet",
     lead: "Un prospect",
     offer: "Une proposition",
     day: "Un tournage",

@@ -27,6 +27,7 @@ it("French is French: nothing was left in English", () => {
 });
 // The same word in both languages.
 const SAME = [
+  "space.part.post",
   "nav.pages",
   "months.reels",
   "reel.kind.reel",
@@ -44,6 +45,12 @@ const SAME = [
   "shelf.may.gecko",
   "paper.all",
   "results.sheet.reels",
+  "set.roles.4.0",
+  "brands.title",
+  "space.menu",
+  "space.part.production",
+  "space.part.documents",
+  "box.brands",
 ];
 
 describe("days and months", () => {

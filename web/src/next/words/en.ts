@@ -11,6 +11,7 @@ import { shootsEn } from "./shoots";
 import { yoursEn } from "./yours";
 import { resultsEn } from "./results";
 import { boxEn, takeEn } from "./take";
+import { spaceEn } from "./space";
 import { brandsEn, deskEn, nudgeEn, tasksEn, webEn } from "./run";
 import { castEn } from "./cast";
 import { financeEn, paperEn } from "./finance";
@@ -50,16 +51,16 @@ export const en = {
     lead: "Clients come in with a link from Gecko. If you had one, ask Gecko for a new one.",
   },
   open: {
-    title: "Your month with Gecko is ready",
+    title: "Your project with Gecko is ready",
     lead: "Ideas, scripts and videos will be here to read, change and agree. No password, no account to make.",
-    go: "Open my month",
+    go: "Open my project",
     going: "Opening",
     already: (name: string) => `You're signed in here as ${name}`,
     alreadyLead: "Opening this link signs that person out on this device.",
     anyway: "Open the link",
     stay: "Stay where I am",
     ask: "Ask Gecko for a new link. It takes them a second.",
-    toMonth: "Go to my month",
+    toMonth: "Go to my project",
     notYet: "It can't be opened just yet. Your link still works: try again later, or tell Gecko.",
     wrong: {
       link_unknown: "This link isn't complete",
@@ -77,8 +78,8 @@ export const en = {
 
   nav: {
     pages: "Pages",
-    months: "Months",
-    running: "Running months",
+    months: "Projects",
+    running: "Running projects",
     you: "You and your settings",
     quick: "Every day",
     menu: "More",
@@ -108,28 +109,30 @@ export const en = {
     brokeTitle: "Something broke on our side",
     broke: "It has been reported, with what happened just before. What you typed is safe.",
     again: "Try again",
-    back: "Back to months",
+    back: "Back to projects",
     notReadyTitle: "The database isn't ready for this version",
     notReady: "The new app's tables haven't been added to this database yet. Nothing is lost.",
   },
 
   months: {
     add: "New reel",
-    title: "Months",
-    new: "New month",
-    emptyTitle: "No month yet",
-    empty: "Open one for a brand. It takes a name and a month.",
+    title: "Projects",
+    new: "New project",
+    emptyTitle: "No project yet",
+    empty: "Open one for a brand. It takes a brand and a month, or a name of its own.",
     emptyEditor: "You'll see a brand here once you're given one to cut.",
     nothing: "Empty",
     reels,
   },
   newMonth: {
-    title: "New month",
+    title: "New project",
     brand: "Brand",
     another: "Another brand",
     brandName: "Brand name",
-    month: "Month",
-    go: "Open the month",
+    month: "Which month",
+    called: "Name of the project, if it has one",
+    calledHint: "Ramadan launch",
+    go: "Open the project",
     needsBrand: "Give the brand a name.",
     exists: (brand: string, month: string) => `${brand} already has ${month}.`,
   },
@@ -139,7 +142,7 @@ export const en = {
       "Reels, carousels and photographs line up here, each with a ring that says where it stands.",
     untitled: "Untitled",
     people: "People",
-    nobody: "Nobody from the brand can open this month yet.",
+    nobody: "Nobody from the brand can open this project yet.",
     log: "What happened",
     logEmpty: "Nothing yet.",
     details: "Details",
@@ -204,6 +207,14 @@ export const en = {
     hello: (name: string, brand: string) => `Hello ${name}, this is where ${brand} stands.`,
     emptyTitle: (month: string) => `${month} starts here`,
     empty: "Gecko is preparing your ideas. You'll get one message when there's something to read.",
+    road: "Where your project stands",
+    stage: {
+      creative: "ideas and scripts",
+      production: "to film",
+      post: "in the edit",
+      ready: "ready",
+      live: "online",
+    },
     waitingTitle: (n: number) =>
       n === 1 ? "One thing needs your yes" : `${n} things need your yes`,
     nothingTitle: "Nothing waits for you",
@@ -216,8 +227,8 @@ export const en = {
     answered: "Gecko has your answer",
     written: "Being written",
     live: "Online",
-    months: "Your months",
-    noneTitle: "Your month isn't open yet",
+    months: "Your projects",
+    noneTitle: "Your project isn't open yet",
     none: "Gecko will send you a message when it is.",
   },
 
@@ -243,7 +254,7 @@ export const en = {
   log: {
     shoot: (who: string) => `${who} changed the shoot`,
     reopen: (who: string) => `${who} asked for a change after a yes`,
-    month: (who: string) => `${who} opened this month`,
+    month: (who: string) => `${who} opened this project`,
     invite: (who: string, name: string) => `${who} invited ${name}`,
     link: (who: string, name: string) => `${who} made a new link for ${name}`,
     opened: (who: string) => `${who} opened the link`,
@@ -259,7 +270,7 @@ export const en = {
     posted: (who: string) => `${who} put a reel online`,
     brand_form: (who: string) => `${who} answered your questions`,
     client_idea: (who: string) => `${who} added an idea`,
-    offer_paid: (who: string) => `${who} opened this month`,
+    offer_paid: (who: string) => `${who} opened this project`,
     you: "You",
     undone: "taken back",
     send: (who: string) => `${who} sent a reel`,
@@ -291,6 +302,7 @@ export const en = {
   box: boxEn,
   move: moveEn,
   set: setEn,
+  space: spaceEn,
   brands: brandsEn,
   nudge: nudgeEn,
   web: webEn,
@@ -341,7 +353,7 @@ export const en = {
     changed_since: "It changed while you were looking. Have another look.",
     deposit_first: "The deposit opens the shoot.",
     balance_first: "The balance opens the files.",
-    month_exists: "That brand already has that month.",
+    month_exists: "That brand already has a project by that name.",
     not_ready: "The database isn't ready for this version yet.",
     email_unknown: "There's no Gecko login for that email.",
     too_big: "This file is too big. The limit is 5 GB, or 50 MB until the big storage is on.",
