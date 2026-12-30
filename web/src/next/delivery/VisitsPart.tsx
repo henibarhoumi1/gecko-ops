@@ -101,8 +101,7 @@ function OneVisit({ v, one }: { v: Visit; one: Delivery }) {
             <li key={l.item}>
               <time>{clock(l.first)}</time>
               <span>
-                <Said>{name(l, l.title)}</Said>
-                <Did l={l} />
+                <Said>{name(l, l.title)}</Said> <Did l={l} />
               </span>
             </li>
           ))}
@@ -134,7 +133,7 @@ function Things({ one, items }: { one: Delivery; items: Look[] }) {
         return (
           <li key={r.item}>
             <span>
-              <Said>{name(r, r.title)}</Said>
+              <Said>{name(r, r.title)}</Said>{" "}
               {l ? (
                 <Did l={l} last={moment(l.last, lang)} />
               ) : (

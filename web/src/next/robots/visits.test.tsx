@@ -374,9 +374,9 @@ describe.each(LANGS)("the visits, in %s", (lang) => {
     expect(first).toHaveTextContent(d.onlyLooked);
     expect(second).toHaveTextContent(d.stayed("4 min 12 s"));
     expect(second).toHaveTextContent(
-      `The morning jar${d.played(1)}, ${d.part(100)}, ${d.playedFor("20 s")}`,
+      `The morning jar ${d.played(1)}, ${d.part(100)}, ${d.playedFor("20 s")}`,
     );
-    expect(second).toHaveTextContent(`${d.broll}${d.openedIt(1)}`);
+    expect(second).toHaveTextContent(`${d.broll} ${d.openedIt(1)}`);
     const things = document.querySelector<HTMLElement>(".dv-things")!;
     expect(within(things).getAllByText(d.notYet)).toHaveLength(3); // the second video, the ad, the invoice
   });
