@@ -11,6 +11,7 @@ import { ThingWindow, type F, type Values } from "../studio/Fields";
 import { useList } from "../studio/things";
 import { monthName, useLang, useWords, whenBig, type Words } from "../words";
 import { Creative, Documents, Money, Overview, Pre, Production, Videos } from "./ClientRooms";
+import { NewMonth } from "./NewMonth";
 import { mayRun } from "./Team";
 import { useNo } from "./no";
 import { useTitle } from "./title";
@@ -28,7 +29,7 @@ export function BrandPage() {
   const w = all.brands;
   const s = all.space;
   const lang = useLang();
-  const [win, setWin] = useState<"who" | "name" | null>(null);
+  const [win, setWin] = useState<"who" | "name" | "project" | null>(null);
   const [picked, setPicked] = useState("");
   const now = PARTS.find((p) => p === part) ?? "overview";
   const rooms = useRef<HTMLElement>(null);
@@ -74,7 +75,14 @@ export function BrandPage() {
   const month = at ? store.month(at) : undefined;
   const room = { id: brand!, page: list, facts, month, onWho: () => setWin("who") };
   const show: Record<Part, ReactNode> = {
-    overview: <Overview {...room} months={months} log={<Log page={list} />} />,
+    overview: (
+      <Overview
+        {...room}
+        months={months}
+        log={<Log page={list} />}
+        onNew={() => setWin("project")}
+      />
+    ),
     creative: <Creative {...room} />,
     pre: <Pre {...room} />,
     production: <Production {...room} />,
@@ -138,12 +146,24 @@ export function BrandPage() {
               </Link>
             </div>
           )}
-          {one && !months.length ? <p className="lead sp-none">{s.none}</p> : show[now]}
+          {one && !months.length ? (
+            <div className="sp-none">
+              <p className="lead" style={{ marginBottom: 14 }}>
+                {s.none}
+              </p>
+              <Button look="main" onClick={() => setWin("project")}>
+                {all.months.new}
+              </Button>
+            </div>
+          ) : (
+            show[now]
+          )}
         </div>
       </main>
       {win === "who" && (
         <WhoWindow id={brand!} written={written} facts={facts} onClose={() => setWin(null)} />
       )}
+      {win === "project" && <NewMonth of={brand} onClose={() => setWin(null)} />}
       {win === "name" && <NameWindow id={brand!} name={list.name} onClose={() => setWin(null)} />}
     </div>
   );

@@ -168,6 +168,9 @@ a.mo:active,
   }
 }
 
+.h2 + .to-list {
+  margin-top: 8px;
+}
 .side-h + .to-list {
   margin-top: 8px;
 }

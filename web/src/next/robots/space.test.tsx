@@ -87,6 +87,15 @@ describe.each(LANGS)("the space of a client, in %s", (lang) => {
     const menu = await screen.findByRole("navigation", { name: w.nav.pages });
     await v.hand.click(await within(menu).findByRole("link", { name: "Atelier Noor" }));
     await v.title("Atelier Noor");
+
+    // From their space, a second project starts on them.
+    await v.press(w.months.new, screen.getByRole("main"));
+    const next = await v.window(w.newMonth.title);
+    expect(within(next).getByRole("radio", { name: "Atelier Noor" })).toBeChecked();
+    await v.press(w.newMonth.go, next);
+    await waitFor(() => expect(location.pathname).toMatch(/^\/next\/months\//));
+    await v.settled();
+    expect(v.store.home()!.months.filter((m) => m.brand !== s.brand)).toHaveLength(2);
   });
 
   it(

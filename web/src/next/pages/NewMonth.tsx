@@ -11,11 +11,14 @@ export function NewMonth({
   onClose,
   still,
   client,
+  of,
 }: {
   onClose: () => void;
   still?: boolean;
   /** Opened to bring in a new client: it starts on a new name. */
   client?: boolean;
+  /** Opened from the space of a client: it starts on them. */
+  of?: string;
 }) {
   const { store } = useApp();
   const w = useWords();
@@ -23,7 +26,9 @@ export function NewMonth({
   const go = useNavigate();
   const home = store.home()!;
   const months = nextMonths(6);
-  const [brand, setBrand] = useState((!client && home.brands[0]?.id) || NEW);
+  const [brand, setBrand] = useState(
+    (!client && (home.brands.find((b) => b.id === of) ?? home.brands[0])?.id) || NEW,
+  );
   const [name, setName] = useState("");
   // After the middle of a month, people plan the next one.
   const start = new Date().getDate() > 14 ? 1 : 0;

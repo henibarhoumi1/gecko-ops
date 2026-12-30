@@ -122,7 +122,8 @@ export function Overview({
   month,
   log,
   onWho,
-}: Room & { months: Page["months"]; log: ReactNode }) {
+  onNew,
+}: Room & { months: Page["months"]; log: ReactNode; onNew: () => void }) {
   const { store } = useApp();
   const { list: tasks } = useList<Tasks>("tasks");
   const { list: books } = useList<Books>("money");
@@ -173,7 +174,10 @@ export function Overview({
         <div>
           <Nudges only={(x) => x.brand === id} />
           <section>
-            <h2 className="h2">{s.stands}</h2>
+            <div className="side-h">
+              <h2 className="h2">{s.stands}</h2>
+              <Button onClick={onNew}>{all.months.new}</Button>
+            </div>
             {!months.length && <p className="mt">{w.monthsNone}</p>}
             <ul className="sp-road">
               {months.map((m) => (
